@@ -1,0 +1,62 @@
+import QtQuick
+
+// Round, icon-only button with hover, press and accessibility feedback.
+Item {
+    id: button
+
+    property string icon: "play"
+    property real iconSize: 16
+    property string label: ""
+    property bool filled: false
+    property color foreground: "white"
+    property color accent: "white"
+    property color contrastColor: "black"
+
+    signal clicked()
+
+    implicitWidth: 32
+    implicitHeight: 32
+
+    Accessible.role: Accessible.Button
+    Accessible.name: label
+    Accessible.onPressAction: button.clicked()
+
+    Rectangle {
+        id: plate
+        anchors.centerIn: parent
+        width: parent.width
+        height: parent.height
+        radius: height / 2
+        antialiasing: true
+        scale: mouse.pressed ? 0.88 : (mouse.containsMouse && button.filled ? 1.06 : 1)
+        color: button.filled
+            ? (mouse.containsMouse ? Qt.lighter(button.accent, 1.08) : button.accent)
+            : Qt.rgba(button.foreground.r, button.foreground.g, button.foreground.b,
+                mouse.pressed ? 0.18 : (mouse.containsMouse ? 0.11 : 0))
+        border.width: button.filled ? 0 : 1
+        border.color: Qt.rgba(button.foreground.r, button.foreground.g, button.foreground.b,
+            mouse.containsMouse ? 0.10 : 0)
+
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
+        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on border.color { ColorAnimation { duration: 140 } }
+
+        IslandIcon {
+            anchors.centerIn: parent
+            name: button.icon
+            size: button.iconSize
+            color: button.filled ? button.contrastColor : button.foreground
+            opacity: button.filled || mouse.containsMouse ? 1 : 0.82
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+        }
+    }
+
+    MouseArea {
+        id: mouse
+        anchors.fill: parent
+        anchors.margins: -3
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: button.clicked()
+    }
+}

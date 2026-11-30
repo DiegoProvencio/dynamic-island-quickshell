@@ -1,0 +1,15 @@
+{
+    "idleClock": false,
+    "use24h": true,
+    "hoverEffects": true,
+    "lyrics": true,
+    "osd": {
+        "volume": true,
+        "brightness": true,
+        "power": true
+    },
+    "osdTimeoutMs": 1400,
+    "theme": "tide",
+    "blur": true,
+    "glassOpacity": 0.6
+}
