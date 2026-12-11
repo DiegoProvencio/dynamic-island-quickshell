@@ -16,6 +16,55 @@ While music is playing, the compact island is minimal and sized to its content: 
 
 Track controls stay hidden in the compact pill. A three-finger horizontal swipe changes the collapsed island's view (see *Collapsed views*). Super + a three-finger horizontal swipe changes track and slides the contents inside the island, only while the island shows the music: the collapsed music view or the expanded player. Elsewhere that gesture does nothing. A short downward gesture reveals the compact pill, while a downward gesture of at least 140 units expands it. Expanding opens the panel that goes with the view on screen: the music view opens the player, the clock the calendar, the earbuds their details, the timer the control centre (where the timer lives) and the workspace pill the workspace overview, a tile per workspace with the apps open on it (click a tile to go there). These gestures are in the clearly marked `ISLAND DINÁMICA — GESTOS DEL TOUCHPAD` block in `~/.config/hypr/modules/input.lua`. Change the finger count or thresholds there. Four-finger horizontal swipes still switch workspaces.
 
+## Dependencies
+
+Check this machine from the repository with `make doctor`, which runs a read-only check. It prints one line per item: `OK`, `FALTA` (missing and required) or `OPCIONAL` (missing and optional). It exits 1 when a required item is missing. It installs nothing and changes no state.
+
+### Commands
+
+| Command | Kind | Used for | Arch package |
+|---|---|---|---|
+| `qs` | required | Quickshell: runs the shell and IPC | `quickshell` |
+| `bluetoothctl` | required | Bluetooth connection state and battery (BlueZ) | `bluez-utils` |
+| `playerctl` | required | Play/pause, next/previous, seek, shuffle, repeat | `playerctl` |
+| `cava` | required | Spectrum in the expanded player | `cava` |
+| `matugen` | required | Palettes from the wallpaper and cover art | AUR: `matugen-bin` (or `matugen`) |
+| `magick` or `convert` | required | Decoding cover art (ImageMagick) | `imagemagick` |
+| `python3` | required | `lyrics.py` and the URL check in `album-color.sh` | `python` |
+| `curl` | required | Remote cover art | `curl` |
+| `hyprctl` | required | Monitors, layers, clients, workspace dispatch | `hyprland` |
+| `bash`, `env`, `sh`, `sed`, `grep`, `head`, `tr`, `od`, `mktemp`, `mkdir`, `mv`, `rm`, `printf`, `find`, `dirname`, `id`, `cat`, `ls` | required | Helper scripts and the `sh -c` commands in QML | `bash`, `sed`, `grep`, `coreutils`, `findutils` |
+| `swaync-client` | optional | Do-not-disturb toggle (SwayNC) | `swaync` |
+| `hyprsunset` | optional | Night light | `hyprsunset` |
+| `brightnessctl` | optional | Brightness changes | `brightnessctl` |
+| `pw-play` | optional | Timer sound | `pipewire-audio` |
+| `systemd-inhibit` | optional | Caffeine (idle inhibitor) | `systemd` |
+| `timeout` | optional | Caps BlueZ and quick-toggle queries | `coreutils` |
+
+### Services, libraries and files
+
+| Item | Kind | Used for | Arch package |
+|---|---|---|---|
+| PipeWire with WirePlumber | required | Volume OSD and CAVA | `pipewire`, `wireplumber` |
+| BlueZ daemon | required | Bluetooth connections | `bluez` |
+| Hyprland | required | Workspaces, gestures, window list | `hyprland` |
+| Quickshell and Qt5Compat GraphicalEffects QML modules (`/usr/lib/qt6/qml`) | required | QML imports | `quickshell`, `qt6-5compat` |
+| Qt SVG | required | SVG icons | `qt6-svg` |
+| power-profiles-daemon | optional | Power profile tile | `power-profiles-daemon` |
+| NetworkManager | optional | Wi-Fi tile | `networkmanager` |
+| UPower | optional | Laptop battery and charger OSD | `upower` |
+| spotifast | optional | Spotify lyrics cache and next track | upstream: [spotifast](https://github.com/crmne/spotifast) |
+| Inter font | optional | UI font | `inter-font` |
+| Noto Sans CJK JP font | optional | Kanji in the workspace pill | `noto-fonts-cjk` |
+| `/usr/share/sounds/freedesktop/stereo/complete.oga` | optional | Timer sound | `sound-theme-freedesktop` |
+| `~/.config/waybar/colors.css` | optional | Matugen colours | written by Matugen (see *Fixed paths*) |
+
+Install the official packages in one step (Matugen comes from the AUR, spotifast from its upstream repository):
+
+```sh
+sudo pacman -S --needed quickshell bluez bluez-utils playerctl cava imagemagick python curl hyprland pipewire wireplumber qt6-5compat qt6-svg power-profiles-daemon networkmanager upower brightnessctl hyprsunset swaync pipewire-audio noto-fonts-cjk inter-font sound-theme-freedesktop
+```
+
 ## Features inspired by Tide Island
 
 Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island-New), adapted to QML:
@@ -62,7 +111,7 @@ Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island
 }
 ```
 
-Missing keys fall back to these defaults.
+Missing keys fall back to these defaults. The example above equals `defaultConfig` in `EarbudIsland.qml` (lines 83–102). The `config.json` in the repository differs in one key: it sets `"barMode": true`, so it starts in bar mode, while the built-in default is `false`.
 
 ### Bar mode
 
@@ -126,6 +175,14 @@ make test
 
 The QML config can be started and hot-reloaded with `qs -n -p ~/island-shell`; inspect runtime messages with `qs log -p ~/island-shell`.
 
+## Fixed paths
+
+These paths are hard-coded. If your layout differs, change them in the files named here:
+
+- `~/.config/waybar/colors.css` is Matugen's output. `EarbudIsland.qml` reads it and watches it for theme updates, and `album-color.sh` takes its fallback primary colour from it.
+- `~/.config/matugen/config.toml` is passed to `matugen` by `matugen-palette.sh` (`--config`).
+- `~/island-shell` appears in every `qs -n -p ~/island-shell ipc call island …` command of the `ISLAND DINÁMICA — GESTOS DEL TOUCHPAD` block in `~/.config/hypr/modules/input.lua`. Replace it there if the repository lives elsewhere.
+
 ## Project map
 
 - `shell.qml` starts the QuickShell scope.
@@ -146,7 +203,7 @@ The QML config can be started and hot-reloaded with `qs -n -p ~/island-shell`; i
 - `config.json` holds the user options.
 - `earbud-island-watch.sh` reports BlueZ connection transitions.
 - `album-color.sh` samples bounded local/remote artwork; `matugen-palette.sh` turns that source color into Matugen roles, and exits 3 when it had to use the theme colour instead (such palettes are not cached).
-- `tests/` contains mock-based watcher and artwork tests.
+- `tests/` contains mock-based watcher and artwork tests, plus `doctor.sh`, the read-only dependency check behind `make doctor`.
 
 ## Next ideas
 
