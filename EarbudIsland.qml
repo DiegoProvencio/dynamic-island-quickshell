@@ -28,7 +28,7 @@ Scope {
     property var paletteCacheOrder: []
     property string paletteProcessUrl: ""
     // Covers of the previous track and of the one spotifast will play next,
-    // kept decoded (see coverPreloads) for an instant swipe.
+    // kept decoded (see coverPreloads in PlayerView) for an instant swipe.
     property string lastArtUrl: ""
     property string previousArtUrl: ""
     property string nextArtUrl: ""
@@ -57,6 +57,9 @@ Scope {
     property real swipeOffset: 0
     property real swipeDirection: 0
     property bool swipeGestureActive: false
+    // Shortest horizontal gesture that changes track / collapsed view.
+    readonly property int trackSwipeThreshold: 56
+    readonly property int viewSwipeThreshold: 60
     property var pendingTrackSteps: []
     property int trackChangeGeneration: 0
     property int metadataRequestGeneration: 0
@@ -191,7 +194,7 @@ Scope {
     // Plain three-finger swipe, sent once when the gesture ends: left shows
     // the next view, right the previous one. Ignored while a panel is open.
     function swipeView(offset) {
-        if (!shown || expanded || disconnecting || Math.abs(offset) < 60)
+        if (!shown || expanded || disconnecting || Math.abs(offset) < viewSwipeThreshold)
             return
         // A Super + three-finger track swipe in progress owns the gesture.
         if (swipeGestureActive || trackSwipeAnimation.running)
@@ -510,31 +513,37 @@ Scope {
         return (31 + 33 + 27 * Math.max(0, workspaceSlots - 1)) * wb
     }
 
+    // Size of the expanded panels: the card morphs to it and each PanelView
+    // lays out its content at it.
+    readonly property var panelSizes: ({
+        control: { width: 420, height: backlightDevice !== "" ? 384 : 334, radius: 32 },
+        calendar: { width: 380, height: 340, radius: 32 },
+        lyrics: { width: 460, height: 340, radius: 32 },
+        overview: { width: overviewWidth(), height: overviewHeight(), radius: 32 },
+        player: { width: 488, height: showLyrics ? 200 : 168, radius: 36 },
+        details: { width: 390, height: 164, radius: 36 }
+    })
+
     function targetCardWidth() {
         const widths = {
-            player: 488, details: 390, osd: osdWidth(), control: 420, calendar: 380, lyrics: 460,
-            overview: overviewWidth(),
-            music: musicPillWidth,
+            osd: osdWidth(), music: musicPillWidth,
             device: 296, notice: 316, timer: 148, clock: 132, workspaces: workspacePillWidth()
         }
-        const preferred = widths[mode] || 296
+        const preferred = panelSizes[mode]?.width || widths[mode] || 296
         const available = island.width > 24 ? island.width - 24 : preferred
         return Math.min(preferred, available)
     }
 
     function targetCardHeight() {
         const heights = {
-            player: showLyrics ? 200 : 168, details: 164, control: backlightDevice !== "" ? 384 : 334, calendar: 340, lyrics: 340,
-            overview: overviewHeight(),
             osd: compactHeight, music: compactHeight, device: 66, notice: 60, timer: compactHeight, clock: compactHeight,
             workspaces: compactHeight
         }
-        return heights[mode] || 66
+        return panelSizes[mode]?.height || heights[mode] || 66
     }
 
     function targetCardRadius() {
-        const radii = { player: 36, details: 36, control: 32, calendar: 32, lyrics: 32, overview: 32 }
-        return radii[mode] || targetCardHeight() / 2
+        return panelSizes[mode]?.radius || targetCardHeight() / 2
     }
 
     // Semantic colour in the Tide theme, wallpaper accent in the Matugen one.
@@ -869,16 +878,6 @@ Scope {
         return config.use24h === false
             ? Qt.formatTime(date, "h:mm ap")
             : Qt.formatTime(date, "HH:mm")
-    }
-
-    function playerCoverSize() {
-        return Math.max(52, Math.min(96, (card.width - 36) * 0.21, card.height - 36))
-    }
-
-    function playerCavaWidth() {
-        const contentWidth = card.width - 36
-        const controlReserve = contentWidth - playerCoverSize() - 30 - 190
-        return Math.max(44, Math.min(108, contentWidth * 0.24, controlReserve))
     }
 
     // The panel each collapsed view expands into, so expanding (gesture or
@@ -1322,7 +1321,7 @@ Scope {
         swipeGestureActive = true
         moveSwipeTo(offset)
         swipeGestureActive = false
-        if (!musicPlaying || Math.abs(swipeOffset) < 56) {
+        if (!musicPlaying || Math.abs(swipeOffset) < trackSwipeThreshold) {
             swipeReturnAnimation.restart()
             return
         }
@@ -2668,966 +2667,61 @@ Scope {
                             1 - Math.max(0, Math.abs(root.swipeOffset) - card.width * 0.72) / Math.max(1, card.width * 0.28)))
 
                         // ── Compact: workspaces (bar mode resting pill) ────────
-                        Item {
-                            anchors.fill: parent
-                            readonly property bool activeContent: root.mode === "workspaces"
-                            visible: activeContent || opacity > 0
-                            opacity: activeContent ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-                            WorkspaceRow {
-                                shell: root
-                                anchors.centerIn: parent
-                            }
-                        }
+                        CompactWorkspacesView { shell: root }
 
                         // ── Compact: clock (idle / manual without device) ──────
-                        Item {
-                            anchors.fill: parent
-                            readonly property bool activeContent: root.mode === "clock"
-                            visible: activeContent || opacity > 0
-                            opacity: activeContent ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-                            FadingText {
-                                anchors.centerIn: parent
-                                width: parent.width - 24
-                                height: 18
-                                text: root.formatClock(root.now, root.hovered)
-                                color: root.themeOnSurface
-                                fontFamily: root.uiFont
-                                pixelSize: 14
-                                weight: Font.DemiBold
-                                tabular: true
-                            }
-                        }
+                        CompactClockView { shell: root }
 
                         // ── Compact: OSD (icon and percentage, ring on the right) ─
-                        Item {
-                            id: osdView
-                            anchors.fill: parent
-                            anchors.leftMargin: 17
-                            anchors.rightMargin: 9
-                            readonly property bool activeContent: root.mode === "osd"
-                            readonly property bool isPower: root.osdShownKind === "power"
-                            readonly property bool isWorkspace: root.osdShownKind === "workspace"
-                            readonly property real shownValue: root.osdMuted ? 0 : Math.min(1, root.osdValue)
-                            readonly property color accent: isPower
-                                ? root.batteryColorFor(root.osdValue * 100)
-                                : root.tideTheme ? "white" : root.themePrimary
-                            visible: activeContent || opacity > 0
-                            opacity: activeContent ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
-                            IslandIcon {
-                                id: osdIcon
-                                visible: !osdView.isWorkspace
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                size: 20
-                                color: osdView.isPower ? osdView.accent : root.themeOnSurface
-                                name: root.osdShownKind === "brightness" ? "brightness"
-                                    : osdView.isPower ? "bolt"
-                                    : root.osdMuted || root.osdValue <= 0.001 ? "volumeMute"
-                                    : root.osdValue < 0.5 ? "volumeLow" : "volumeHigh"
-                                onNameChanged: osdIconPop.restart()
-                                NumberAnimation {
-                                    id: osdIconPop
-                                    target: osdIcon; property: "scale"
-                                    from: 0.75; to: 1; duration: 260
-                                    easing.type: Easing.OutBack; easing.overshoot: 2.2
-                                }
-                            }
-
-                            Text {
-                                textFormat: Text.PlainText
-                                anchors.left: osdIcon.right
-                                anchors.leftMargin: 10
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: !osdView.isWorkspace
-                                text: osdView.isPower ? (UPower.onBattery ? "Con batería" : "Cargando")
-                                    : root.osdMuted ? "Silencio" : Math.round(root.osdValue * 100) + "%"
-                                color: root.themeOnSurface
-                                font.family: root.uiFont
-                                font.pixelSize: osdView.isPower ? 13 : 15
-                                font.weight: Font.DemiBold
-                                font.features: { "tnum": 1 }
-                            }
-
-                            LevelRing {
-                                visible: !osdView.isWorkspace
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 28
-                                height: 28
-                                value: osdView.shownValue
-                                color: osdView.accent
-                                trackColor: Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.16)
-                                Text {
-                                    textFormat: Text.PlainText
-                                    anchors.centerIn: parent
-                                    visible: osdView.isPower
-                                    text: Math.round(root.osdValue * 100)
-                                    color: root.themeOnSurface
-                                    font.family: root.uiFont
-                                    font.pixelSize: root.osdValue >= 0.995 ? 8 : 10
-                                    font.weight: Font.Bold
-                                }
-                            }
-
-                            WorkspaceRow {
-                                shell: root
-                                visible: osdView.isWorkspace
-                                anchors.centerIn: parent
-                                anchors.horizontalCenterOffset: -4
-                            }
-                        }
+                        CompactOsdView { shell: root }
 
                         // ── Compact: running timer ─────────────────────────────
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 10
-                            readonly property bool activeContent: root.mode === "timer"
-                            visible: activeContent || opacity > 0
-                            opacity: activeContent ? (root.timerPaused ? 0.55 : 1) : 0
-                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                            LevelRing {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 22; height: 22
-                                thickness: 3
-                                value: root.timerFraction
-                                color: root.toneFor("#ff9f0a")
-                            }
-                            Text {
-                                textFormat: Text.PlainText
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.formatTime(root.timerSeconds)
-                                color: root.toneFor("#ff9f0a")
-                                font.family: root.uiFont
-                                font.pixelSize: 15
-                                font.weight: Font.DemiBold
-                                font.features: { "tnum": 1 }
-                            }
-                        }
+                        CompactTimerView { shell: root }
 
                         // ── Compact: notice ────────────────────────────────────
-                        Item {
-                            anchors.fill: parent
-                            anchors.leftMargin: 11
-                            anchors.rightMargin: 24
-                            readonly property bool activeContent: root.mode === "notice"
-                            visible: activeContent || opacity > 0
-                            opacity: activeContent ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-
-                            Rectangle {
-                                id: noticeChip
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 38; height: 38; radius: 19
-                                antialiasing: true
-                                color: Qt.rgba(root.noticeColor.r, root.noticeColor.g, root.noticeColor.b, 0.18)
-                                IslandIcon {
-                                    id: noticeGlyph
-                                    anchors.centerIn: parent
-                                    name: root.noticeIcon
-                                    size: 20
-                                    color: root.noticeColor
-                                }
-                                SequentialAnimation {
-                                    running: root.mode === "notice"
-                                    loops: 3
-                                    NumberAnimation { target: noticeGlyph; property: "rotation"; to: 14; duration: 90 }
-                                    NumberAnimation { target: noticeGlyph; property: "rotation"; to: -14; duration: 160 }
-                                    NumberAnimation { target: noticeGlyph; property: "rotation"; to: 0; duration: 110 }
-                                    PauseAnimation { duration: 500 }
-                                }
-                            }
-                            Column {
-                                anchors.left: noticeChip.right
-                                anchors.leftMargin: 12
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 1
-                                Text {
-                                    width: parent.width
-                                    text: root.noticeText
-                                    textFormat: Text.PlainText
-                                    color: root.themeOnSurface
-                                    font.family: root.uiFont
-                                    font.pixelSize: 13
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    width: parent.width
-                                    visible: text !== ""
-                                    text: root.noticeDetail
-                                    textFormat: Text.PlainText
-                                    color: root.themeOnSurfaceVariant
-                                    font.family: root.uiFont
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                    elide: Text.ElideRight
-                                }
-                            }
-                        }
+                        CompactNoticeView { shell: root }
 
                         // ── Large panels ───────────────────────────────────────
                         PanelView {
-                            width: 420
-                            height: root.backlightDevice !== "" ? 384 : 334
+                            width: root.panelSizes.control.width
+                            height: root.panelSizes.control.height
                             active: root.mode === "control"
                             content: Component { ControlCenter { shell: root } }
                         }
                         PanelView {
-                            width: 380
-                            height: 340
+                            width: root.panelSizes.calendar.width
+                            height: root.panelSizes.calendar.height
                             active: root.mode === "calendar"
                             content: Component { CalendarView { shell: root } }
                         }
                         PanelView {
-                            width: 460
-                            height: 340
+                            width: root.panelSizes.lyrics.width
+                            height: root.panelSizes.lyrics.height
                             active: root.mode === "lyrics"
                             content: Component { LyricsView { shell: root } }
                         }
                         PanelView {
-                            width: root.overviewWidth()
-                            height: root.overviewHeight()
+                            width: root.panelSizes.overview.width
+                            height: root.panelSizes.overview.height
                             active: root.mode === "overview"
                             content: Component { WorkspaceOverview { shell: root } }
                         }
 
                         // ── Compact: device connected ──────────────────────────
-                        Item {
-                            id: connectionCompact
-                            anchors.fill: parent
-                            anchors.leftMargin: 14
-                            anchors.rightMargin: 22
-                            readonly property bool activeContent: root.mode === "device"
-                            visible: activeContent || opacity > 0
-                            enabled: activeContent
-                            opacity: activeContent ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-                            Rectangle {
-                                id: compactChip
-                                width: 38
-                                height: 38
-                                radius: 19
-                                anchors.verticalCenter: parent.verticalCenter
-                                antialiasing: true
-                                color: Qt.rgba(root.batteryColor().r, root.batteryColor().g, root.batteryColor().b, 0.15)
-                                border.width: 1
-                                border.color: Qt.rgba(root.batteryColor().r, root.batteryColor().g, root.batteryColor().b, 0.22)
-
-                                Image {
-                                    id: compactEarbudIcon
-                                    anchors.centerIn: parent
-                                    width: 22
-                                    height: 22
-                                    sourceSize: Qt.size(44, 44)
-                                    source: Qt.resolvedUrl("earbuds.svg")
-                                    fillMode: Image.PreserveAspectFit
-                                    smooth: true
-                                    visible: false
-                                }
-                                ColorOverlay {
-                                    anchors.centerIn: parent
-                                    width: 22
-                                    height: 22
-                                    source: compactEarbudIcon
-                                    color: root.batteryColor()
-                                    antialiasing: true
-                                }
-                            }
-
-                            Column {
-                                anchors.left: compactChip.right
-                                anchors.leftMargin: 11
-                                anchors.right: compactBattery.left
-                                anchors.rightMargin: 12
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 2
-
-                                Text {
-                                    textFormat: Text.PlainText
-                                    width: parent.width
-                                    text: root.deviceName || "Auriculares"
-                                    color: root.themeOnSurface
-                                    font.family: root.uiFont
-                                    font.pixelSize: 13
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-                                Row {
-                                    spacing: 5
-                                    Rectangle {
-                                        width: 5; height: 5; radius: 2.5
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: root.batteryColor()
-                                    }
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        text: "Conectado"
-                                        color: root.themeOnSurfaceVariant
-                                        font.family: root.uiFont
-                                        font.pixelSize: 11
-                                        font.weight: Font.Medium
-                                        opacity: 0.85
-                                    }
-                                }
-                            }
-
-                            Row {
-                                id: compactBattery
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 6
-
-                                Text {
-                                    textFormat: Text.PlainText
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: root.battery === "" ? "—" : root.battery + "%"
-                                    color: root.themeOnSurface
-                                    font.family: root.uiFont
-                                    font.pixelSize: 12
-                                    font.weight: Font.DemiBold
-                                    font.features: { "tnum": 1 }
-                                }
-                                BatteryGlyph {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 23
-                                    height: 11.5
-                                    level: root.battery === "" ? -1 : (Number(root.battery) || 0)
-                                    fillColor: root.batteryColor()
-                                    outlineColor: root.themeOnSurface
-                                }
-                            }
-                        }
+                        CompactDeviceView { shell: root }
 
                         // ── Compact: now playing ───────────────────────────────
-                        // Minimal: the current lyric line alone; without one
-                        // (no synced lyrics, or an instrumental gap) the cover
-                        // and the title. The card is sized to fit (musicPillWidth).
-                        Item {
-                            anchors.fill: parent
-                            anchors.leftMargin: root.showingLyricLine ? 18 : 8
-                            anchors.rightMargin: 18
-                            readonly property bool activeContent: root.mode === "music"
-                            visible: activeContent || opacity > 0
-                            enabled: activeContent
-                            opacity: activeContent ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-                            Item {
-                                id: pillCover
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: root.showingLyricLine ? 0 : root.musicCoverSize
-                                height: root.musicCoverSize
-                                opacity: root.showingLyricLine ? 0 : 1
-                                visible: opacity > 0
-                                Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: height / 2
-                                    antialiasing: true
-                                    color: Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.12)
-                                    IslandIcon {
-                                        anchors.centerIn: parent
-                                        name: "music"
-                                        size: 16
-                                        color: root.themeOnSurface
-                                        opacity: 0.7
-                                    }
-                                }
-                                Rectangle { id: pillCoverMask; anchors.fill: parent; radius: height / 2; visible: false }
-                                OpacityMask {
-                                    anchors.fill: parent
-                                    source: coverThumbnail
-                                    maskSource: pillCoverMask
-                                    visible: coverThumbnail.status === Image.Ready
-                                }
-                            }
-
-                            FadingText {
-                                anchors.left: pillCover.right
-                                anchors.leftMargin: root.showingLyricLine ? 0 : 10
-                                anchors.right: pillTimer.visible ? pillTimer.left : parent.right
-                                anchors.rightMargin: pillTimer.visible ? 12 : 0
-                                anchors.verticalCenter: parent.verticalCenter
-                                height: 18
-                                text: root.musicPillText
-                                color: root.themeOnSurface
-                                fontFamily: root.uiFont
-                                pixelSize: 13
-                                weight: Font.DemiBold
-                            }
-
-                            LevelRing {
-                                id: pillTimer
-                                visible: root.timerActive
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 20; height: 20
-                                thickness: 3
-                                value: root.timerFraction
-                                color: root.toneFor("#ff9f0a")
-                            }
-                        }
+                        CompactMusicView { shell: root }
 
                         // ── Expanded: media player ─────────────────────────────
-                        Item {
-                            id: mediaExpanded
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            readonly property bool activeContent: root.mode === "player"
-                            readonly property real progress: seekMouse.pressed ? seekMouse.fraction : root.trackLength > 0
-                                ? Math.max(0, Math.min(1, root.trackPosition / root.trackLength)) : 0
-                            visible: activeContent || opacity > 0
-                            enabled: activeContent
-                            opacity: activeContent ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-
-                            Item {
-                                id: playerTop
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                height: 132
-
-                            Item {
-                                id: cover
-                                width: root.playerCoverSize()
-                                height: width
-                                anchors.verticalCenter: parent.verticalCenter
-
-                                RectangularGlow {
-                                    x: 0; y: 5
-                                    width: parent.width; height: parent.height
-                                    glowRadius: 12
-                                    spread: 0
-                                    cornerRadius: coverFrame.radius + glowRadius
-                                    color: Qt.rgba(0, 0, 0, 0.42)
-                                }
-
-                                Rectangle {
-                                    id: coverFrame
-                                    anchors.fill: parent
-                                    radius: 18
-                                    antialiasing: true
-                                    color: "#2c2c2e"
-                                    gradient: root.tideTheme ? null : coverPlaceholderGradient
-                                    Gradient {
-                                        id: coverPlaceholderGradient
-                                        GradientStop { position: 0.0; color: root.blendTint(root.themeSurface, root.trackPrimary, 0.38) }
-                                        GradientStop { position: 1.0; color: root.blendTint(root.themeSurfaceLow, root.trackTertiary, 0.22) }
-                                    }
-
-                                    IslandIcon {
-                                        anchors.centerIn: parent
-                                        name: "music"
-                                        size: parent.width * 0.38
-                                        color: root.themeOnSurface
-                                        opacity: coverThumbnail.status === Image.Ready ? 0 : 0.55
-                                    }
-                                }
-
-                                Image {
-                                    id: coverThumbnail
-                                    anchors.fill: parent
-                                    source: root.albumArtUrl
-                                    sourceSize: Qt.size(256, 256)
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    smooth: true
-                                    mipmap: true
-                                    visible: false
-                                }
-
-                                // Same URL and sourceSize as coverThumbnail, so
-                                // Qt's image cache hands it over at once.
-                                Repeater {
-                                    id: coverPreloads
-                                    model: 2
-                                    Image {
-                                        required property int index
-                                        source: index === 0 ? root.previousArtUrl : root.nextArtUrl
-                                        sourceSize: Qt.size(256, 256)
-                                        asynchronous: true
-                                        visible: false
-                                        width: 1; height: 1
-                                    }
-                                }
-                                Rectangle {
-                                    id: thumbnailMask
-                                    anchors.fill: parent
-                                    radius: coverFrame.radius
-                                    visible: false
-                                    color: "white"
-                                }
-                                OpacityMask {
-                                    anchors.fill: parent
-                                    source: coverThumbnail
-                                    maskSource: thumbnailMask
-                                    opacity: coverThumbnail.status === Image.Ready ? 1 : 0
-                                    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                                }
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: coverFrame.radius
-                                    color: "transparent"
-                                    antialiasing: true
-                                    border.width: 1
-                                    border.color: Qt.rgba(1, 1, 1, 0.10)
-                                }
-                            }
-
-                            Column {
-                                id: mediaInfo
-                                anchors.left: cover.right
-                                anchors.leftMargin: 16
-                                anchors.right: mediaSpectrum.left
-                                anchors.rightMargin: 14
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 0
-
-                                Text {
-                                    textFormat: Text.PlainText
-                                    width: parent.width
-                                    text: root.trackTitle || "Reproduciendo"
-                                    color: root.themeOnSurface
-                                    font.family: root.uiFont
-                                    font.pixelSize: 15
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    textFormat: Text.PlainText
-                                    width: parent.width
-                                    topPadding: 1
-                                    text: root.trackArtist || "Artista desconocido"
-                                    color: root.themeOnSurfaceVariant
-                                    font.family: root.uiFont
-                                    font.pixelSize: 12
-                                    font.weight: Font.Medium
-                                    opacity: root.trackArtist ? 0.9 : 0.55
-                                    elide: Text.ElideRight
-                                }
-
-                                Item { width: 1; height: 11 }
-
-                                Item {
-                                    id: seekBar
-                                    width: parent.width
-                                    height: 10
-                                    readonly property bool active: seekMouse.containsMouse || seekMouse.pressed
-
-                                    Rectangle {
-                                        id: progressTrack
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width
-                                        height: seekBar.active ? 6 : 4
-                                        radius: height / 2
-                                        antialiasing: true
-                                        color: Qt.rgba(1, 1, 1, root.tideTheme ? 0.16 : 0.14)
-                                        Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
-                                        Rectangle {
-                                            width: Math.max(parent.height, parent.width * mediaExpanded.progress)
-                                            height: parent.height
-                                            radius: parent.radius
-                                            antialiasing: true
-                                            visible: root.trackLength > 0
-                                            color: root.themeOnSurface
-                                            gradient: root.tideTheme ? null : progressGradient
-                                            Gradient {
-                                                id: progressGradient
-                                                orientation: Gradient.Horizontal
-                                                GradientStop { position: 0.0; color: root.trackPrimary }
-                                                GradientStop { position: 1.0; color: Qt.lighter(root.trackTertiary, 1.08) }
-                                            }
-                                            Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        x: progressTrack.width * mediaExpanded.progress - width / 2
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: seekBar.active ? 13 : 9
-                                        height: width
-                                        radius: width / 2
-                                        antialiasing: true
-                                        color: root.themeOnSurface
-                                        visible: root.trackLength > 0
-                                        Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
-                                        Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            width: parent.width * 0.42
-                                            height: width
-                                            radius: width / 2
-                                            color: root.trackPrimary
-                                            opacity: seekBar.active ? 1 : 0
-                                            Behavior on opacity { NumberAnimation { duration: 160 } }
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: seekMouse
-                                        anchors.fill: parent
-                                        anchors.topMargin: -6
-                                        anchors.bottomMargin: -6
-                                        hoverEnabled: true
-                                        enabled: root.trackLength > 0
-                                        cursorShape: Qt.PointingHandCursor
-                                        preventStealing: true
-                                        property real fraction: 0
-                                        function track(x) { fraction = Math.max(0, Math.min(1, x / seekBar.width)) }
-                                        onPressed: (mouse) => track(mouse.x)
-                                        onPositionChanged: (mouse) => { if (pressed) track(mouse.x) }
-                                        onReleased: root.seekToFraction(fraction)
-                                    }
-                                }
-
-                                Item {
-                                    width: parent.width
-                                    height: 16
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        anchors.left: parent.left
-                                        anchors.bottom: parent.bottom
-                                        text: root.formatTime(mediaExpanded.progress * root.trackLength)
-                                        color: root.themeOnSurfaceVariant
-                                        font.family: root.uiFont
-                                        font.pixelSize: 10
-                                        font.weight: Font.Medium
-                                        font.features: { "tnum": 1 }
-                                        opacity: 0.8
-                                    }
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        text: root.trackLength > 0 ? "\u2212" + root.formatTime(root.trackLength * (1 - mediaExpanded.progress)) : "—"
-                                        color: root.themeOnSurfaceVariant
-                                        font.family: root.uiFont
-                                        font.pixelSize: 10
-                                        font.weight: Font.Medium
-                                        font.features: { "tnum": 1 }
-                                        opacity: 0.8
-                                    }
-                                }
-
-                                Item { width: 1; height: 6 }
-
-                                Item {
-                                    width: parent.width
-                                    height: 36
-
-                                    Row {
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: -4
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 4
-
-                                        IslandButton {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 32; height: 32
-                                            icon: "previous"
-                                            iconSize: root.tideTheme ? 19 : 16
-                                            label: "Canción anterior"
-                                            foreground: root.themeOnSurface
-                                            onClicked: root.queueTrackChange(-1)
-                                        }
-                                        IslandButton {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 38; height: 38
-                                            icon: root.displayPlaying ? "pause" : "play"
-                                            iconSize: root.tideTheme ? 24 : 17
-                                            filled: !root.tideTheme
-                                            label: root.displayPlaying ? "Pausar" : "Reproducir"
-                                            accent: root.themeOnSurface
-                                            contrastColor: root.themeSurfaceLow
-                                            foreground: root.themeOnSurface
-                                            onClicked: root.togglePlayback()
-                                        }
-                                        IslandButton {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 32; height: 32
-                                            icon: "next"
-                                            iconSize: root.tideTheme ? 19 : 16
-                                            label: "Canción siguiente"
-                                            foreground: root.themeOnSurface
-                                            onClicked: root.queueTrackChange(1)
-                                        }
-                                    }
-
-                                    Row {
-                                        anchors.right: parent.right
-                                        anchors.rightMargin: -3
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: 0
-
-                                        IslandButton {
-                                            width: 28; height: 28
-                                            icon: "volumeLow"
-                                            iconSize: 16
-                                            label: "Bajar volumen"
-                                            foreground: root.themeOnSurfaceVariant
-                                            onClicked: root.changeVolume(-0.05)
-                                        }
-                                        IslandButton {
-                                            width: 28; height: 28
-                                            icon: "volumeHigh"
-                                            iconSize: 16
-                                            label: "Subir volumen"
-                                            foreground: root.themeOnSurfaceVariant
-                                            onClicked: root.changeVolume(0.05)
-                                        }
-                                    }
-                                }
-                            }
-
-                            SpectrumBars {
-                                id: mediaSpectrum
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.topMargin: 10
-                                width: root.playerCavaWidth()
-                                height: 70
-                                levels: root.cavaLevels
-                                barCount: 12
-                                gap: Math.max(2, width / 30)
-                                maxHeight: height
-                                minimumHeight: 4
-                                amplitudeScale: height / 100
-                                primary: root.tideTheme && !root.musicPlaying ? root.tideVioletPaused : root.accentPrimary
-                                secondary: root.tideTheme && !root.musicPlaying ? root.tideVioletPaused : root.accentSecondary
-                                tertiary: root.tideTheme && !root.musicPlaying ? root.tideVioletPaused : root.accentTertiary
-                            }
-
-                            // Playback modes and other panels, under the spectrum.
-                            Row {
-                                anchors.horizontalCenter: mediaSpectrum.horizontalCenter
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 10
-                                spacing: 0
-                                IslandButton {
-                                    visible: root.shuffleMode !== ""
-                                    width: 27; height: 28
-                                    icon: "shuffle"; iconSize: 16
-                                    label: "Reproducción aleatoria"
-                                    active: root.shuffleMode === "On"
-                                    foreground: root.themeOnSurfaceVariant
-                                    accent: root.accentPrimary
-                                    onClicked: root.toggleShuffle()
-                                }
-                                IslandButton {
-                                    visible: root.loopMode !== ""
-                                    width: 27; height: 28
-                                    icon: root.loopMode === "Track" ? "repeatOne" : "repeat"; iconSize: 16
-                                    label: "Repetir"
-                                    active: root.loopMode === "Track" || root.loopMode === "Playlist"
-                                    foreground: root.themeOnSurfaceVariant
-                                    accent: root.accentPrimary
-                                    onClicked: root.cycleLoop()
-                                }
-                                IslandButton {
-                                    visible: root.lyricsSynced
-                                    width: 27; height: 28
-                                    icon: "lyrics"; iconSize: 16
-                                    label: "Ver letra completa"
-                                    foreground: root.themeOnSurfaceVariant
-                                    onClicked: root.openPanel("lyrics")
-                                }
-                                IslandButton {
-                                    width: 27; height: 28
-                                    icon: "sliders"; iconSize: 16
-                                    label: "Centro de control"
-                                    foreground: root.themeOnSurfaceVariant
-                                    onClicked: root.openPanel("control")
-                                }
-                            }
-                            }
-
-                            // Current synced lyric line, under the player.
-                            Item {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                height: 22
-                                opacity: root.showLyrics ? 1 : 0
-                                visible: opacity > 0
-                                Behavior on opacity { NumberAnimation { duration: 220 } }
-
-                                Rectangle {
-                                    anchors.top: parent.top
-                                    anchors.topMargin: -6
-                                    width: parent.width
-                                    height: 1
-                                    color: Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.08)
-                                }
-                                FadingText {
-                                    anchors.fill: parent
-                                    anchors.topMargin: 2
-                                    text: root.currentLyric !== "" ? root.currentLyric : "♪"
-                                    color: root.tideTheme ? root.themeOnSurface : Qt.lighter(root.trackPrimary, 1.15)
-                                    fontFamily: root.uiFont
-                                    pixelSize: 13
-                                    weight: Font.DemiBold
-                                }
-                            }
+                        PlayerView {
+                            shell: root
+                            cardWidth: card.width
+                            cardHeight: card.height
                         }
 
                         // ── Expanded: device details (no media) ────────────────
-                        Column {
-                            anchors.centerIn: parent
-                            width: parent.width - 52
-                            spacing: 18
-                            readonly property bool activeContent: root.mode === "details"
-                            visible: activeContent || opacity > 0
-                            enabled: activeContent
-                            opacity: activeContent ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-
-                            Item {
-                                width: parent.width
-                                height: 48
-
-                                Rectangle {
-                                    id: expandedChip
-                                    width: 48; height: 48; radius: 24
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    antialiasing: true
-                                    color: Qt.rgba(root.batteryColor().r, root.batteryColor().g, root.batteryColor().b, 0.15)
-                                    border.width: 1
-                                    border.color: Qt.rgba(root.batteryColor().r, root.batteryColor().g, root.batteryColor().b, 0.24)
-
-                                    Image {
-                                        id: expandedEarbudIcon
-                                        anchors.centerIn: parent
-                                        width: 28; height: 28
-                                        sourceSize: Qt.size(56, 56)
-                                        source: Qt.resolvedUrl("earbuds.svg")
-                                        fillMode: Image.PreserveAspectFit
-                                        visible: false
-                                    }
-                                    ColorOverlay {
-                                        anchors.centerIn: parent
-                                        width: 28; height: 28
-                                        source: expandedEarbudIcon
-                                        color: root.batteryColor()
-                                        antialiasing: true
-                                    }
-                                }
-
-                                Column {
-                                    anchors.left: expandedChip.right
-                                    anchors.leftMargin: 14
-                                    anchors.right: expandedPercent.left
-                                    anchors.rightMargin: 12
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 3
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        width: parent.width
-                                        text: root.deviceName || "Auriculares"
-                                        color: root.themeOnSurface
-                                        font.family: root.uiFont
-                                        font.pixelSize: 16
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-                                    Row {
-                                        spacing: 6
-                                        Rectangle {
-                                            width: 6; height: 6; radius: 3
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            color: root.batteryColor()
-                                        }
-                                        Text {
-                                            textFormat: Text.PlainText
-                                            text: root.hasDevice ? "Conectado · audio listo" : "Sin auriculares conectados"
-                                            color: root.themeOnSurfaceVariant
-                                            font.family: root.uiFont
-                                            font.pixelSize: 11
-                                            font.weight: Font.Medium
-                                            opacity: 0.85
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    textFormat: Text.PlainText
-                                    id: expandedPercent
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: root.battery === "" ? "—" : root.battery + "%"
-                                    color: root.themeOnSurface
-                                    font.family: root.uiFont
-                                    font.pixelSize: 22
-                                    font.weight: Font.DemiBold
-                                    font.features: { "tnum": 1 }
-                                }
-                            }
-
-                            Column {
-                                width: parent.width
-                                spacing: 7
-
-                                Item {
-                                    width: parent.width
-                                    height: 14
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        anchors.left: parent.left
-                                        text: "Batería"
-                                        color: root.themeOnSurfaceVariant
-                                        font.family: root.uiFont
-                                        font.pixelSize: 11
-                                        font.weight: Font.Medium
-                                    }
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        anchors.right: parent.right
-                                        text: {
-                                            const level = Number(root.battery)
-                                            if (root.battery === "" || !Number.isFinite(level))
-                                                return "Sin datos"
-                                            return level >= 80 ? "Carga alta" : level >= 35 ? "Carga media" : level >= 15 ? "Carga baja" : "Cargar pronto"
-                                        }
-                                        color: root.batteryColor()
-                                        font.family: root.uiFont
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                    }
-                                }
-
-                                Rectangle {
-                                    width: parent.width
-                                    height: 8
-                                    radius: 4
-                                    antialiasing: true
-                                    color: Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.10)
-                                    Rectangle {
-                                        width: root.battery === "" ? 0
-                                            : Math.max(parent.height, parent.width * Math.max(0, Math.min(100, Number(root.battery) || 0)) / 100)
-                                        height: parent.height
-                                        radius: parent.radius
-                                        antialiasing: true
-                                        gradient: Gradient {
-                                            orientation: Gradient.Horizontal
-                                            GradientStop { position: 0.0; color: Qt.darker(root.batteryColor(), 1.12) }
-                                            GradientStop { position: 1.0; color: Qt.lighter(root.batteryColor(), 1.1) }
-                                        }
-                                        Behavior on width { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
-                                    }
-                                }
-                            }
-                        }
+                        DeviceDetailsView { shell: root }
                     }
                 }
 

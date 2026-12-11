@@ -4,7 +4,7 @@ Este archivo documenta la integración de Hyprland que ya está instalada en tu 
 
 ## Estado de esta instalación
 
-El seguimiento continuo está instalado en `~/.config/hypr/modules/input.lua`, dentro del bloque visible `ISLAND DINÁMICA — GESTOS DEL TOUCHPAD`. Tres dedos en horizontal cambian la vista de la isla plegada (una sola orden `viewSwipe` al terminar el gesto); Super + tres dedos en horizontal cambian de canción, solo con la isla en la vista de música o en el reproductor. Edita ese bloque para cambiar dedos, direcciones o frecuencia. El resto del archivo no forma parte de los controles del island. Para cambiar la distancia mínima necesaria para pasar de pista, busca `56` en `EarbudIsland.qml` dentro de `finishSwipe`; la del cambio de vista es `60`, en `swipeView`.
+El seguimiento continuo está instalado en `~/.config/hypr/modules/input.lua`, dentro del bloque visible `ISLAND DINÁMICA — GESTOS DEL TOUCHPAD`. Tres dedos en horizontal cambian la vista de la isla plegada (una sola orden `viewSwipe` al terminar el gesto); Super + tres dedos en horizontal cambian de canción, solo con la isla en la vista de música o en el reproductor. Edita ese bloque para cambiar dedos, direcciones o frecuencia. El resto del archivo no forma parte de los controles del island. Para cambiar la distancia mínima necesaria para pasar de pista, edita `trackSwipeThreshold` (56) en `EarbudIsland.qml`; la del cambio de vista es `viewSwipeThreshold` (60).
 
 ## Seguimiento continuo del gesto horizontal
 

@@ -190,7 +190,9 @@ These paths are hard-coded. If your layout differs, change them in the files nam
 ## Project map
 
 - `shell.qml` starts the QuickShell scope.
-- `EarbudIsland.qml` owns Bluetooth/media state, IPC, and the island layout.
+- `EarbudIsland.qml` owns Bluetooth/media state, IPC, the choice of what the island shows (`mode`) and the card that morphs between views.
+- `ModeView.qml` is the base of every view: it fades in while `mode` names it. The collapsed views are `CompactWorkspacesView.qml`, `CompactClockView.qml`, `CompactOsdView.qml`, `CompactTimerView.qml`, `CompactNoticeView.qml`, `CompactDeviceView.qml` and `CompactMusicView.qml`; the expanded ones are `PlayerView.qml` and `DeviceDetailsView.qml`.
+- `logic.js` holds pure helpers (lyrics, workspaces, Hyprland and CSS parsing) tested in `tests/qml`.
 - `DisconnectEffect.qml` contains the one-shot katana cut: a swell, a diagonal blade stroke with a flash, then two halves sliding apart along the cut.
 - `KatanaShard.qml` is one textured half of the island, clipped along the cut line.
 - `SpectrumBars.qml` renders the shared compact/expanded CAVA visualizer.
