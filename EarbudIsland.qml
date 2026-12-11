@@ -2564,7 +2564,7 @@ Scope {
 
     PanelWindow {
         id: island
-        property alias disconnectEffect: disconnectEffect
+        property alias disconnectEffect: katanaCut
         anchors { top: true; left: true; right: true }
         implicitWidth: 520
         implicitHeight: 440
@@ -2585,7 +2585,7 @@ Scope {
         // and following the hover scale. It is dropped while the card is off
         // screen or shattering, so no stray blurred rectangle is left behind.
         readonly property bool blurActive: root.glassBlur && card.opacity > 0.02
-            && card.y + card.height > 4 && !disconnectEffect.active
+            && card.y + card.height > 4 && !island.disconnectEffect.active
         BackgroundEffect.blurRegion: blurActive ? glassBlurRegion : null
 
         readonly property Region glassBlurRegions: Region {
@@ -3806,7 +3806,7 @@ Scope {
         }
 
         DisconnectEffect {
-            id: disconnectEffect
+            id: katanaCut
             target: card
             accent: root.themePrimary
             highlight: root.themeOnSurface

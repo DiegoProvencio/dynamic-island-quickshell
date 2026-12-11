@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Waybar's "hyprland/workspaces#kanji" look: kanji labels in the outline

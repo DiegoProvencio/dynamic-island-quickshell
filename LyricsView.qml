@@ -10,7 +10,7 @@ Item {
     required property var shell
 
     Item {
-        id: header
+        id: headerBar
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 18; topMargin: 16 }
         height: 36
 
@@ -73,7 +73,7 @@ Item {
 
     ListView {
         id: list
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; topMargin: 6; bottomMargin: 10 }
+        anchors { left: parent.left; right: parent.right; top: headerBar.bottom; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; topMargin: 6; bottomMargin: 10 }
         visible: lyrics.shell.lyricsSynced
         model: lyrics.shell.lyricLines
         currentIndex: lyrics.shell.lyricIndex

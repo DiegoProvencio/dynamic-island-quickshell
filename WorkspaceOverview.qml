@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Expanded workspaces view: one tile per workspace with the apps open on it.

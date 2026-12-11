@@ -187,16 +187,17 @@ Item {
             Repeater {
                 model: [{ h: 16, a: 0.18 }, { h: 7, a: 0.42 }]
                 delegate: Rectangle {
+                    id: bladeLayer
                     required property var modelData
                     x: 0
                     anchors.verticalCenter: parent.verticalCenter
                     width: slash.length
-                    height: modelData.h
+                    height: bladeLayer.modelData.h
                     radius: height / 2
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0; color: "transparent" }
-                        GradientStop { position: 0.5; color: Qt.rgba(effect.accent.r, effect.accent.g, effect.accent.b, modelData.a) }
+                        GradientStop { position: 0.5; color: Qt.rgba(effect.accent.r, effect.accent.g, effect.accent.b, bladeLayer.modelData.a) }
                         GradientStop { position: 1; color: "transparent" }
                     }
                 }
