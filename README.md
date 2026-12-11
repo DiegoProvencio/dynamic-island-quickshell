@@ -8,20 +8,29 @@ A Hyprland/Quickshell popup for Bluetooth earbuds and media playback.
 qs -p /path/to/island-shell
 ```
 
-Replace `/path/to/island-shell` with this repository's location. Bluetooth state uses `bluetoothctl` plus Bash and standard core utilities (`timeout` caps each query when installed); media uses `playerctl`/MPRIS; the spectrum uses CAVA with PipeWire. Matugen, ImageMagick, Python 3 and `curl` create a per-track palette from local or remote cover art. The Matugen command uses `--dry-run`, and remote artwork is limited to HTTP(S), bounded by a timeout and size limit, and processed with ImageMagick resource limits.
+Replace `/path/to/island-shell` with this repository's location. Bluetooth state uses `bluetoothctl` plus Bash and standard core utilities (`timeout` caps each query when installed); media uses `playerctl` for commands and Quickshell's MPRIS service for playback and track-change events; the spectrum uses CAVA with PipeWire. Matugen, ImageMagick, Python 3 and `curl` create a per-track palette from local or remote cover art. The Matugen command uses `--dry-run`, and remote artwork is limited to HTTP(S), bounded by a timeout and size limit, and processed with ImageMagick resource limits.
 
-The island briefly expands when an audio device connects, then collapses and hides. On Bluetooth link loss (for example, when the earbuds go into their case), it enters, expands slightly, is struck by a diagonal katana cut with a brief flash, and splits into two halves that slide apart along the cut and fade. The watcher asks BlueZ for connected devices only and checks every 2.5 seconds; a temporary query failure preserves the last known state instead of fabricating a disconnect. The centered connection view shows the device name and a compact battery meter with its percentage. Battery, surface, text, borders, and accents use Matugen's generated `~/.config/waybar/colors.css`; that file is watched for theme updates. Battery fill interpolates from Matugen's error tone to a green derived from the active primary tone.
+The island briefly expands when an audio device connects, then collapses and hides. On Bluetooth link loss (for example, when the earbuds go into their case), it enters, expands slightly, is struck by a diagonal katana cut with a brief flash, and splits into two halves that slide apart along the cut and fade. The watcher asks BlueZ for connected devices only. It runs as soon as Quickshell's Bluetooth service reports a connection change, a few more times every 2.5 seconds while profiles settle, and otherwise every 15 seconds as a safety net (every 2.5 seconds if no adapter is available); a temporary query failure preserves the last known state instead of fabricating a disconnect. The centered connection view shows the device name and a compact battery meter with its percentage. Battery, surface, text, borders, and accents use Matugen's generated `~/.config/waybar/colors.css`; that file is watched for theme updates. Battery fill interpolates from Matugen's error tone to a green derived from the active primary tone.
 
-While music is playing, the compact island shows the track title (or the current synced lyric line) and the CAVA spectrum. A restrained Matugen gradient takes its tint from the track cover without displaying it as a background image. During horizontal swipes, the background stays fixed while the content moves inside a clipped viewport and fades at its edge. The next track's Matugen gradient fades in over the previous one before its content enters from the opposite side. Three-finger down expands the island into a slim horizontal media panel with cover art, artist, a seek bar, playback controls, volume steps, and CAVA. A short upward gesture folds the panel, then hides the compact island; a long upward gesture hides it immediately.
+While music is playing, the compact island is minimal and sized to its content: only the current synced lyric line, or the cover and the track title when there is no line to show (no synced lyrics, or an instrumental gap), plus the timer ring while a timer runs. The island morphs to fit each line. The cover and the CAVA spectrum live in the expanded player, and CAVA only runs while it is open. A restrained Matugen gradient takes its tint from the track cover without displaying it as a background image. During horizontal swipes, the background stays fixed while the content moves inside a clipped viewport and fades at its edge. The next track's Matugen gradient fades in over the previous one before its content enters from the opposite side. Swipes are prepared ahead: the palettes of recent covers are kept, the previous cover stays decoded, and with [spotifast](https://github.com/crmne/spotifast) the next track in its queue (read from `~/.local/state/spotifast/session.json`) has its cover and palette ready before you swipe, so its content enters at once while the gradient fades in. Three-finger down expands the island into a slim horizontal media panel with cover art, artist, a draggable seek bar, playback controls, system volume steps, shuffle and repeat (when the player supports them), and CAVA. A short upward gesture folds the panel, then hides the compact island; a long upward gesture hides it immediately.
 
-Track controls stay hidden in the compact pill. Three-finger horizontal swipes change tracks and slide the contents inside the island. A short downward gesture reveals the compact pill, while a downward gesture of at least 140 units expands it. These gestures are in the clearly marked `ISLAND DINÁMICA — GESTOS DEL TOUCHPAD` block in `~/.config/hypr/modules/input.lua`. Change the finger count or thresholds there. Four-finger horizontal swipes still switch workspaces.
+Track controls stay hidden in the compact pill. A three-finger horizontal swipe changes the collapsed island's view (see *Collapsed views*). Super + a three-finger horizontal swipe changes track and slides the contents inside the island, only while the island shows the music: the collapsed music view or the expanded player. Elsewhere that gesture does nothing. A short downward gesture reveals the compact pill, while a downward gesture of at least 140 units expands it. Expanding opens the panel that goes with the view on screen: the music view opens the player, the clock the calendar, the earbuds their details, the timer the control centre (where the timer lives) and the workspace pill the workspace overview, a tile per workspace with the apps open on it (click a tile to go there). These gestures are in the clearly marked `ISLAND DINÁMICA — GESTOS DEL TOUCHPAD` block in `~/.config/hypr/modules/input.lua`. Change the finger count or thresholds there. Four-finger horizontal swipes still switch workspaces.
 
 ## Features inspired by Tide Island
 
 Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island-New), adapted to QML:
 
-- **Synced lyrics.** `lyrics.py` looks up the playing track on [LRCLIB](https://lrclib.net) and caches the result (including misses, for three days) under `~/.cache/island-shell/lyrics`. Only artist, title and duration are sent. The compact pill shows the current line instead of the title, and the expanded player adds a lyric strip below the controls. Lines cross-fade as the song advances.
-- **System OSD.** Volume (PipeWire default sink), screen brightness (`/sys/class/backlight`, watched through inotify) and plugging/unplugging the charger (UPower) briefly turn the island into a slim indicator with an icon, a level bar and the percentage. It never interrupts the expanded panel. If your volume/brightness scripts also send notifications, you can drop those `notify-send` calls to avoid duplicates.
+- **Synced lyrics.** For Spotify tracks played in [spotifast](https://github.com/crmne/spotifast), `lyrics.py` first reads Spotify's own lyrics from spotifast's local cache (`~/.cache/spotifast/lyrics`), so the island shows the same synced text as the client; nothing is sent anywhere for that. When Spotify has no synced lyrics, it looks the track up on [LRCLIB](https://lrclib.net) and caches the result (including misses, for three days) under `~/.cache/island-shell/lyrics`. Only artist, title and duration are sent there; with several artists ("A, B") the main one is tried too. A lookup still running when the track changes is stopped. The compact pill shows the current line instead of the title, and the expanded player adds a lyric strip below the controls. Lines cross-fade as the song advances.
+- **Lyrics panel.** The lyrics button in the player (or `lyrics` over IPC) opens the whole synced text, centred on the current line. Click a line to seek to it.
+- **Control centre.** Click the clock or timer pill, or the sliders button in the player. It has Wi-Fi, Bluetooth, do-not-disturb (SwayNC), night light (hyprsunset), caffeine (a systemd idle inhibitor), microphone mute, power profile, volume and brightness sliders, and a timer. Unavailable services are dimmed. Escape or a click elsewhere closes it.
+- **Calendar.** Month view, Monday first; scroll or use the arrows to change month.
+- **Timer.** Runs as a pill with a progress ring, or as a small ring beside the spectrum while music plays. It survives a config reload, not a restart.
+- **Notices.** Timer completion, low laptop battery (20 % and 10 %) and your own scripts through `notice "<title>" "<detail>"`. SwayNC stays the notification daemon.
+- **Auto fold.** An expanded island folds back when you click anywhere outside it, or once the pointer has stayed away from it for 1.5 s (`"foldDelayMs"`); opened by gesture or shortcut without the pointer ever on it, it waits 3 s (`"foldUntouchedMs"`). The player, lyrics and earbud panels never take keyboard focus, like the collapsed island, so you can keep working while they are open; for them the click outside comes from a temporary non-consuming left-click bind that the island adds to Hyprland (Lua config) only while a panel is open, so the click still reaches the window underneath. The control centre and calendar take the keyboard, close on a click elsewhere through a focus grab, and on Escape. Set `"autoFold": false` to turn the timed fold off.
+- **Collapsed views.** A three-finger horizontal swipe steps through the views available right now: music (lyrics), timer, clock, earbuds (name and battery) and, in bar mode, workspaces. Left shows the next one, right the previous one; the command is sent once, when the gesture ends, and swipes shorter than 60 units are ignored, as is any swipe while a panel is open or the island is hidden. Over a volume or workspace OSD the swipe ends the OSD so the new view shows at once. The chosen view stays even while music plays; it returns to the automatic choice when it is no longer available (music stops, earbuds disconnect) or when you swipe back to the automatic one. Over IPC: `view clock` (or `music`, `timer`, `device`, `workspaces`, `""` for automatic; an unknown name such as `?` only reports the current view), `stepView 1` / `stepView -1` and `viewSwipe <offset>`.
+- **Workspace indicator.** Switching workspace briefly shows the same pill as Waybar's `hyprland/workspaces#kanji` module: workspaces 1–5 always (plus any other open one) as kanji, the active one on a `primary_fixed` pill, sized from Waybar's pill (41 px tall, converted through `QT_SCALE_FACTOR`) times `barScale`, which also sets the height of the collapsed island (1 = Waybar's size, default 1.15, range 0.8–1.6). The focused one sits on a single highlight that slides between kanji. Click a kanji to switch to that workspace (also `ipc call island focusWorkspace <n>`; it uses the Lua or classic dispatcher depending on the Hyprland config). A special workspace (`togglespecialworkspace`, e.g. Super+A for `special:magic`) is not shown as a slot of its own: the highlight stays on the workspace underneath, the one Super+A returns to, but it turns Matugen's `tertiary` tone (pink by default) with a breathing halo, the other kanji dim, and the island's rim takes the same tone in every compact view, so it never looks like the plain workspace. Opening or closing it does not interrupt what the island is showing. Clicking that workspace while the special one is open closes it, as does `ipc call island toggleSpecial ""` (`toggleSpecial magic` toggles a named one). Set `"workspace": false` under `osd` to turn it off.
+- **Cover accent.** The spectrum, active buttons and a soft glow take their colour from the cover's Matugen palette; `"coverAccent": false` restores the fixed violet.
+- **System OSD.** Volume (PipeWire default sink), screen brightness (`/sys/class/backlight`, watched through inotify) and plugging/unplugging the charger (UPower) briefly turn the island into a slim indicator with an icon, the percentage and a progress ring. It never interrupts the expanded panel. If your volume/brightness scripts also send notifications, you can drop those `notify-send` calls to avoid duplicates.
 - **Idle clock (optional).** With `"idleClock": true` the island never fully hides: it rests as a small clock pill that shows the date on hover. `hide` still dismisses it until the next event. A manual `show` with no earbuds connected also shows the clock instead of an empty device card.
 - **Pointer interaction.** Hovering grows the island slightly and keeps a summoned island open. Left click expands it, right click folds it, middle click toggles playback, and the scroll wheel changes the volume.
 - **Optimistic play/pause.** The play button flips immediately and reconciles with `playerctl` once the player confirms.
@@ -36,19 +45,40 @@ Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island
     "use24h": true,
     "hoverEffects": true,
     "lyrics": true,
-    "osd": { "volume": true, "brightness": true, "power": true },
+    "osd": { "volume": true, "brightness": true, "power": true, "workspace": true },
     "osdTimeoutMs": 1400,
     "theme": "tide",
     "blur": true,
-    "glassOpacity": 0.6
+    "glassOpacity": 0.85,
+    "coverAccent": true,
+    "batteryWarnings": true,
+    "timerSound": true,
+    "nightTemperature": 4500,
+    "barScale": 1.15,
+    "barMode": false,
+    "autoFold": true,
+    "foldDelayMs": 1500,
+    "foldUntouchedMs": 3000
 }
 ```
 
 Missing keys fall back to these defaults.
 
+### Bar mode
+
+With `"barMode": true` the island becomes the centre of the top bar instead of a popup under it:
+
+- It sits on Waybar's bar (it ignores Waybar's reserved space and centres itself vertically on the bar, measured from `hyprctl layers -j` and re-measured whenever Waybar opens or closes).
+- When idle it rests as the workspace pill (Waybar's `hyprland/workspaces#kanji` look, with a highlight that slides between workspaces) and morphs from there into the music pill, the OSD, notices, the timer and the panels, then folds back to the workspaces.
+- Switching workspace while it rests on the pill animates the pill itself; while it shows something else the change appears as the workspace OSD.
+- `hide` (and the long upward gesture) fold it back to the workspace pill instead of hiding it.
+- Left click on a kanji switches workspace; on the rest of the pill it opens the control centre.
+
+Leave Waybar's workspaces module out of `modules-center` (`"modules-center": []`), otherwise it is drawn twice. `ipc call island toggleBarMode` switches the mode at runtime.
+
 ### Themes
 
-- `"tide"` (default) follows Tide Island's material: translucent graphite glass (`#202125`) blurred by the compositor through `ext-background-effect-v1` (Hyprland 0.57+), a faint white top sheen, a 15 % white hairline, white text and controls with `#8e8e93` secondary text, violet spectrum bars (`#b56cff`, dimmed to `#5f4b72` when paused), and iOS system colours for battery levels. `glassOpacity` sets how much of the panel colour covers the blur; with `"blur": false` the panel becomes almost opaque.
+- `"tide"` (default) follows Tide Island's material: glossy near-black glass (`#08080a`) blurred by the compositor through `ext-background-effect-v1` (Hyprland 0.57+), a white top sheen, a 15 % white hairline, white text and controls with `#8e8e93` secondary text, spectrum bars in the cover accent (violet `#b56cff` without one, dimmed to `#5f4b72` when paused), and iOS system colours for battery levels. `glassOpacity` sets how much of the panel colour covers the blur; with `"blur": false` the panel becomes almost opaque.
 - `"matugen"` restores the wallpaper palette from `~/.config/waybar/colors.css` and the per-track cover gradient.
 
 Manual IPC commands:
@@ -65,6 +95,21 @@ qs -n -p ~/island-shell ipc call island togglePlayback
 qs -n -p ~/island-shell ipc call island volumeUp
 qs -n -p ~/island-shell ipc call island volumeDown
 qs -n -p ~/island-shell ipc call island toggleIdleClock
+qs -n -p ~/island-shell ipc call island controlCenter      # toggles the panel
+qs -n -p ~/island-shell ipc call island calendar
+qs -n -p ~/island-shell ipc call island overview          # workspace overview
+qs -n -p ~/island-shell ipc call island focusWorkspace 3
+qs -n -p ~/island-shell ipc call island toggleSpecial magic
+qs -n -p ~/island-shell ipc call island view clock
+qs -n -p ~/island-shell ipc call island stepView 1
+qs -n -p ~/island-shell ipc call island clickOutside
+qs -n -p ~/island-shell ipc call island toggleBarMode
+qs -n -p ~/island-shell ipc call island lyrics
+qs -n -p ~/island-shell ipc call island startTimer 25      # minutes
+qs -n -p ~/island-shell ipc call island toggleTimer        # pause / resume
+qs -n -p ~/island-shell ipc call island cancelTimer
+qs -n -p ~/island-shell ipc call island toggleCaffeine
+qs -n -p ~/island-shell ipc call island notice "Title" "Detail"
 qs -n -p ~/island-shell ipc call island previewConnect     # replay the connection notice
 qs -n -p ~/island-shell ipc call island previewDisconnect  # replay the katana cut
 ```
@@ -73,7 +118,7 @@ Hyprland gesture integration is documented in [mejoras_externas.md](mejoras_exte
 
 ## Tests
 
-The hardware-independent watcher, artwork safety and lyrics cache tests use mocks or a temporary cache, so they do not change Bluetooth state or contact any server. Run them with `make test`:
+The hardware-independent watcher, artwork safety, quick toggles and lyrics cache tests use mocks or a temporary cache, so they do not change Bluetooth state or contact any server. Run them with `make test`:
 
 ```sh
 make test
@@ -92,10 +137,15 @@ The QML config can be started and hot-reloaded with `qs -n -p ~/island-shell`; i
 - `IslandIcon.qml` and `IslandButton.qml` provide vector icons and hover/press-aware round buttons.
 - `BatteryGlyph.qml` draws the compact battery indicator.
 - `FadingText.qml` cross-fades single-line text (lyrics, clock).
-- `lyrics.py` fetches and caches synced lyrics from LRCLIB.
+- `imagemagick/policy.xml` restricts ImageMagick to plain raster decoders for cover art (used by `album-color.sh`).
+- `WorkspaceRow.qml` is the Waybar-style kanji workspace row with the sliding highlight (resting pill in bar mode and workspace OSD).
+- `PanelView.qml` hosts the large panels: `ControlCenter.qml`, `CalendarView.qml`, `LyricsView.qml` and `WorkspaceOverview.qml` (the apps open on each workspace, read from `hyprctl clients -j` while it is open).
+- `ControlTile.qml`, `RoundToggle.qml`, `LevelSlider.qml` and `LevelRing.qml` are the shared controls.
+- `quick-toggles.sh` reads and sets do-not-disturb and night light.
+- `lyrics.py` reads Spotify's lyrics from spotifast's cache, or fetches and caches synced lyrics from LRCLIB.
 - `config.json` holds the user options.
 - `earbud-island-watch.sh` reports BlueZ connection transitions.
-- `album-color.sh` samples bounded local/remote artwork; `matugen-palette.sh` turns that source color into Matugen roles.
+- `album-color.sh` samples bounded local/remote artwork; `matugen-palette.sh` turns that source color into Matugen roles, and exits 3 when it had to use the theme colour instead (such palettes are not cached).
 - `tests/` contains mock-based watcher and artwork tests.
 
 ## Next ideas

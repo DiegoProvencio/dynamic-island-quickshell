@@ -6,10 +6,20 @@
     "osd": {
         "volume": true,
         "brightness": true,
-        "power": true
+        "power": true,
+        "workspace": true
     },
     "osdTimeoutMs": 1400,
     "theme": "tide",
     "blur": true,
-    "glassOpacity": 0.6
+    "glassOpacity": 0.85,
+    "coverAccent": true,
+    "batteryWarnings": true,
+    "timerSound": true,
+    "nightTemperature": 4500,
+    "barScale": 1.15,
+    "barMode": true,
+    "autoFold": true,
+    "foldDelayMs": 1500,
+    "foldUntouchedMs": 3000
 }
