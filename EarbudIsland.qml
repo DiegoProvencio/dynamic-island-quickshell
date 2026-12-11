@@ -7,7 +7,6 @@ import Quickshell.Bluetooth
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
-import Quickshell.Services.UPower
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import "logic.js" as Logic
@@ -33,24 +32,7 @@ Scope {
     property string previousArtUrl: ""
     property string nextArtUrl: ""
     property int spotifastSessionTries: 0
-    property color themeSurface: "#141318"
-    property color themeSurfaceLow: "#0f0d13"
-    property color themeOnSurface: "#e6e1e9"
-    property color themeOnSurfaceVariant: "#c9c4d0"
-    property color themePrimary: "#cabeff"
-    property color themeSecondary: "#c9c3dc"
-    property color themeTertiary: "#edb8cc"
-    property color themeError: "#ffb4ab"
-    property color themeOutline: "#48454e"
-    property color trackPrimary: "#cabeff"
-    property color trackSecondary: "#c9c3dc"
-    property color trackTertiary: "#edb8cc"
-    property color nextTrackPrimary: "#cabeff"
-    property color nextTrackSecondary: "#c9c3dc"
-    property color nextTrackTertiary: "#edb8cc"
-    property real trackGradientProgress: 0
     property real detailsBaseOpacity: 0
-    property bool hasTrackPalette: false
     property real trackPosition: 0
     property real trackLength: 0
     property var cavaLevels: []
@@ -88,14 +70,113 @@ Scope {
     readonly property var config: settings.values
     readonly property bool idleClockEnabled: config.idleClock === true
 
+    // ── Controllers ─────────────────────────────────────────────────────────
+    // The non-visual logic lives in four controllers, each owning one area
+    // (the header of each file says what): colours, workspaces, what the OSD
+    // reacts to, and the countdown. This file keeps the state machine (which
+    // view shows), the card's geometry and animations, the IPC and the window.
+    // After each controller, its state and actions are forwarded under their
+    // usual names, for the views (`shell.…`) and for this file.
+
+    ThemeController {
+        id: theme
+        config: root.config
+        onCoverAccentApplied: {
+            if (theme.coverAccent && root.albumArtUrl !== "")
+                root.requestTrackPalette()
+        }
+        // A cover palette has faded in. If a track swipe was waiting for it
+        // (and it belongs to that swipe), the new track's content enters.
+        onTrackPaletteFinished: {
+            if (root.waitingForTrackMetadata
+                    && root.trackTransitionGeneration === root.trackPaletteGeneration
+                    && root.trackTransitionSwipeGeneration === root.swipeRequestGeneration
+                    && root.trackPaletteSettled())
+                root.beginTrackEntry()
+        }
+    }
+    readonly property bool tideTheme: theme.tideTheme
+    readonly property color tidePanel: theme.tidePanel
+    readonly property color tideVioletPaused: theme.tideVioletPaused
+    readonly property color themeSurface: theme.themeSurface
+    readonly property color themeSurfaceLow: theme.themeSurfaceLow
+    readonly property color themeOnSurface: theme.themeOnSurface
+    readonly property color themeOnSurfaceVariant: theme.themeOnSurfaceVariant
+    readonly property color themePrimary: theme.themePrimary
+    readonly property color themeSecondary: theme.themeSecondary
+    readonly property color themeTertiary: theme.themeTertiary
+    readonly property color trackPrimary: theme.trackPrimary
+    readonly property color trackSecondary: theme.trackSecondary
+    readonly property color trackTertiary: theme.trackTertiary
+    readonly property color nextTrackPrimary: theme.nextTrackPrimary
+    readonly property color nextTrackSecondary: theme.nextTrackSecondary
+    readonly property color nextTrackTertiary: theme.nextTrackTertiary
+    readonly property real trackGradientProgress: theme.trackGradientProgress
+    readonly property color accentPrimary: theme.accentPrimary
+    readonly property color accentSecondary: theme.accentSecondary
+    readonly property color accentTertiary: theme.accentTertiary
+    readonly property color waybarPrimary: theme.waybarPrimary
+    readonly property color waybarOutline: theme.waybarOutline
+    readonly property color waybarActive: theme.waybarActive
+    readonly property color waybarActiveText: theme.waybarActiveText
+    readonly property color specialAccent: theme.specialAccent
+    readonly property color specialAccentText: theme.specialAccentText
+    function toneFor(tone) { return theme.toneFor(tone) }
+    function blendTint(base, accent, amount) { return theme.blendTint(base, accent, amount) }
+    function batteryColorFor(level) { return theme.batteryColorFor(level) }
+
+    WorkspaceController {
+        id: workspaces
+        screenName: island.screen ? island.screen.name : ""
+        barMode: root.barMode
+        overviewOpen: root.mode === "overview"
+    }
+    readonly property int workspaceId: workspaces.workspaceId
+    readonly property var workspaceIds: workspaces.workspaceIds
+    readonly property bool specialOpen: workspaces.specialOpen
+    readonly property var workspaceApps: workspaces.workspaceApps
+    readonly property bool workspaceAppsReady: workspaces.workspaceAppsReady
+    readonly property real barCenterY: workspaces.barCenterY
+    function focusWorkspace(id) { workspaces.focusWorkspace(id) }
+    function toggleSpecial(name) { workspaces.toggleSpecial(name) }
+    function workspaceLabel(id) { return workspaces.workspaceLabel(id) }
+
+    OsdController {
+        id: osd
+        config: root.config
+        disconnecting: root.disconnecting
+        onRequested: (kind, value, muted) => root.showOsd(kind, value, muted)
+        onBatteryLow: (level, critical) => {
+            root.showNotice("bolt", critical ? "Batería muy baja" : "Batería baja",
+                "Queda un " + level + " %", theme.batteryColorFor(level))
+        }
+    }
+    readonly property string backlightDevice: osd.backlightDevice
+    readonly property real lastBrightness: osd.lastBrightness
+    function setBrightness(level) { osd.setBrightness(level) }
+
+    TimerController {
+        id: countdown
+        disconnecting: root.disconnecting
+        onFinished: detail => {
+            root.showNotice("timer", "Tiempo cumplido", detail, theme.toneFor("#ff9f0a"))
+            if (root.config.timerSound !== false)
+                timerSoundProcess.running = true
+        }
+        onRestored: {
+            if (root.timerActive && !root.shown)
+                root.shown = true
+        }
+    }
+    readonly property int timerSeconds: countdown.timerSeconds
+    readonly property bool timerActive: countdown.timerActive
+    readonly property bool timerPaused: countdown.timerPaused
+    readonly property real timerFraction: countdown.timerFraction
+
     // ── Theme ───────────────────────────────────────────────────────────────
-    // "tide": graphite glass with compositor blur, white content and violet
-    // accents (after Tide Island). "matugen": wallpaper palette + cover tint.
-    readonly property bool tideTheme: config.theme !== "matugen"
+    // The colours are the ThemeController's; the glass is the card's.
     readonly property bool glassBlur: tideTheme && config.blur !== false
     readonly property real glassOpacity: glassBlur ? config.glassOpacity : 0.94
-    // Glossy black glass (darker than Tide Island's graphite).
-    readonly property color tidePanel: "#08080a"
     // Waybar's sizes are physical pixels; Qt scales this shell by
     // QT_SCALE_FACTOR (1.2 here), so convert them to logical pixels.
     // `barScale` (config) enlarges the collapsed bar relative to Waybar.
@@ -110,27 +191,9 @@ Scope {
     // rests as Waybar's workspace pill and morphs into music, OSD, notices and
     // panels from there. Waybar's own workspaces module is then left out.
     readonly property bool barMode: config.barMode === true
-    // Vertical centre of Waybar's bar in screen pixels (read from Hyprland's
-    // layer list; Waybar's margin-top 3 + height 45 until then).
-    property real barCenterY: 25.5
     // Never closer than 4 screen pixels to the top edge, even when the pill
-    // is taller than Waybar's bar.
+    // is taller than Waybar's bar (barCenterY: see WorkspaceController).
     readonly property real restY: barMode ? Math.max(4 / qtScale, barCenterY / qtScale - compactHeight / 2) : 8
-    readonly property color tideViolet: "#b56cff"
-    readonly property color tideVioletPaused: "#5f4b72"
-    readonly property bool coverAccent: !tideTheme || config.coverAccent !== false
-    readonly property color accentPrimary: interpolateColor(trackPrimary, nextTrackPrimary, trackGradientProgress)
-    readonly property color accentSecondary: interpolateColor(trackSecondary, nextTrackSecondary, trackGradientProgress)
-    readonly property color accentTertiary: interpolateColor(trackTertiary, nextTrackTertiary, trackGradientProgress)
-    onCoverAccentChanged: {
-        if (tideTheme && !coverAccent)
-            hasTrackPalette = false
-        applySystemPalette(systemCss)
-        if (coverAccent && albumArtUrl !== "")
-            requestTrackPalette()
-    }
-    property string systemCss: ""
-    onTideThemeChanged: applySystemPalette(systemCss)
     property bool idleSuppressed: false
 
     // ── Which content the island shows. One place decides it. ──────────────
@@ -265,23 +328,7 @@ Scope {
     property color noticeColor: "#ffffff"
 
     // ── Timer ───────────────────────────────────────────────────────────────
-    // Persisted across config reloads; `left` is only used while paused.
-    PersistentProperties {
-        id: timerState
-        reloadableId: "islandTimer"
-        property real total: 0
-        property double endsAt: 0
-        property real left: 0
-        onLoaded: {
-            root.updateTimer()
-            if (root.timerActive && !root.shown)
-                root.shown = true
-        }
-    }
-    property int timerSeconds: 0
-    readonly property bool timerActive: timerState.total > 0
-    readonly property bool timerPaused: timerActive && timerState.left > 0
-    readonly property real timerFraction: timerActive ? timerSeconds / timerState.total : 0
+    // The countdown is the TimerController's (see Controllers above).
     // The island rests as a pill instead of hiding while this is true.
     readonly property bool restingVisible: (idleClockEnabled || timerActive || barMode) && !idleSuppressed
 
@@ -292,8 +339,6 @@ Scope {
     property var pendingToggles: []
     // True between a queued toggle's assignment and its deferred start.
     property bool toggleStarting: false
-    property real pendingBrightness: -1
-    property int batteryWarned: 100
     property bool hovered: false
     property bool previewingDisconnect: false
     property bool cutQueued: false
@@ -301,19 +346,14 @@ Scope {
     // ── Clock ───────────────────────────────────────────────────────────────
     property date now: new Date()
 
-    // ── OSD (volume, brightness, power) ─────────────────────────────────────
+    // ── OSD (volume, brightness, power, workspace) ──────────────────────────
+    // What triggers one is the OsdController's; what shows is decided here.
     property string osdKind: ""
     // Keeps the last kind so the OSD does not change while it fades out.
     property string osdShownKind: "volume"
     property real osdValue: 0
     property bool osdMuted: false
     property bool osdSummoned: false
-    property bool osdArmed: false
-    property int osdSinkId: -1
-    property real osdLastVolume: -1
-    property bool osdLastMuted: false
-    property real lastBrightness: -1
-    property string backlightDevice: ""
 
     // ── Synced lyrics ───────────────────────────────────────────────────────
     property var lyricLines: []
@@ -355,16 +395,6 @@ Scope {
     // playerctl confirms or the prediction times out.
     property var predictedPlaying: undefined
     readonly property bool displayPlaying: predictedPlaying !== undefined ? predictedPlaying : musicPlaying
-
-    Behavior on themeSurface { ColorAnimation { duration: 320; easing.type: Easing.OutCubic } }
-    Behavior on themeSurfaceLow { ColorAnimation { duration: 320; easing.type: Easing.OutCubic } }
-    Behavior on themeOnSurface { ColorAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on themeOnSurfaceVariant { ColorAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on themePrimary { ColorAnimation { duration: 320; easing.type: Easing.OutCubic } }
-    Behavior on themeSecondary { ColorAnimation { duration: 320; easing.type: Easing.OutCubic } }
-    Behavior on themeTertiary { ColorAnimation { duration: 320; easing.type: Easing.OutCubic } }
-    Behavior on themeError { ColorAnimation { duration: 320; easing.type: Easing.OutCubic } }
-    Behavior on themeOutline { ColorAnimation { duration: 320; easing.type: Easing.OutCubic } }
 
     function summonIsland() {
         manualRequested = true
@@ -465,7 +495,7 @@ Scope {
         connectionNotice = false
         pollTimer.restart()
         playbackTimer.restart()
-        checkLaptopBattery()
+        osd.checkLaptopBattery()
         if (restingVisible)
             Qt.callLater(() => { if (!root.shown) root.shown = true })
     }
@@ -546,11 +576,6 @@ Scope {
         return panelSizes[mode]?.radius || targetCardHeight() / 2
     }
 
-    // Semantic colour in the Tide theme, wallpaper accent in the Matugen one.
-    function toneFor(tone) {
-        return tideTheme ? tone : themePrimary
-    }
-
     function formatDate(date, format) {
         return date.toLocaleDateString(uiLocale, format)
     }
@@ -616,51 +641,21 @@ Scope {
 
     // ── Timer ──────────────────────────────────────────────────────────────
     function startTimer(seconds) {
-        const total = Math.round(Number(seconds))
-        if (!(total > 0) || total > 86400)
+        if (!countdown.start(seconds))
             return
-        timerState.left = 0
-        timerState.endsAt = Date.now() + total * 1000
-        timerState.total = total
-        timerSeconds = total
         idleSuppressed = false
         if (!shown)
             shown = true
     }
 
     function toggleTimer() {
-        if (!timerActive)
-            return
-        if (timerPaused) {
-            timerState.endsAt = Date.now() + timerState.left * 1000
-            timerState.left = 0
-        } else {
-            timerState.left = Math.max(0.1, (timerState.endsAt - Date.now()) / 1000)
-        }
-        updateTimer()
+        countdown.toggle()
     }
 
     function cancelTimer() {
-        timerState.total = 0
-        timerState.left = 0
+        countdown.cancel()
         if (shown && !expanded && !musicPlaying && !manualRequested && !connectionNotice && noticeTitle === "")
             releaseIsland()
-    }
-
-    function updateTimer() {
-        if (!timerActive)
-            return
-        const left = timerPaused ? timerState.left : (timerState.endsAt - Date.now()) / 1000
-        timerSeconds = Math.max(0, Math.ceil(left))
-        if (left > 0 || disconnecting)
-            return
-        const minutes = timerState.total / 60
-        const detail = timerState.total % 60 === 0
-            ? minutes + (minutes === 1 ? " minuto" : " minutos") : formatTime(timerState.total)
-        timerState.total = 0
-        showNotice("timer", "Tiempo cumplido", detail, toneFor("#ff9f0a"))
-        if (config.timerSound !== false)
-            timerSoundProcess.running = true
     }
 
     // ── System toggles and levels ──────────────────────────────────────────
@@ -697,44 +692,6 @@ Scope {
         if (level >= 1 && sink.audio.volume > 1)
             return
         sink.audio.volume = Math.max(0, Math.min(1, level))
-    }
-
-    function setBrightness(level) {
-        // Never fully dark: one percent is the floor.
-        pendingBrightness = Math.max(0.01, Math.min(1, level))
-        if (!brightnessProcess.running)
-            flushBrightness()
-    }
-
-    function flushBrightness() {
-        if (pendingBrightness < 0)
-            return
-        brightnessProcess.command = ["brightnessctl", "-q", "-d", backlightDevice, "set",
-            Math.round(pendingBrightness * 100) + "%"]
-        pendingBrightness = -1
-        brightnessProcess.running = true
-    }
-
-    function checkLaptopBattery() {
-        const device = UPower.displayDevice
-        if (!device || !device.ready || !device.isLaptopBattery)
-            return
-        if (!UPower.onBattery) {
-            batteryWarned = 100
-            return
-        }
-        const level = Math.round(device.percentage * 100)
-        const threshold = level <= 10 ? 10 : level <= 20 ? 20 : 100
-        if (threshold >= batteryWarned)
-            return
-        if (config.batteryWarnings === false) {
-            batteryWarned = threshold
-            return
-        }
-        // Retried after the cut (finishDisconnect) if it could not show now.
-        if (showNotice("bolt", threshold === 10 ? "Batería muy baja" : "Batería baja",
-                "Queda un " + level + " %", batteryColorFor(level)))
-            batteryWarned = threshold
     }
 
     // ── Playback modes ─────────────────────────────────────────────────────
@@ -786,7 +743,7 @@ Scope {
     }
 
     function showOsd(kind, value, muted) {
-        if (!osdArmed || disconnecting || expanded)
+        if (!osd.armed || disconnecting || expanded)
             return
         if (!config.osd || config.osd[kind] === false)
             return
@@ -994,84 +951,10 @@ Scope {
         cavaLevels = values
     }
 
-    function colorFromCss(css, role, fallback) {
-        return Logic.colorFromCss(css, role, fallback)
-    }
-
-    function applySystemPalette(css) {
-        systemCss = css
-        if (tideTheme) {
-            themeSurface = "#141416"
-            themeSurfaceLow = tidePanel
-            themeOnSurface = "#f5f5f7"
-            themeOnSurfaceVariant = "#8e8e93"
-            themePrimary = tideViolet
-            themeSecondary = "#c58cff"
-            themeTertiary = "#d9a8ff"
-            themeError = "#ff453a"
-            themeOutline = Qt.rgba(1, 1, 1, 0.15)
-            if (coverAccent && hasTrackPalette)
-                return
-            trackPrimary = "#9f5cff"
-            trackSecondary = tideViolet
-            trackTertiary = "#d08cff"
-            nextTrackPrimary = trackPrimary
-            nextTrackSecondary = trackSecondary
-            nextTrackTertiary = trackTertiary
-            return
-        }
-        themeSurface = colorFromCss(css, "surface", themeSurface)
-        themeSurfaceLow = colorFromCss(css, "surface_container_lowest", themeSurfaceLow)
-        themeOnSurface = colorFromCss(css, "on_surface", themeOnSurface)
-        themeOnSurfaceVariant = colorFromCss(css, "on_surface_variant", themeOnSurfaceVariant)
-        themePrimary = colorFromCss(css, "primary", themePrimary)
-        themeSecondary = colorFromCss(css, "secondary", themeSecondary)
-        themeTertiary = colorFromCss(css, "tertiary", themeTertiary)
-        themeError = colorFromCss(css, "error", themeError)
-        themeOutline = colorFromCss(css, "outline_variant", themeOutline)
-        if (!hasTrackPalette) {
-            trackPrimary = themePrimary
-            trackSecondary = themeSecondary
-            trackTertiary = themeTertiary
-        }
-    }
-
-    function interpolateColor(start, end, amount) {
-        const t = Math.max(0, Math.min(1, amount))
-        return Qt.rgba(
-            start.r * (1 - t) + end.r * t,
-            start.g * (1 - t) + end.g * t,
-            start.b * (1 - t) + end.b * t,
-            start.a * (1 - t) + end.a * t
-        )
-    }
-
-    function blendTint(base, accent, amount) {
-        return Qt.tint(base, Qt.rgba(accent.r, accent.g, accent.b, amount))
-    }
-
     function batteryColor() {
         if (battery === "")
             return themeOnSurfaceVariant
         return batteryColorFor(Number(battery))
-    }
-
-    function batteryColorFor(level) {
-        if (!Number.isFinite(level))
-            return themeOnSurfaceVariant
-        if (tideTheme) {
-            // iOS-style system colours: red, amber, then green.
-            const t = Math.max(0, Math.min(100, level)) / 100
-            return t < 0.4
-                ? interpolateColor(Qt.color("#ff453a"), Qt.color("#ffcc00"), t / 0.4)
-                : interpolateColor(Qt.color("#ffcc00"), Qt.color("#34c759"), Math.min(1, (t - 0.4) / 0.3))
-        }
-        // Matugen has no success role. Keep full charge semantically green,
-        // while deriving its brightness and saturation from the active theme.
-        const saturation = Math.max(0.62, Math.min(0.82, themePrimary.hslSaturation))
-        const lightness = Math.max(0.42, Math.min(0.56, themePrimary.hslLightness))
-        const fullCharge = Qt.hsla(1 / 3, saturation, lightness, 1)
-        return interpolateColor(themeError, fullCharge, Math.max(0, Math.min(100, level)) / 100)
     }
 
     function queueTrackChange(direction) {
@@ -1110,51 +993,15 @@ Scope {
         metadataWatcher.running = true
     }
 
+    // Starts the fade to a cover palette (ThemeController) and records which
+    // palette run and swipe it belongs to, for the hand-off in
+    // theme.onTrackPaletteFinished. False if `jsonText` is no palette.
     function applyTrackPalette(jsonText) {
-        let palette
-        try {
-            palette = JSON.parse(jsonText)
-        } catch (error) {
+        if (!theme.fadeToTrackPalette(jsonText))
             return false
-        }
-        const colors = palette.colors || {}
-        function role(name, fallback) {
-            return colors[name]?.default?.color || fallback
-        }
-        // Without `coverAccent` the Tide theme keeps its fixed violet accents;
-        // the palette run still paces the swipe hand-off, so the transition
-        // itself is kept.
-        const primary = coverAccent ? role("primary", themePrimary) : trackPrimary
-        const secondary = coverAccent ? role("secondary", themeSecondary) : trackSecondary
-        const tertiary = coverAccent ? role("tertiary", themeTertiary) : trackTertiary
-        if (trackGradientAnimation.running) {
-            trackPrimary = interpolateColor(trackPrimary, nextTrackPrimary, trackGradientProgress)
-            trackSecondary = interpolateColor(trackSecondary, nextTrackSecondary, trackGradientProgress)
-            trackTertiary = interpolateColor(trackTertiary, nextTrackTertiary, trackGradientProgress)
-            trackGradientAnimation.stop()
-            trackGradientProgress = 0
-        }
-        nextTrackPrimary = primary
-        nextTrackSecondary = secondary
-        nextTrackTertiary = tertiary
         trackTransitionGeneration = trackPaletteGeneration
         trackTransitionSwipeGeneration = swipeRequestGeneration
-        trackGradientProgress = 0
-        trackGradientAnimation.restart()
         return true
-    }
-
-    function finishTrackPaletteTransition() {
-        trackPrimary = nextTrackPrimary
-        trackSecondary = nextTrackSecondary
-        trackTertiary = nextTrackTertiary
-        hasTrackPalette = coverAccent
-        trackGradientProgress = 0
-        if (waitingForTrackMetadata
-                && trackTransitionGeneration === trackPaletteGeneration
-                && trackTransitionSwipeGeneration === swipeRequestGeneration
-                && trackPaletteSettled())
-            beginTrackEntry()
     }
 
     function formatTime(seconds) {
@@ -1383,16 +1230,12 @@ Scope {
 
     Component.onCompleted: {
         setClickOutsideBind(false)
-        applySystemPalette(systemCss)
-        specialProbe.running = true
-        if (barMode)
-            barProbe.running = true
         if (idleClockEnabled || barMode)
             shown = true
     }
+    // Waybar's bar is measured again by the WorkspaceController.
     onBarModeChanged: {
         if (barMode) {
-            barProbe.running = true
             if (!shown)
                 shown = true
             else
@@ -1406,13 +1249,6 @@ Scope {
     onRestYChanged: {
         if (shown && !entranceAnimation.running && !exitAnimation.running && !disconnecting)
             card.y = restY
-    }
-
-    // Finds Waybar's bar so the island is centred on it.
-    function readBarGeometry(text) {
-        const center = Logic.barCenterFromLayers(text, island.screen ? island.screen.name : "")
-        if (center !== null)
-            barCenterY = center
     }
 
     onExpandedChanged: {
@@ -1584,8 +1420,7 @@ Scope {
             const lines = output.text.trim().split("\n").filter(line => line.length > 0)
             if (lines.length > 0 && !initialScan && !lines.every(line => line === "SCAN_ERROR")) {
                 // Audio is rerouted right after a Bluetooth change: no OSD for it.
-                root.osdArmed = false
-                osdArmTimer.restart()
+                osd.disarm()
             }
             const scanFailed = lines.includes("SCAN_ERROR")
             if (!scanFailed)
@@ -1677,15 +1512,6 @@ Scope {
         }
     }
 
-    FileView {
-        id: matugenSystemPalette
-        path: Quickshell.env("HOME") + "/.config/waybar/colors.css"
-        watchChanges: true
-        printErrors: false
-        onLoaded: root.applySystemPalette(text())
-        onFileChanged: reload()
-    }
-
     Process {
         id: trackPaletteProcess
         command: [Quickshell.shellDir + "/matugen-palette.sh", root.paletteProcessUrl]
@@ -1768,113 +1594,6 @@ Scope {
         command: ["playerctl", "next"]
         onExited: root.finishTrackChangeCommand()
     }
-    // ── Special workspace (Super+A, "special:magic") ───────────────────────
-    // Name of the special workspace open on this island's monitor, "" when
-    // none. The pill does not show it: it keeps pointing at the workspace
-    // underneath (the one Super+A returns to), and clicking that closes it.
-    property string specialWorkspace: ""
-    readonly property bool specialOpen: specialWorkspace !== ""
-    // While it is open the workspace underneath is drawn in Matugen's
-    // tertiary tone (pink by default) instead of lavender, and the island's
-    // rim takes the same tone, so it never looks like the plain workspace.
-    readonly property color specialAccent: colorFromCss(systemCss, "tertiary", "#efb8c8")
-    readonly property color specialAccentText: colorFromCss(systemCss, "on_tertiary_fixed", "#31101d")
-    function applySpecialEvent(data) {
-        const name = Logic.parseSpecialEvent(data, island.screen ? island.screen.name : "")
-        if (name !== null)
-            specialWorkspace = name
-    }
-    function readSpecialWorkspace(text) {
-        const name = Logic.specialFromMonitors(text, island.screen ? island.screen.name : "")
-        if (name !== null)
-            specialWorkspace = name
-    }
-    function toggleSpecial(name) {
-        const target = Logic.specialName(name || specialWorkspace)
-        // Only plain names reach the dispatcher.
-        if (!/^[A-Za-z0-9_-]+$/.test(target))
-            return
-        Hyprland.dispatch(Hyprland.usingLua
-            ? "hl.dsp.workspace.toggle_special(\"" + target + "\")"
-            : "togglespecialworkspace " + target)
-    }
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (event.name === "activespecial")
-                root.applySpecialEvent(event.data)
-        }
-    }
-    Process {
-        id: specialProbe
-        command: ["hyprctl", "monitors", "-j"]
-        stdout: StdioCollector { id: specialProbeOutput }
-        onExited: root.readSpecialWorkspace(specialProbeOutput.text)
-    }
-
-    // Waybar (re)opening can change its height: measure it again.
-    Connections {
-        target: Hyprland
-        enabled: root.barMode
-        function onRawEvent(event) {
-            if ((event.name === "openlayer" || event.name === "closelayer") && event.data === "waybar")
-                barProbeDelay.restart()
-        }
-    }
-    Timer {
-        id: barProbeDelay
-        interval: 400
-        onTriggered: barProbe.running = true
-    }
-    Process {
-        id: barProbe
-        command: ["hyprctl", "layers", "-j"]
-        stdout: StdioCollector { id: barProbeOutput }
-        onExited: root.readBarGeometry(barProbeOutput.text)
-    }
-
-    // ── Workspace overview: the apps open on each workspace ────────────────
-    // Read from `hyprctl clients -j` when the overview opens and, while it is
-    // open, whenever a window opens, closes or moves.
-    property var workspaceApps: ({})
-    property bool workspaceAppsReady: false
-    readonly property bool overviewOpen: mode === "overview"
-    onOverviewOpenChanged: if (overviewOpen) clientsProbe.running = true
-    function readWorkspaceApps(text) {
-        const apps = Logic.groupWorkspaceApps(text)
-        if (apps === null)
-            return
-        workspaceApps = apps
-        workspaceAppsReady = true
-    }
-    // A tile goes to its workspace; the one under an open special workspace
-    // closes the special one, like the compact pill.
-    function overviewPick(id) {
-        if (specialOpen && id === workspaceId)
-            toggleSpecial("")
-        else
-            focusWorkspace(id)
-        closePanel()
-    }
-    Connections {
-        target: Hyprland
-        enabled: root.overviewOpen
-        function onRawEvent(event) {
-            if (["openwindow", "closewindow", "movewindow", "movewindowv2"].includes(event.name))
-                clientsProbeDelay.restart()
-        }
-    }
-    Timer {
-        id: clientsProbeDelay
-        interval: 150
-        onTriggered: clientsProbe.running = true
-    }
-    Process {
-        id: clientsProbe
-        command: ["hyprctl", "clients", "-j"]
-        stdout: StdioCollector { id: clientsProbeOutput }
-        onExited: root.readWorkspaceApps(clientsProbeOutput.text)
-    }
     Process {
         id: togglePlaybackProcess
         command: ["playerctl", "play-pause"]
@@ -1915,7 +1634,6 @@ Scope {
             root.nightState = night ? night[1] : "na"
         }
     }
-    Process { id: brightnessProcess; onExited: Qt.callLater(root.flushBrightness) }
     Process {
         id: timerSoundProcess
         command: ["pw-play", "/usr/share/sounds/freedesktop/stereo/complete.oga"]
@@ -1930,12 +1648,6 @@ Scope {
         command: ["systemd-inhibit", "--what=idle", "--who=island-shell", "--why=Cafeína", "cat"]
     }
 
-    Timer {
-        interval: 250
-        repeat: true
-        running: root.timerActive && !root.timerPaused
-        onTriggered: root.updateTimer()
-    }
     Timer {
         id: noticeTimer
         interval: 6000
@@ -2128,17 +1840,6 @@ Scope {
         easing.type: Easing.OutCubic
     }
 
-    NumberAnimation {
-        id: trackGradientAnimation
-        target: root
-        property: "trackGradientProgress"
-        from: 0
-        to: 1
-        duration: 520
-        easing.type: Easing.InOutCubic
-        onFinished: root.finishTrackPaletteTransition()
-    }
-
     ParallelAnimation {
         id: morphAnimation
         onFinished: {
@@ -2224,152 +1925,25 @@ Scope {
         }
     }
 
-    // Ignore the initial values and device switches so they do not flash an OSD.
-    Timer {
-        id: osdArmTimer
-        interval: 2500
-        running: true
-        onTriggered: {
-            root.recordVolumeBaseline()
-            root.osdArmed = true
-        }
-    }
-
-    PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
-
-    Connections {
-        target: Pipewire
-        function onDefaultAudioSinkChanged() {
-            root.osdArmed = false
-            osdArmTimer.restart()
-        }
-    }
-
-    // Only a change on the same output is a volume change. Switching outputs
-    // (earbuds in or out) just records the new output's level silently.
-    // Record the current output's level without showing anything, so the
-    // first real change on a new (or the start-up) sink is compared against it.
-    function recordVolumeBaseline() {
-        const sink = Pipewire.defaultAudioSink
-        if (!sink || !sink.audio)
-            return
-        osdSinkId = sink.id
-        osdLastVolume = sink.audio.volume
-        osdLastMuted = sink.audio.muted
-    }
-
-    function volumeMaybeChanged() {
-        const sink = Pipewire.defaultAudioSink
-        if (!sink || !sink.audio)
-            return
-        const volume = sink.audio.volume
-        const muted = sink.audio.muted
-        const sameSink = sink.id === osdSinkId
-        const changed = Math.abs(volume - osdLastVolume) > 0.001 || muted !== osdLastMuted
-        osdSinkId = sink.id
-        osdLastVolume = volume
-        osdLastMuted = muted
-        if (sameSink && changed)
-            showOsd("volume", volume, muted)
-    }
-
-    Connections {
-        target: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.audio : null
-        function onVolumeChanged() { root.volumeMaybeChanged() }
-        function onMutedChanged() { root.volumeMaybeChanged() }
-    }
-
-    Process {
-        id: backlightFinder
-        running: true
-        command: ["sh", "-c", "ls /sys/class/backlight 2>/dev/null | head -n 1"]
-        stdout: StdioCollector {
-            onStreamFinished: root.backlightDevice = text.trim()
-        }
-    }
-
-    FileView {
-        id: maxBrightnessFile
-        path: root.backlightDevice ? "/sys/class/backlight/" + root.backlightDevice + "/max_brightness" : ""
-        printErrors: false
-        onLoaded: brightnessFile.reload()
-    }
-
-    FileView {
-        id: brightnessFile
-        path: root.backlightDevice ? "/sys/class/backlight/" + root.backlightDevice + "/brightness" : ""
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const maximum = Number(maxBrightnessFile.text()) || 0
-            const value = Number(text())
-            if (maximum <= 0 || !Number.isFinite(value))
-                return
-            const level = value / maximum
-            if (root.lastBrightness >= 0 && Math.abs(level - root.lastBrightness) > 0.001)
-                root.showOsd("brightness", level, false)
-            root.lastBrightness = level
-        }
-    }
-
-    Connections {
-        target: UPower
-        function onOnBatteryChanged() {
-            const device = UPower.displayDevice
-            root.showOsd("power", device && device.ready ? device.percentage : 0, false)
-            root.checkLaptopBattery()
-        }
-    }
-
-    Connections {
-        target: UPower.displayDevice
-        function onPercentageChanged() { root.checkLaptopBattery() }
-    }
-
     // ── Workspaces ─────────────────────────────────────────────────────────
-    // Regular workspaces only; special ones have negative ids.
-    readonly property int workspaceId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
-    readonly property var workspaceIds: Logic.workspaceIdsFor(
-        Hyprland.workspaces.values.map(workspace => workspace.id), workspaceId)
     // While the island already rests as the workspace pill (bar mode) the
     // pill itself animates; otherwise the change shows as an OSD.
     onWorkspaceIdChanged: if (workspaceId > 0 && mode !== "workspaces") showOsd("workspace", 0, false)
-    readonly property color waybarPrimary: colorFromCss(systemCss, "primary", "#cfbdfe")
-    // Hyprland 0.57+ with hyprland.lua takes Lua dispatchers, classic
-    // configs the old syntax; Quickshell tells which one is in use.
-    // Hyprland can toggle back and forth when asked for the current
-    // workspace, so that request is skipped. Right after a switch the focused
-    // workspace may not be updated yet: compare with the last request then.
-    property int requestedWorkspace: -1
-    Timer { id: workspaceRequestTimer; interval: 700 }
-    function focusWorkspace(id) {
-        // The id ends up inside Lua code for Hyprland: only plain integers.
-        id = Number(id)
-        if (!Number.isInteger(id) || id <= 0)
-            return
-        const current = workspaceRequestTimer.running ? requestedWorkspace : workspaceId
-        if (id === current)
-            return
-        requestedWorkspace = id
-        workspaceRequestTimer.restart()
-        Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.focus({ workspace = " + id + " })" : "workspace " + id)
-    }
-    readonly property var kanjiNumbers: ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
-    function workspaceLabel(id) { return id >= 1 && id <= 10 ? kanjiNumbers[id - 1] : String(id) }
-    // Waybar's colours (matugen colors.css, already loaded as systemCss).
-    readonly property color waybarOutline: colorFromCss(systemCss, "outline", "#948f99")
-    readonly property color waybarActive: {
-        const c = Qt.color(colorFromCss(systemCss, "primary_fixed", "#e8ddff"))
-        return Qt.rgba(c.r, c.g, c.b, 0.75)
-    }
-    readonly property color waybarActiveText: colorFromCss(systemCss, "background", "#141218")
     // The pill width only depends on how many workspaces there are.
     readonly property int workspaceSlots: workspaceIds.length
     onWorkspaceSlotsChanged: {
         if (shown && (mode === "workspaces" || mode === "overview"
                 || (mode === "osd" && osdShownKind === "workspace")))
             applyCardGeometry()
+    }
+    // A tile goes to its workspace; the one under an open special workspace
+    // closes the special one, like the compact pill.
+    function overviewPick(id) {
+        if (specialOpen && id === workspaceId)
+            toggleSpecial("")
+        else
+            focusWorkspace(id)
+        closePanel()
     }
 
     Timer {

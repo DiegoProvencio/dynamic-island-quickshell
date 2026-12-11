@@ -183,7 +183,7 @@ The QML config can be started and hot-reloaded with `qs -n -p ~/island-shell`; i
 
 These paths are hard-coded. If your layout differs, change them in the files named here:
 
-- `~/.config/waybar/colors.css` is Matugen's output. `EarbudIsland.qml` reads it and watches it for theme updates, and `album-color.sh` takes its fallback primary colour from it.
+- `~/.config/waybar/colors.css` is Matugen's output. `ThemeController.qml` reads it and watches it for theme updates, and `album-color.sh` takes its fallback primary colour from it.
 - `~/.config/matugen/config.toml` is passed to `matugen` by `matugen-palette.sh` (`--config`).
 - `~/island-shell` appears in every `qs -n -p ~/island-shell ipc call island …` command of the `ISLAND DINÁMICA — GESTOS DEL TOUCHPAD` block in `~/.config/hypr/modules/input.lua`. Replace it there if the repository lives elsewhere.
 
@@ -192,6 +192,7 @@ These paths are hard-coded. If your layout differs, change them in the files nam
 - `shell.qml` starts the QuickShell scope.
 - `EarbudIsland.qml` owns Bluetooth/media state, IPC, the choice of what the island shows (`mode`) and the card that morphs between views.
 - `ModeView.qml` is the base of every view: it fades in while `mode` names it. The collapsed views are `CompactWorkspacesView.qml`, `CompactClockView.qml`, `CompactOsdView.qml`, `CompactTimerView.qml`, `CompactNoticeView.qml`, `CompactDeviceView.qml` and `CompactMusicView.qml`; the expanded ones are `PlayerView.qml` and `DeviceDetailsView.qml`.
+- `ThemeController.qml` (Tide/Matugen colours, `colors.css`, the cover palette fade), `WorkspaceController.qml` (workspaces, the special workspace, Waybar's position, the apps per workspace), `OsdController.qml` (volume, brightness and power changes, low-battery warnings) and `TimerController.qml` (the countdown, kept across reloads) hold the non-visual state; `EarbudIsland.qml` reads them and keeps the same property names for the views.
 - `logic.js` holds pure helpers (lyrics, workspaces, Hyprland and CSS parsing) tested in `tests/qml`.
 - `DisconnectEffect.qml` contains the one-shot katana cut: a swell, a diagonal blade stroke with a flash, then two halves sliding apart along the cut.
 - `KatanaShard.qml` is one textured half of the island, clipped along the cut line.
