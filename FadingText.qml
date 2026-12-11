@@ -41,6 +41,7 @@ Item {
     }
 
     component Label: Text {
+        textFormat: Text.PlainText
         width: fading.width
         height: fading.height
         color: fading.color

@@ -12,6 +12,9 @@ Item {
     property color accent: "white"
     property color contrastColor: "black"
 
+    // Keeps an accent tint while a mode (shuffle, repeat…) is on.
+    property bool active: false
+
     signal clicked()
 
     implicitWidth: 32
@@ -42,12 +45,26 @@ Item {
         Behavior on border.color { ColorAnimation { duration: 140 } }
 
         IslandIcon {
+            id: glyphIcon
             anchors.centerIn: parent
             name: button.icon
             size: button.iconSize
-            color: button.filled ? button.contrastColor : button.foreground
-            opacity: button.filled || mouse.containsMouse ? 1 : 0.82
+            color: button.filled ? button.contrastColor : button.active ? button.accent : button.foreground
+            opacity: button.filled || button.active || mouse.containsMouse ? 1 : 0.82
             Behavior on opacity { NumberAnimation { duration: 140 } }
+
+            // A changed glyph (play/pause, repeat) springs in from 70 %.
+            onNameChanged: glyphPop.restart()
+            NumberAnimation {
+                id: glyphPop
+                target: glyphIcon
+                property: "scale"
+                from: 0.7
+                to: 1
+                duration: 280
+                easing.type: Easing.OutBack
+                easing.overshoot: 2.4
+            }
         }
     }
 
