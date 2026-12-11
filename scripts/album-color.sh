@@ -16,7 +16,7 @@ fallback_status=${ALBUM_COLOR_FALLBACK_STATUS:-0}
 # fetch files. Only known raster signatures are accepted, the decoder is
 # forced with an explicit prefix, and a restrictive policy is loaded too.
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-export MAGICK_CONFIGURE_PATH="$script_dir/imagemagick"
+export MAGICK_CONFIGURE_PATH="$script_dir/../assets/imagemagick"
 
 raster_format() {
     local magic

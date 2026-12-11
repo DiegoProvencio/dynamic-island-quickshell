@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../../logic.js" as Logic
+import "../../qml/logic.js" as Logic
 
 TestCase {
     name: "Logic"

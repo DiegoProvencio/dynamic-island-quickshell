@@ -665,7 +665,7 @@ Scope {
     function refreshQuickToggles() {
         if (toggleProcess.running || toggleStarting)
             return
-        toggleProcess.command = [Quickshell.shellDir + "/quick-toggles.sh", "status"]
+        toggleProcess.command = [Quickshell.shellDir + "/scripts/quick-toggles.sh", "status"]
         toggleProcess.running = true
     }
 
@@ -676,7 +676,7 @@ Scope {
             dndState = enabled ? "on" : "off"
         else
             nightState = enabled ? "on" : "off"
-        const command = [Quickshell.shellDir + "/quick-toggles.sh", name, enabled ? "on" : "off",
+        const command = [Quickshell.shellDir + "/scripts/quick-toggles.sh", name, enabled ? "on" : "off",
             String(config.nightTemperature)]
         if (toggleProcess.running || toggleStarting) {
             pendingToggles = pendingToggles.concat([command])
@@ -827,7 +827,7 @@ Scope {
             return
         }
         lyricsRequestKey = key
-        lyricsProcess.command = ["python3", "-I", Quickshell.shellDir + "/lyrics.py",
+        lyricsProcess.command = ["python3", "-I", Quickshell.shellDir + "/scripts/lyrics.py",
             trackArtist, trackTitle, "", String(Math.round(trackLength)), trackUrl]
         lyricsProcess.running = true
     }
@@ -1413,8 +1413,8 @@ Scope {
     Process {
         id: watcher
         command: root.firstPoll
-            ? [Quickshell.shellDir + "/earbud-island-watch.sh", "--prime"]
-            : [Quickshell.shellDir + "/earbud-island-watch.sh"]
+            ? [Quickshell.shellDir + "/scripts/earbud-island-watch.sh", "--prime"]
+            : [Quickshell.shellDir + "/scripts/earbud-island-watch.sh"]
         stdout: StdioCollector { id: output }
         onExited: {
             if (root.fastPolls > 0)
@@ -1517,7 +1517,7 @@ Scope {
 
     Process {
         id: trackPaletteProcess
-        command: [Quickshell.shellDir + "/matugen-palette.sh", root.paletteProcessUrl]
+        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", root.paletteProcessUrl]
         stdout: StdioCollector { id: trackPaletteOutput }
         onExited: exitCode => {
             const url = root.paletteProcessUrl
@@ -1537,7 +1537,7 @@ Scope {
     Process {
         id: nextPaletteProcess
         property string url: ""
-        command: [Quickshell.shellDir + "/matugen-palette.sh", url]
+        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", url]
         stdout: StdioCollector { id: nextPaletteOutput }
         onExited: exitCode => {
             if (exitCode === 0)
@@ -1659,7 +1659,7 @@ Scope {
 
     Process {
         id: cavaProcess
-        command: ["cava", "-p", Quickshell.shellDir + "/cava.conf"]
+        command: ["cava", "-p", Quickshell.shellDir + "/assets/cava.conf"]
         stdout: SplitParser {
             splitMarker: "\n"
             onRead: data => root.updateSpectrum(data)

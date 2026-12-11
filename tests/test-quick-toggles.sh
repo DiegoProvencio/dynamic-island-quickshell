@@ -30,7 +30,7 @@ echo true > "$mock/identity"
 expect() {
     local wanted=$1; shift
     local got
-    got=$(PATH="$mock:$PATH" "$root/quick-toggles.sh" "$@")
+    got=$(PATH="$mock:$PATH" "$root/scripts/quick-toggles.sh" "$@")
     [[ $got == "$wanted" ]] || { echo "quick-toggles $*: expected '$wanted', got '$got'"; exit 1; }
 }
 

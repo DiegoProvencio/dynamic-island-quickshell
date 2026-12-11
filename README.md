@@ -167,7 +167,7 @@ qs -n -p ~/island-shell ipc call island previewConnect     # replay the connecti
 qs -n -p ~/island-shell ipc call island previewDisconnect  # replay the katana cut
 ```
 
-Hyprland gesture integration is documented in [mejoras_externas.md](mejoras_externas.md). The gesture block is kept separate in `~/.config/hypr/modules/input.lua`; edit the marked block there. This project does not install that configuration file.
+Hyprland gesture integration is documented in [mejoras_externas.md](docs/mejoras_externas.md). The gesture block is kept separate in `~/.config/hypr/modules/input.lua`; edit the marked block there. This project does not install that configuration file.
 
 ## Tests
 
@@ -188,6 +188,8 @@ These paths are hard-coded. If your layout differs, change them in the files nam
 - `~/island-shell` appears in every `qs -n -p ~/island-shell ipc call island …` command of the `ISLAND DINÁMICA — GESTOS DEL TOUCHPAD` block in `~/.config/hypr/modules/input.lua`. Replace it there if the repository lives elsewhere.
 
 ## Project map
+
+Layout: `shell.qml` and `config.json` stay at the root; the QML and JavaScript live in `qml/`, helper scripts in `scripts/`, the icon, cava and ImageMagick configuration in `assets/`, notes in `docs/` and the tests in `tests/`.
 
 - `shell.qml` starts the QuickShell scope.
 - `EarbudIsland.qml` owns Bluetooth/media state, IPC, the choice of what the island shows (`mode`) and the card that morphs between views.

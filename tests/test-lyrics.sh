@@ -12,13 +12,13 @@ key=$(printf 'artist\x1ftitle\x1f200' | sha1sum | cut -d' ' -f1)
 mkdir -p "$cache/island-shell/lyrics"
 printf 'SYNCED\n[00:01.00] hola\n' > "$cache/island-shell/lyrics/$key.txt"
 
-output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Artist" "Title" "" 200)
+output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/scripts/lyrics.py" "Artist" "Title" "" 200)
 [[ $output == $'SYNCED\n[00:01.00] hola' ]] || { echo "cache read failed: $output"; exit 1; }
 
-output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Artist" "" "" 200)
+output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/scripts/lyrics.py" "Artist" "" "" 200)
 [[ $output == "NONE" ]] || { echo "empty title should return NONE: $output"; exit 1; }
 
-LYRICS_ROOT="$root" python3 -I - <<'PY' || exit 1
+LYRICS_ROOT="$root/scripts" python3 -I - <<'PY' || exit 1
 import os, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.environ["LYRICS_ROOT"])
@@ -99,30 +99,30 @@ spot="$cache/spotifast/lyrics"
 mkdir -p "$spot"
 sid=AAAAAAAAAAAAAAAAAAAAA1
 printf '%s' '{"found":{"lines":[{"at_ms":1000,"text":"uno"},{"at_ms":3500,"text":" dos "},{"at_ms":20000,"text":"tres"}],"synced":true,"instrumental":false}}' > "$spot/spotify-v2-$sid.json"
-output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Artist" "Title" "" 200 "https://open.spotify.com/track/$sid?si=x")
+output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/scripts/lyrics.py" "Artist" "Title" "" 200 "https://open.spotify.com/track/$sid?si=x")
 want=$'SYNCED\n[00:01.00] uno\n[00:03.50] dos\n[00:09.50] \n[00:20.00] tres\n[00:26.00] '
 [[ $output == "$want" ]] || { echo "spotify synced: $output"; exit 1; }
 
 # Spotify has no lyrics: LRCLIB (here its cache) answers.
 printf '{"found":null}' > "$spot/spotify-v2-$sid.json"
-output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Artist" "Title" "" 200 "spotify:track:$sid")
+output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/scripts/lyrics.py" "Artist" "Title" "" 200 "spotify:track:$sid")
 [[ $output == $'SYNCED\n[00:01.00] hola' ]] || { echo "spotify miss should fall back: $output"; exit 1; }
 
 # Spotify only has plain lyrics: synced LRCLIB lyrics win, else Spotify's.
 printf '%s' '{"found":{"lines":[{"at_ms":null,"text":"a"},{"at_ms":null,"text":"b"}],"synced":false,"instrumental":false}}' > "$spot/spotify-v2-$sid.json"
-output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Artist" "Title" "" 200 "spotify:track:$sid")
+output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/scripts/lyrics.py" "Artist" "Title" "" 200 "spotify:track:$sid")
 [[ $output == $'SYNCED\n[00:01.00] hola' ]] || { echo "synced LRCLIB should beat plain Spotify: $output"; exit 1; }
 key2=$(printf 'other\x1fsong\x1f200' | sha1sum | cut -d' ' -f1)
 printf 'NONE\n' > "$cache/island-shell/lyrics/$key2.txt"
-output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Other" "Song" "" 200 "spotify:track:$sid")
+output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/scripts/lyrics.py" "Other" "Song" "" 200 "spotify:track:$sid")
 [[ $output == $'PLAIN\na\nb' ]] || { echo "plain Spotify lyrics expected: $output"; exit 1; }
 
 # A malformed id (path traversal) is ignored.
 cp "$spot/spotify-v2-$sid.json" "$cache/spotify-v2-x.json"
-output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Artist" "Title" "" 200 "spotify:track:../../spotify-v2-x")
+output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/scripts/lyrics.py" "Artist" "Title" "" 200 "spotify:track:../../spotify-v2-x")
 [[ $output == $'SYNCED\n[00:01.00] hola' ]] || { echo "bad id should be ignored: $output"; exit 1; }
 
-XDG_CACHE_HOME="$cache" LYRICS_ROOT="$root" python3 -I - <<'PY' || exit 1
+XDG_CACHE_HOME="$cache" LYRICS_ROOT="$root/scripts" python3 -I - <<'PY' || exit 1
 import os, sys, threading, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.environ["LYRICS_ROOT"])
@@ -161,7 +161,7 @@ check("wait time", time.monotonic() - start < 1.5, True)
 PY
 
 # Failures around LRCLIB and the cache, with the network simulated.
-XDG_CACHE_HOME="$cache/failures" LYRICS_ROOT="$root" python3 -I - <<'PY' || exit 1
+XDG_CACHE_HOME="$cache/failures" LYRICS_ROOT="$root/scripts" python3 -I - <<'PY' || exit 1
 import http.client, io, json, os, sys, time, urllib.error, urllib.request
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.environ["LYRICS_ROOT"])

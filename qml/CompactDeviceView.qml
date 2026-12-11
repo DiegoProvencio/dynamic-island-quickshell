@@ -27,7 +27,7 @@ ModeView {
             width: 22
             height: 22
             sourceSize: Qt.size(44, 44)
-            source: Qt.resolvedUrl("earbuds.svg")
+            source: Qt.resolvedUrl("../assets/earbuds.svg")
             fillMode: Image.PreserveAspectFit
             smooth: true
             visible: false

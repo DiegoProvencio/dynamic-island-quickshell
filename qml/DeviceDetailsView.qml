@@ -34,7 +34,7 @@ ModeView {
                     anchors.centerIn: parent
                     width: 28; height: 28
                     sourceSize: Qt.size(56, 56)
-                    source: Qt.resolvedUrl("earbuds.svg")
+                    source: Qt.resolvedUrl("../assets/earbuds.svg")
                     fillMode: Image.PreserveAspectFit
                     visible: false
                 }

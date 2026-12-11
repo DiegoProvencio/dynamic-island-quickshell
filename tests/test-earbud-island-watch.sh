@@ -53,7 +53,7 @@ non_audio='AA:BB:CC:00:00:03'
 
 printf '%s\t%s\tyes\t100\tyes\tyes\n%s\t%s\tno\t-\tyes\tyes\n%s\t%s\tyes\t-\tno\tyes\n%s\t%s\tyes\t-\tyes\tyes\n' \
     "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' '-h' 'Malformed device' > "$MOCK_BLUETOOTH_STATE"
-prime=$("$project_dir/earbud-island-watch.sh" --prime)
+prime=$("$project_dir/scripts/earbud-island-watch.sh" --prime)
 assert_equal $'Example Buds Pro\t100\tAA:BB:CC:00:00:01' "$prime" 'initial scan reports first connected audio device'
 
 current_file="$XDG_RUNTIME_DIR/earbud-island-$UID/connected"
@@ -62,44 +62,44 @@ if grep -Fxq -- '-h' "$current_file"; then
     exit 1
 fi
 before_failure=$(cat "$current_file")
-device_failure=$(MOCK_FAIL_DEVICES=1 "$project_dir/earbud-island-watch.sh")
+device_failure=$(MOCK_FAIL_DEVICES=1 "$project_dir/scripts/earbud-island-watch.sh")
 assert_equal 'SCAN_ERROR' "$device_failure" 'controller failure is surfaced without a false transition'
 assert_equal "$before_failure" "$(cat "$current_file")" 'controller failure preserves last good state'
 
-timeout_failure=$(MOCK_HANG_DEVICES=1 "$project_dir/earbud-island-watch.sh")
+timeout_failure=$(MOCK_HANG_DEVICES=1 "$project_dir/scripts/earbud-island-watch.sh")
 assert_equal 'SCAN_ERROR' "$timeout_failure" 'hung controller query is bounded by timeout'
 assert_equal "$before_failure" "$(cat "$current_file")" 'timed-out query preserves last good state'
 
 mkdir "$tmp_dir/not-a-directory"
 touch "$tmp_dir/not-a-directory/blocked"
-runtime_failure=$(XDG_RUNTIME_DIR="$tmp_dir/not-a-directory/blocked" "$project_dir/earbud-island-watch.sh")
+runtime_failure=$(XDG_RUNTIME_DIR="$tmp_dir/not-a-directory/blocked" "$project_dir/scripts/earbud-island-watch.sh")
 assert_equal 'SCAN_ERROR' "$runtime_failure" 'runtime-state directory failure keeps initial scan pending'
 
-info_failure=$(MOCK_FAIL_INFO="$audio_a" "$project_dir/earbud-island-watch.sh")
+info_failure=$(MOCK_FAIL_INFO="$audio_a" "$project_dir/scripts/earbud-island-watch.sh")
 assert_equal 'SCAN_ERROR' "$info_failure" 'temporary per-device lookup failure is surfaced'
 assert_equal "$before_failure" "$(cat "$current_file")" 'lookup failure preserves last good state'
 
-unchanged=$("$project_dir/earbud-island-watch.sh")
+unchanged=$("$project_dir/scripts/earbud-island-watch.sh")
 assert_equal '' "$unchanged" 'stable connection does not report duplicate events'
 
 printf '%s\t%s\tyes\t100\tyes\tyes\n%s\t%s\tyes\t80\tyes\tyes\n%s\t%s\tyes\t-\tno\tyes\n' \
     "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
-connected=$("$project_dir/earbud-island-watch.sh")
+connected=$("$project_dir/scripts/earbud-island-watch.sh")
 assert_equal $'Spare Buds\t80\tAA:BB:CC:00:00:02' "$connected" 'new audio device is reported once'
 
 printf '%s\t%s\tno\t100\tyes\tno\n%s\t%s\tyes\t80\tyes\tyes\n%s\t%s\tyes\t-\tno\tyes\n' \
     "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
-disconnected=$("$project_dir/earbud-island-watch.sh")
+disconnected=$("$project_dir/scripts/earbud-island-watch.sh")
 assert_equal $'DISCONNECTED\tAA:BB:CC:00:00:01' "$disconnected" 'connection loss is reported while another headset stays connected'
 
 printf '%s\t%s\tno\t100\tyes\tno\n%s\t%s\tno\t80\tyes\tno\n%s\t%s\tyes\t-\tno\tyes\n' \
     "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
-disconnected_b=$("$project_dir/earbud-island-watch.sh")
+disconnected_b=$("$project_dir/scripts/earbud-island-watch.sh")
 assert_equal $'DISCONNECTED\tAA:BB:CC:00:00:02' "$disconnected_b" 'second disconnect is independently reported'
 
 printf '%s\t%s\tyes\t100\tyes\tyes\n%s\t%s\tno\t80\tyes\tno\n%s\t%s\tyes\t-\tno\tyes\n' \
     "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
-reconnected=$("$project_dir/earbud-island-watch.sh")
+reconnected=$("$project_dir/scripts/earbud-island-watch.sh")
 assert_equal $'Example Buds Pro\t100\tAA:BB:CC:00:00:01' "$reconnected" 'reconnection is reported after the state returns'
 
 printf 'Bluetooth watcher transition tests: PASS\n'

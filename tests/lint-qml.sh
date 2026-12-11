@@ -23,7 +23,7 @@ fi
 report=$(mktemp)
 trap 'rm -f -- "$report"' EXIT
 cd -- "$root"
-"$qmllint" -I /usr/lib/qt6/qml --json "$report" ./*.qml >/dev/null 2>&1 || true
+"$qmllint" -I /usr/lib/qt6/qml --json "$report" shell.qml qml/*.qml >/dev/null 2>&1 || true
 
 python3 -I - "$report" <<'PY'
 import json

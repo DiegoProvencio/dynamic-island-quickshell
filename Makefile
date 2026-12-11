@@ -1,8 +1,8 @@
 .PHONY: check lint test doctor
 
 check: lint
-	bash -n earbud-island-watch.sh album-color.sh matugen-palette.sh quick-toggles.sh tests/*.sh
-	python3 -I -c "import ast; ast.parse(open('lyrics.py').read())"
+	bash -n scripts/*.sh tests/*.sh
+	python3 -I -c "import ast; ast.parse(open('scripts/lyrics.py').read())"
 	git diff --check
 
 lint:

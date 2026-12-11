@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../../config.js" as ConfigLogic
+import "../../qml/config.js" as ConfigLogic
 
 TestCase {
     name: "Config"
