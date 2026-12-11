@@ -10,6 +10,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
 import Qt5Compat.GraphicalEffects
+import "logic.js" as Logic
 
 Scope {
     id: root
@@ -182,15 +183,8 @@ Scope {
         return views
     }
     onCompactViewsChanged: if (viewChoice !== "" && !compactViews.includes(viewChoice)) viewChoice = ""
-    function neighbourView(step) {
-        const views = compactViews
-        const index = views.indexOf(baseView)
-        if (index < 0 || views.length < 2)
-            return ""
-        return views[(index + step + views.length) % views.length]
-    }
     function stepView(step) {
-        const next = neighbourView(step)
+        const next = Logic.neighbourView(compactViews, baseView, step)
         if (next !== "")
             viewChoice = next === autoView ? "" : next
     }
@@ -745,8 +739,7 @@ Scope {
     function cycleLoop() {
         if (playerModeProcess.running)
             return
-        const next = { None: "Playlist", Playlist: "Track", Track: "None" }
-        playerModeProcess.command = ["playerctl", "loop", next[loopMode] || "None"]
+        playerModeProcess.command = ["playerctl", "loop", Logic.nextLoopMode(loopMode)]
         playerModeProcess.running = true
     }
 
@@ -826,22 +819,9 @@ Scope {
     }
 
     function parseLyrics(text) {
-        const lines = text.split("\n")
-        const kind = (lines.shift() || "").trim()
-        const parsed = []
-        if (kind === "SYNCED") {
-            const tag = /\[(\d+):(\d+(?:[.:]\d+)?)\]/g
-            for (const line of lines) {
-                const body = line.replace(/\[[^\]]*\]/g, "").trim()
-                let match
-                tag.lastIndex = 0
-                while ((match = tag.exec(line)) !== null)
-                    parsed.push({ time: Number(match[1]) * 60 + Number(match[2].replace(":", ".")), text: body })
-            }
-            parsed.sort((a, b) => a.time - b.time)
-        }
-        lyricLines = parsed
-        lyricsSynced = parsed.length > 0
+        const result = Logic.parseLyricsText(text)
+        lyricLines = result.lines
+        lyricsSynced = result.synced
         lyricIndex = -1
         updateLyricIndex()
     }
@@ -856,19 +836,7 @@ Scope {
         if (!lyricsSynced)
             return
         // Show each line slightly early so it lands with the vocal.
-        const position = estimatedPosition() + 0.25
-        let low = 0
-        let high = lyricLines.length - 1
-        let found = -1
-        while (low <= high) {
-            const middle = (low + high) >> 1
-            if (lyricLines[middle].time <= position) {
-                found = middle
-                low = middle + 1
-            } else {
-                high = middle - 1
-            }
-        }
+        const found = Logic.lyricIndexAt(lyricLines, estimatedPosition() + 0.25)
         if (found !== lyricIndex)
             lyricIndex = found
     }
@@ -1028,8 +996,7 @@ Scope {
     }
 
     function colorFromCss(css, role, fallback) {
-        const match = css.match(new RegExp("@define-color\\s+" + role + "\\s+(#[0-9a-fA-F]{6});"))
-        return match ? match[1] : fallback
+        return Logic.colorFromCss(css, role, fallback)
     }
 
     function applySystemPalette(css) {
@@ -1192,10 +1159,7 @@ Scope {
     }
 
     function formatTime(seconds) {
-        const safeSeconds = Math.max(0, Math.floor(Number(seconds) || 0))
-        const minutes = Math.floor(safeSeconds / 60)
-        const remainder = safeSeconds % 60
-        return minutes + ":" + (remainder < 10 ? "0" : "") + remainder
+        return Logic.formatTime(seconds)
     }
 
     function requestTrackPalette() {
@@ -1447,25 +1411,9 @@ Scope {
 
     // Finds Waybar's bar so the island is centred on it.
     function readBarGeometry(text) {
-        let monitors
-        try {
-            monitors = JSON.parse(text)
-        } catch (error) {
-            return
-        }
-        const own = island.screen ? island.screen.name : ""
-        const names = Object.keys(monitors).sort((a, b) => (b === own) - (a === own))
-        for (const name of names) {
-            const levels = monitors[name].levels || {}
-            for (const level in levels) {
-                for (const layer of levels[level]) {
-                    if (layer.namespace === "waybar" && layer.y < 200 && layer.h > 0 && layer.h < 200) {
-                        barCenterY = layer.y + layer.h / 2
-                        return
-                    }
-                }
-            }
-        }
+        const center = Logic.barCenterFromLayers(text, island.screen ? island.screen.name : "")
+        if (center !== null)
+            barCenterY = center
     }
 
     onExpandedChanged: {
@@ -1832,35 +1780,18 @@ Scope {
     // rim takes the same tone, so it never looks like the plain workspace.
     readonly property color specialAccent: colorFromCss(systemCss, "tertiary", "#efb8c8")
     readonly property color specialAccentText: colorFromCss(systemCss, "on_tertiary_fixed", "#31101d")
-    function specialName(name) {
-        return String(name || "").replace(/^special:/, "")
-    }
-    // activespecial>>special:magic,eDP-1 when it opens, >>,eDP-1 when it closes.
     function applySpecialEvent(data) {
-        const comma = data.lastIndexOf(",")
-        const monitor = comma >= 0 ? data.slice(comma + 1) : ""
-        if (island.screen && monitor !== "" && monitor !== island.screen.name)
-            return
-        const name = specialName(comma >= 0 ? data.slice(0, comma) : data)
-        if (name === specialWorkspace)
-            return
-        specialWorkspace = name
+        const name = Logic.parseSpecialEvent(data, island.screen ? island.screen.name : "")
+        if (name !== null)
+            specialWorkspace = name
     }
     function readSpecialWorkspace(text) {
-        let monitors
-        try {
-            monitors = JSON.parse(text)
-        } catch (error) {
-            return
-        }
-        if (!Array.isArray(monitors))
-            return
-        const own = island.screen ? island.screen.name : ""
-        const monitor = monitors.find(entry => entry.name === own) || monitors.find(entry => entry.focused) || monitors[0]
-        specialWorkspace = monitor && monitor.specialWorkspace ? specialName(monitor.specialWorkspace.name) : ""
+        const name = Logic.specialFromMonitors(text, island.screen ? island.screen.name : "")
+        if (name !== null)
+            specialWorkspace = name
     }
     function toggleSpecial(name) {
-        const target = specialName(name || specialWorkspace)
+        const target = Logic.specialName(name || specialWorkspace)
         // Only plain names reach the dispatcher.
         if (!/^[A-Za-z0-9_-]+$/.test(target))
             return
@@ -1910,35 +1841,10 @@ Scope {
     property bool workspaceAppsReady: false
     readonly property bool overviewOpen: mode === "overview"
     onOverviewOpenChanged: if (overviewOpen) clientsProbe.running = true
-    function appName(windowClass) {
-        const last = String(windowClass || "").split(".").pop()
-        const word = last.split(/[-_ ]/)[0]
-        return word.length > 0 ? word.charAt(0).toUpperCase() + word.slice(1) : ""
-    }
     function readWorkspaceApps(text) {
-        let clients
-        try {
-            clients = JSON.parse(text)
-        } catch (error) {
+        const apps = Logic.groupWorkspaceApps(text)
+        if (apps === null)
             return
-        }
-        if (!Array.isArray(clients))
-            return
-        const apps = {}
-        for (const client of clients) {
-            const id = Number(client && client.workspace ? client.workspace.id : 0)
-            if (!(id > 0) || client.mapped === false || client.hidden === true)
-                continue
-            const name = appName(client["class"] || client.initialClass || client.title)
-            if (name === "")
-                continue
-            const list = apps[id] || (apps[id] = [])
-            const entry = list.find(app => app.name === name)
-            if (entry)
-                entry.count++
-            else
-                list.push({ name: name, count: 1 })
-        }
         workspaceApps = apps
         workspaceAppsReady = true
     }
@@ -2425,19 +2331,8 @@ Scope {
     // ── Workspaces ─────────────────────────────────────────────────────────
     // Regular workspaces only; special ones have negative ids.
     readonly property int workspaceId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
-    readonly property var workspaceIds: {
-        // 1-5 are always shown, like Waybar's persistent-workspaces.
-        const ids = [1, 2, 3, 4, 5]
-        for (const workspace of Hyprland.workspaces.values)
-            if (workspace.id > 0 && !ids.includes(workspace.id))
-                ids.push(workspace.id)
-        // At most 12, and the focused one is never the one cut off.
-        const others = ids.filter(id => id !== workspaceId).sort((a, b) => a - b)
-            .slice(0, workspaceId > 0 ? 11 : 12)
-        if (workspaceId > 0)
-            others.push(workspaceId)
-        return others.sort((a, b) => a - b)
-    }
+    readonly property var workspaceIds: Logic.workspaceIdsFor(
+        Hyprland.workspaces.values.map(workspace => workspace.id), workspaceId)
     // While the island already rests as the workspace pill (bar mode) the
     // pill itself animates; otherwise the change shows as an OSD.
     onWorkspaceIdChanged: if (workspaceId > 0 && mode !== "workspaces") showOsd("workspace", 0, false)
