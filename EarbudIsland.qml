@@ -317,6 +317,9 @@ Scope {
     // Which panel the expanded island shows: "", "control", "calendar" or
     // "lyrics". Empty means the player (or the device details).
     property string panel: ""
+    // Switching panel (a shortcut, or a button inside one) is a new request:
+    // its fold delay starts again instead of inheriting the previous panel's.
+    onPanelChanged: if (autoFoldTimer.running) autoFoldTimer.restart()
     readonly property bool systemPanel: mode === "control" || mode === "calendar"
     readonly property var uiLocale: Qt.locale("es_ES")
 
