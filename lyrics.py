@@ -16,6 +16,7 @@ once. Only artist, title, album and duration are sent to lrclib.net.
 """
 
 import hashlib
+import http.client
 import time
 import json
 import os
@@ -30,6 +31,8 @@ USER_AGENT = "island-shell/1.0 (+https://lrclib.net)"
 TIMEOUT = 6
 MAX_BYTES = 1024 * 1024
 MISS_TTL = 3 * 24 * 3600
+# A *.tmp this old was left by a killed lookup; no write takes this long.
+TMP_TTL = 10 * 60
 
 SPOTIFY_TRACK = re.compile(
     r"^(?:spotify:track:|https?://open\.spotify\.com/(?:intl-[a-z-]+/)?track/)"
@@ -128,8 +131,27 @@ def spotify_lyrics(track_id: str):
 def cache_path(key: str) -> str:
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     directory = os.path.join(base, "island-shell", "lyrics")
-    os.makedirs(directory, exist_ok=True)
+    try:
+        os.makedirs(directory, exist_ok=True)
+    except OSError:
+        pass  # No cache: reading and writing the entry fail and are ignored.
     return os.path.join(directory, hashlib.sha1(key.encode("utf-8")).hexdigest() + ".txt")
+
+
+def remove_stale_partials(directory: str) -> None:
+    limit = time.time() - TMP_TTL
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    for name in names:
+        if name.endswith(".tmp"):
+            path = os.path.join(directory, name)
+            try:
+                if os.path.getmtime(path) < limit:
+                    os.unlink(path)
+            except OSError:
+                pass  # Already gone, or not ours to remove.
 
 
 def fetch(endpoint: str, params: dict):
@@ -311,12 +333,13 @@ def lrclib(artist: str, title: str, album: str, duration: float) -> str:
 
     try:
         kind, text = lookup(artist, title, album, duration)
-    except (OSError, ValueError, urllib.error.URLError):
+    except (OSError, ValueError, urllib.error.URLError, http.client.HTTPException):
         return "NONE\n"  # Network failure: do not cache, try again next time.
 
     content = kind + "\n" + text
     # Write then rename, so a lookup killed mid-write (the island stops
     # stale lookups when the track changes) never leaves a truncated entry.
+    remove_stale_partials(os.path.dirname(path))
     partial = f"{path}.{os.getpid()}.tmp"
     try:
         with open(partial, "w", encoding="utf-8") as cached:

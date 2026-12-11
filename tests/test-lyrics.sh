@@ -20,6 +20,7 @@ output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Artist" "" "" 200
 
 LYRICS_ROOT="$root" python3 -I - <<'PY' || exit 1
 import os, sys
+sys.dont_write_bytecode = True
 sys.path.insert(0, os.environ["LYRICS_ROOT"])
 import lyrics
 
@@ -123,6 +124,7 @@ output=$(XDG_CACHE_HOME="$cache" python3 -I "$root/lyrics.py" "Artist" "Title" "
 
 XDG_CACHE_HOME="$cache" LYRICS_ROOT="$root" python3 -I - <<'PY' || exit 1
 import os, sys, threading, time
+sys.dont_write_bytecode = True
 sys.path.insert(0, os.environ["LYRICS_ROOT"])
 import lyrics
 
@@ -156,6 +158,84 @@ threading.Thread(target=write_later).start()
 start = time.monotonic()
 check("waits for spotifast", lyrics.spotify_lyrics("DDDDDDDDDDDDDDDDDDDDD4"), ("SYNCED", "[00:02.00] late\n[00:04.00] line\n[00:10.00] "))
 check("wait time", time.monotonic() - start < 1.5, True)
+PY
+
+# Failures around LRCLIB and the cache, with the network simulated.
+XDG_CACHE_HOME="$cache/failures" LYRICS_ROOT="$root" python3 -I - <<'PY' || exit 1
+import http.client, io, json, os, sys, time, urllib.error, urllib.request
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.environ["LYRICS_ROOT"])
+import lyrics
+
+failed = []
+def check(label, got, want):
+    if got != want:
+        print(f"{label}: got {got!r}, want {want!r}")
+        failed.append(label)
+
+def run(title):
+    try:
+        return lyrics.lrclib("Artist", title, "", 200)
+    except Exception as error:
+        return f"raised {type(error).__name__}"
+
+def raising(error):
+    def fail(*args, **kwargs):
+        raise error
+    return fail
+
+def no_network(*args, **kwargs):
+    raise AssertionError("test tried to reach the network")
+urllib.request.urlopen = no_network
+
+directory = os.path.join(os.environ["XDG_CACHE_HOME"], "island-shell", "lyrics")
+entries = lambda: sorted(os.listdir(directory))
+real_fetch = lyrics.fetch
+hit = {"duration": 200, "syncedLyrics": "[00:01.00] x"}
+
+lyrics.fetch = raising(urllib.error.URLError("offline"))
+check("network failure", run("offline"), "NONE\n")
+check("network failure not cached", entries(), [])
+
+# A cached miss is trusted for MISS_TTL, then asked again.
+lyrics.fetch = lambda endpoint, params: None
+check("miss", run("old miss"), "NONE\n")
+lyrics.fetch = lambda endpoint, params: hit
+check("fresh miss served from cache", run("old miss"), "NONE\n")
+old = time.time() - lyrics.MISS_TTL - 60
+os.utime(os.path.join(directory, entries()[0]), (old, old))
+check("expired miss asked again", run("old miss"), "SYNCED\n[00:01.00] x")
+
+# An oversized response is discarded even when it is valid JSON.
+lyrics.fetch = real_fetch
+body = json.dumps(hit).encode() + b" " * lyrics.MAX_BYTES
+urllib.request.urlopen = lambda *args, **kwargs: io.BytesIO(body)
+check("oversized response", run("huge"), "NONE\n")
+
+before = entries()
+for error in (http.client.IncompleteRead(b""), http.client.BadStatusLine("x")):
+    urllib.request.urlopen = raising(error)
+    check(type(error).__name__, run("broken"), "NONE\n")
+check("HTTP errors not cached", entries(), before)
+urllib.request.urlopen = no_network
+
+# Writing an entry removes orphaned partial files, but not recent ones.
+for name, age in (("orphan.txt.1.tmp", 11 * 60), ("recent.txt.2.tmp", 9 * 60), ("kept.txt", 11 * 60)):
+    path = os.path.join(directory, name)
+    open(path, "w").close()
+    os.utime(path, (time.time() - age, time.time() - age))
+lyrics.fetch = lambda endpoint, params: hit
+run("cleanup")
+check("stale partials", [n for n in entries() if n.startswith(("orphan", "recent", "kept"))],
+      ["kept.txt", "recent.txt.2.tmp"])
+
+# A cache directory that cannot be created (here: below a file) is skipped.
+blocker = os.path.join(os.environ["XDG_CACHE_HOME"], "blocker")
+open(blocker, "w").close()
+os.environ["XDG_CACHE_HOME"] = blocker
+check("unusable cache", run("uncached"), "SYNCED\n[00:01.00] x")
+
+sys.exit(1 if failed else 0)
 PY
 
 echo "Lyrics cache tests: PASS"

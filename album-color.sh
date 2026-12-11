@@ -55,7 +55,7 @@ sample_image() {
 
 case "$art_url" in
     file://*)
-        art_path=$(python3 - "$art_url" <<'PY'
+        art_path=$(python3 -I - "$art_url" <<'PY'
 import sys
 from urllib.parse import unquote, urlparse
 
@@ -74,7 +74,7 @@ PY
         ;;
     https://*|http://*)
         if command -v curl >/dev/null 2>&1; then
-            safe_url=$(python3 - "$art_url" <<'PY'
+            safe_url=$(python3 -I - "$art_url" <<'PY'
 import sys
 from urllib.parse import urlsplit
 

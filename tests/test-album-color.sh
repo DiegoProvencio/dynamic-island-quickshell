@@ -106,4 +106,4 @@ assert_equal '3 {"source":"#123456"}' "$status $palette" 'theme-colour palette e
 status=0; MOCK_MATUGEN_STATUS=5 "$project_dir/matugen-palette.sh" "$tmp_dir/sample art.png" >/dev/null || status=$?
 assert_equal 5 "$status" 'a matugen failure is passed on'
 
-printf 'Artwork color safety tests: PASS\n\'
+printf 'Artwork color safety tests: PASS\n'
