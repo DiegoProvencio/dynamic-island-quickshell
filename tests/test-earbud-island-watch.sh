@@ -25,7 +25,7 @@ if [[ ${1:-} == info && -n ${2:-} ]]; then
     [[ ${MOCK_FAIL_INFO:-} != "$2" ]] || exit 1
     while IFS=$'\t' read -r address name connected battery audio _listed; do
         [[ "$address" == "$2" ]] || continue
-        printf 'Name: %s\nConnected: %s\n' "$name" "$connected"
+        printf '\tName: %s\n\tConnected: %s\n' "$name" "$connected"
         [[ "$audio" == yes ]] && printf 'UUID: Audio Sink\n'
         [[ "$battery" != - ]] && printf 'Battery Percentage: 0x%s (%s)\n' "$(printf '%02x' "$battery")" "$battery"
         exit 0
@@ -47,14 +47,14 @@ assert_equal() {
     fi
 }
 
-audio_a='08:12:87:41:7C:9B'
-audio_b='18:12:87:41:7C:9C'
-non_audio='28:12:87:41:7C:9D'
+audio_a='AA:BB:CC:00:00:01'
+audio_b='AA:BB:CC:00:00:02'
+non_audio='AA:BB:CC:00:00:03'
 
 printf '%s\t%s\tyes\t100\tyes\tyes\n%s\t%s\tno\t-\tyes\tyes\n%s\t%s\tyes\t-\tno\tyes\n%s\t%s\tyes\t-\tyes\tyes\n' \
-    "$audio_a" 'realme Buds Air6 Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' '-h' 'Malformed device' > "$MOCK_BLUETOOTH_STATE"
+    "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' '-h' 'Malformed device' > "$MOCK_BLUETOOTH_STATE"
 prime=$("$project_dir/earbud-island-watch.sh" --prime)
-assert_equal $'realme Buds Air6 Pro\t100\t08:12:87:41:7C:9B' "$prime" 'initial scan reports first connected audio device'
+assert_equal $'Example Buds Pro\t100\tAA:BB:CC:00:00:01' "$prime" 'initial scan reports first connected audio device'
 
 current_file="$XDG_RUNTIME_DIR/earbud-island-$UID/connected"
 if grep -Fxq -- '-h' "$current_file"; then
@@ -83,23 +83,23 @@ unchanged=$("$project_dir/earbud-island-watch.sh")
 assert_equal '' "$unchanged" 'stable connection does not report duplicate events'
 
 printf '%s\t%s\tyes\t100\tyes\tyes\n%s\t%s\tyes\t80\tyes\tyes\n%s\t%s\tyes\t-\tno\tyes\n' \
-    "$audio_a" 'realme Buds Air6 Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
+    "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
 connected=$("$project_dir/earbud-island-watch.sh")
-assert_equal $'Spare Buds\t80\t18:12:87:41:7C:9C' "$connected" 'new audio device is reported once'
+assert_equal $'Spare Buds\t80\tAA:BB:CC:00:00:02' "$connected" 'new audio device is reported once'
 
 printf '%s\t%s\tno\t100\tyes\tno\n%s\t%s\tyes\t80\tyes\tyes\n%s\t%s\tyes\t-\tno\tyes\n' \
-    "$audio_a" 'realme Buds Air6 Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
+    "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
 disconnected=$("$project_dir/earbud-island-watch.sh")
-assert_equal $'DISCONNECTED\t08:12:87:41:7C:9B' "$disconnected" 'connection loss is reported while another headset stays connected'
+assert_equal $'DISCONNECTED\tAA:BB:CC:00:00:01' "$disconnected" 'connection loss is reported while another headset stays connected'
 
 printf '%s\t%s\tno\t100\tyes\tno\n%s\t%s\tno\t80\tyes\tno\n%s\t%s\tyes\t-\tno\tyes\n' \
-    "$audio_a" 'realme Buds Air6 Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
+    "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
 disconnected_b=$("$project_dir/earbud-island-watch.sh")
-assert_equal $'DISCONNECTED\t18:12:87:41:7C:9C' "$disconnected_b" 'second disconnect is independently reported'
+assert_equal $'DISCONNECTED\tAA:BB:CC:00:00:02' "$disconnected_b" 'second disconnect is independently reported'
 
 printf '%s\t%s\tyes\t100\tyes\tyes\n%s\t%s\tno\t80\tyes\tno\n%s\t%s\tyes\t-\tno\tyes\n' \
-    "$audio_a" 'realme Buds Air6 Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
+    "$audio_a" 'Example Buds Pro' "$audio_b" 'Spare Buds' "$non_audio" 'Keyboard' > "$MOCK_BLUETOOTH_STATE"
 reconnected=$("$project_dir/earbud-island-watch.sh")
-assert_equal $'realme Buds Air6 Pro\t100\t08:12:87:41:7C:9B' "$reconnected" 'reconnection is reported after the state returns'
+assert_equal $'Example Buds Pro\t100\tAA:BB:CC:00:00:01' "$reconnected" 'reconnection is reported after the state returns'
 
 printf 'Bluetooth watcher transition tests: PASS\n'

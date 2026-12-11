@@ -65,7 +65,7 @@ for mac in "${candidate_addresses[@]}"; do
         continue
     }
 
-    grep -q '^Connected: yes$' <<< "$info" || continue
+    grep -Eq '^[[:space:]]*Connected: yes[[:space:]]*$' <<< "$info" || continue
     is_audio=false
     grep -Eqi 'Audio Sink|Headset|Handsfree|00001108|0000110b|0000111e' <<< "$info" && is_audio=true
     # Retain a previously verified headset if BlueZ returns an incomplete UUID
@@ -78,7 +78,7 @@ for mac in "${candidate_addresses[@]}"; do
     printf '%s\n' "$mac" >> "$next"
     device_name=${candidate_names[$mac]:-}
     if [[ -z "$device_name" ]]; then
-        device_name=$(sed -nE 's/^Name:[[:space:]]*(.*)$/\1/p' <<< "$info" | head -n1)
+        device_name=$(sed -nE 's/^[[:space:]]*Name:[[:space:]]*(.*)$/\1/p' <<< "$info" | head -n1)
     fi
     device_name=${device_name:-Bluetooth audio}
     percent=$(sed -nE \

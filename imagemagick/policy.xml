@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Used by album-color.sh through MAGICK_CONFIGURE_PATH: cover art may come
+     from any web page, so only plain raster decoders are allowed. -->
+<policymap>
+  <policy domain="resource" name="memory" value="32MiB"/>
+  <policy domain="resource" name="map" value="64MiB"/>
+  <policy domain="resource" name="disk" value="64MiB"/>
+  <policy domain="resource" name="time" value="5"/>
+  <policy domain="delegate" rights="none" pattern="*"/>
+  <policy domain="filter" rights="none" pattern="*"/>
+  <policy domain="path" rights="none" pattern="@*"/>
+  <policy domain="coder" rights="none" pattern="*"/>
+  <policy domain="coder" rights="read | write" pattern="{PNG,JPEG,GIF,WEBP,BMP,INFO}"/>
+</policymap>
