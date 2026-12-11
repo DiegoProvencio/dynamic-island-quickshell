@@ -80,27 +80,8 @@ Scope {
     readonly property string uiFont: "Inter"
 
     // ── User configuration (config.json, hot-reloaded) ─────────────────────
-    readonly property var defaultConfig: ({
-        idleClock: false,
-        use24h: true,
-        hoverEffects: true,
-        lyrics: true,
-        osd: { volume: true, brightness: true, power: true, workspace: true },
-        osdTimeoutMs: 1400,
-        theme: "tide",
-        blur: true,
-        glassOpacity: 0.85,
-        coverAccent: true,
-        batteryWarnings: true,
-        timerSound: true,
-        nightTemperature: 4500,
-        barScale: 1.15,
-        barMode: false,
-        autoFold: true,
-        foldDelayMs: 1500,
-        foldUntouchedMs: 3000
-    })
-    property var config: defaultConfig
+    Config { id: settings }
+    readonly property var config: settings.values
     readonly property bool idleClockEnabled: config.idleClock === true
 
     // ── Theme ───────────────────────────────────────────────────────────────
@@ -108,14 +89,13 @@ Scope {
     // accents (after Tide Island). "matugen": wallpaper palette + cover tint.
     readonly property bool tideTheme: config.theme !== "matugen"
     readonly property bool glassBlur: tideTheme && config.blur !== false
-    readonly property real glassOpacity: glassBlur
-        ? Math.max(0.2, Math.min(1, Number(config.glassOpacity) || 0.85)) : 0.94
+    readonly property real glassOpacity: glassBlur ? config.glassOpacity : 0.94
     // Glossy black glass (darker than Tide Island's graphite).
     readonly property color tidePanel: "#08080a"
     // Waybar's sizes are physical pixels; Qt scales this shell by
     // QT_SCALE_FACTOR (1.2 here), so convert them to logical pixels.
     // `barScale` (config) enlarges the collapsed bar relative to Waybar.
-    readonly property real barScale: Math.max(0.8, Math.min(1.6, Number(config.barScale) || 1.15))
+    readonly property real barScale: config.barScale
     readonly property real qtScale: Number(Quickshell.env("QT_SCALE_FACTOR")) || 1
     readonly property real wb: barScale / qtScale
     // Collapsed height = Waybar's workspace pill (41 px on screen).
@@ -269,8 +249,7 @@ Scope {
 
     Timer {
         id: autoFoldTimer
-        interval: root.pointerVisited ? (Number(root.config.foldDelayMs) || 1500)
-            : (Number(root.config.foldUntouchedMs) || 3000)
+        interval: root.pointerVisited ? root.config.foldDelayMs : root.config.foldUntouchedMs
         running: root.config.autoFold !== false && root.expanded && root.shown
             && !root.hovered && !root.disconnecting
         onTriggered: root.closePanel()
@@ -697,7 +676,7 @@ Scope {
         else
             nightState = enabled ? "on" : "off"
         const command = [Quickshell.shellDir + "/quick-toggles.sh", name, enabled ? "on" : "off",
-            String(Math.round(Number(config.nightTemperature) || 4500))]
+            String(config.nightTemperature)]
         if (toggleProcess.running || toggleStarting) {
             pendingToggles = pendingToggles.concat([command])
             return
@@ -813,7 +792,7 @@ Scope {
         osdShownKind = kind
         osdValue = Math.max(0, Math.min(1.5, value))
         osdMuted = muted === true
-        osdTimer.interval = Number(config.osdTimeoutMs) || 1400
+        osdTimer.interval = config.osdTimeoutMs
         osdTimer.restart()
         if (!shown) {
             osdSummoned = true
@@ -1596,9 +1575,7 @@ Scope {
             root.showNotice("bell", title, detail, root.toneFor("#0a84ff"))
         }
         function toggleIdleClock() {
-            const next = Object.assign({}, root.config)
-            next.idleClock = !root.idleClockEnabled
-            root.config = next
+            settings.setOverride("idleClock", !root.idleClockEnabled)
         }
         function focusWorkspace(id: int) { root.focusWorkspace(id) }
         function toggleSpecial(name: string) { root.toggleSpecial(name) }
@@ -1613,9 +1590,7 @@ Scope {
         // Sent by the temporary click bind (see setClickOutsideBind).
         function clickOutside() { root.clickOutside() }
         function toggleBarMode() {
-            const next = Object.assign({}, root.config)
-            next.barMode = !root.barMode
-            root.config = next
+            settings.setOverride("barMode", !root.barMode)
         }
         function swipeStart() { root.startSwipe() }
         function swipeTo(offset: int) { root.moveSwipeTo(offset) }
@@ -2308,24 +2283,6 @@ Scope {
         ParallelAnimation {
             NumberAnimation { target: card; property: "y"; to: -88; duration: 260; easing.type: Easing.InCubic }
             NumberAnimation { target: card; property: "opacity"; to: 0; duration: 220 }
-        }
-    }
-
-    FileView {
-        id: configFile
-        path: Quickshell.shellDir + "/config.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            try {
-                const parsed = JSON.parse(text())
-                const merged = Object.assign({}, root.defaultConfig, parsed)
-                merged.osd = Object.assign({}, root.defaultConfig.osd, parsed.osd || {})
-                root.config = merged
-            } catch (error) {
-                console.warn("island: config.json is not valid JSON; using defaults")
-            }
         }
     }
 

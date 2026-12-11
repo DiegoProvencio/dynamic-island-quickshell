@@ -111,7 +111,11 @@ Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island
 }
 ```
 
-Missing keys fall back to these defaults. The example above equals `defaultConfig` in `EarbudIsland.qml` (lines 83–102). The `config.json` in the repository differs in one key: it sets `"barMode": true`, so it starts in bar mode, while the built-in default is `false`.
+Missing keys fall back to these defaults, which live in `config.js`. The `config.json` in the repository differs in one key: it sets `"barMode": true`, so it starts in bar mode, while the built-in default is `false`.
+
+Every value is validated: a switch must be `true` or `false` and a number must be a JSON number (not a string), otherwise the default is used; `theme` must be `"tide"` or `"matugen"`; unknown keys are ignored. Numbers are clamped: `osdTimeoutMs` 300–10000, `glassOpacity` 0.2–1, `nightTemperature` 1000–20000 K, `barScale` 0.8–1.6, `foldDelayMs` and `foldUntouchedMs` 300–60000. If the file is not valid JSON, the last valid settings stay.
+
+`toggleBarMode` and `toggleIdleClock` over IPC override the file in memory: the override survives saving `config.json` and reloading the shell, until you edit that same key in the file (your edit wins) or restart Quickshell.
 
 ### Bar mode
 
@@ -123,7 +127,7 @@ With `"barMode": true` the island becomes the centre of the top bar instead of a
 - `hide` (and the long upward gesture) fold it back to the workspace pill instead of hiding it.
 - Left click on a kanji switches workspace; on the rest of the pill it opens the control centre.
 
-Leave Waybar's workspaces module out of `modules-center` (`"modules-center": []`), otherwise it is drawn twice. `ipc call island toggleBarMode` switches the mode at runtime.
+Leave Waybar's workspaces module out of `modules-center` (`"modules-center": []`), otherwise it is drawn twice. `ipc call island toggleBarMode` switches the mode at runtime (see the overrides note above).
 
 ### Themes
 
@@ -200,7 +204,7 @@ These paths are hard-coded. If your layout differs, change them in the files nam
 - `ControlTile.qml`, `RoundToggle.qml`, `LevelSlider.qml` and `LevelRing.qml` are the shared controls.
 - `quick-toggles.sh` reads and sets do-not-disturb and night light.
 - `lyrics.py` reads Spotify's lyrics from spotifast's cache, or fetches and caches synced lyrics from LRCLIB.
-- `config.json` holds the user options.
+- `config.json` holds the user options; `Config.qml` loads it and `config.js` holds the defaults and validation.
 - `earbud-island-watch.sh` reports BlueZ connection transitions.
 - `album-color.sh` samples bounded local/remote artwork; `matugen-palette.sh` turns that source color into Matugen roles, and exits 3 when it had to use the theme colour instead (such palettes are not cached).
 - `tests/` contains mock-based watcher and artwork tests, plus `doctor.sh`, the read-only dependency check behind `make doctor`.

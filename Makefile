@@ -13,6 +13,7 @@ test: check
 	tests/test-album-color.sh
 	tests/test-lyrics.sh
 	tests/test-quick-toggles.sh
+	tests/test-qml.sh
 
 doctor:
 	tests/doctor.sh
