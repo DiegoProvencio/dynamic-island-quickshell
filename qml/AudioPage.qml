@@ -46,17 +46,12 @@ ControlPage {
         visible: page.others.length > 0
         text: "Otras salidas"
     }
-    ListView {
+    OptionList {
         id: list
         anchors.top: heading.bottom
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 8
-        bottomMargin: Tokens.space.panel - 8
         width: parent.width
-        clip: true
-        spacing: 2
-        boundsBehavior: Flickable.StopAtBounds
-        model: ScriptModel { values: page.others }
+        entries: page.others
         delegate: OptionRow {
             id: entry
             required property var modelData

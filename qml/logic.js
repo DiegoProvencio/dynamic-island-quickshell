@@ -448,3 +448,10 @@ function lowBatteryStep(level, warned) {
     const threshold = level < 0 ? 100 : level <= 10 ? 10 : level <= 20 ? 20 : 100
     return threshold < warned ? threshold : 0
 }
+
+// `next` in the order of `previous`: what was there stays in its place, what is
+// new goes last and what has gone is left out.
+function keepOrder(previous, next) {
+    const kept = previous.filter(entry => next.includes(entry))
+    return kept.concat(next.filter(entry => !kept.includes(entry)))
+}

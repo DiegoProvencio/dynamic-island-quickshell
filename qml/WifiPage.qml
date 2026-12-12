@@ -72,18 +72,12 @@ ControlPage {
         visible: page.others.length > 0
         text: card.visible ? "Otras redes" : "Redes disponibles"
     }
-    ListView {
+    OptionList {
         id: list
         anchors.top: heading.bottom
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 8
-        bottomMargin: Tokens.space.panel - 8
         width: parent.width
-        clip: true
-        spacing: 2
-        boundsBehavior: Flickable.StopAtBounds
-        // Keeps the rows, and the text being typed, when the order changes.
-        model: ScriptModel { values: page.others }
+        entries: page.others
         delegate: Item {
             id: entry
             required property int index
