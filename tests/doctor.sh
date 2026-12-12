@@ -55,6 +55,7 @@ optional_cmd hyprsunset
 optional_cmd brightnessctl
 optional_cmd pw-play
 optional_cmd systemd-inhibit
+optional_cmd busctl
 optional_cmd timeout
 
 echo

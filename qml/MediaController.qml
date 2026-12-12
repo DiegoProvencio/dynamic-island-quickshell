@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import QtQuick
 import "logic.js" as Logic
@@ -18,6 +19,9 @@ Scope {
 
     // True during the katana cut: what the players do is applied after it.
     required property bool suspended
+
+    // Lyrics are on screen: keep the position exact (see "Position").
+    property bool exact: false
 
     // The followed player's track changed, or got a field it was missing.
     signal trackUpdated()
@@ -123,18 +127,101 @@ Scope {
     // ── Position ────────────────────────────────────────────────────────────
     // Quickshell does not push the position: emitting positionChanged() makes
     // it extrapolate again. Seeks made in the player emit it by themselves.
+    //
+    // It asks the player only when the track or the state changes, and goes on
+    // from that answer alone: if the player said 0 while it was still loading,
+    // the whole song would run ahead. So with `exact` on, the player is asked
+    // again from time to time and `correction` makes up the difference.
+    property real correction: 0
+    property bool sampling: false
+    // Until the answer to a change of state comes, Quickshell counts the time
+    // it was paused as played.
+    property double stateChangedAt: 0
     function samplePosition() {
-        if (player && player.positionSupported)
-            player.positionChanged()
+        if (!player || !player.positionSupported)
+            return
+        sampling = true
+        player.positionChanged()
+        sampling = false
     }
     // Seconds, or -1 when unknown.
     function position() {
+        if (Date.now() - stateChangedAt < 500)
+            return -1
         const value = player && player.positionSupported ? Number(player.position) : NaN
-        return Number.isFinite(value) ? Math.max(0, value) : -1
+        return Number.isFinite(value) ? Math.max(0, value + correction) : -1
     }
     Connections {
         target: controller.player
-        function onPositionChanged() { controller.positionSampled() }
+        function onPlaybackStateChanged() { controller.stateChangedAt = Date.now() }
+        function onPositionChanged() {
+            if (!controller.sampling) {
+                // The player's own answer, or a seek.
+                controller.stateChangedAt = 0
+                controller.recheck()
+            }
+            controller.positionSampled()
+        }
+    }
+
+    readonly property bool checking: exact && raw === "playing"
+    onCheckingChanged: recheck()
+    onPlayerIdChanged: recheck()
+    // Forgets the correction and works it out again.
+    function recheck() {
+        correction = 0
+        doubt = NaN
+        attempts = 0
+        clockProcess.running = false
+        clockTimer.interval = 250
+        if (checking)
+            clockTimer.restart()
+        else
+            clockTimer.stop()
+    }
+    // An error seen once: the player may just have been late to publish.
+    property real doubt: NaN
+    property int attempts: 0
+    Timer {
+        id: clockTimer
+        onTriggered: {
+            if (!controller.checking || clockProcess.running)
+                return
+            clockProcess.command = [Quickshell.shellDir + "/scripts/player-position.sh", controller.playerId]
+            clockProcess.running = true
+        }
+    }
+    Process {
+        id: clockProcess
+        stdout: StdioCollector { id: clockOutput }
+        onExited: exitCode => {
+            if (exitCode === 0)
+                controller.adoptClock(Logic.playerClock(clockOutput.text))
+        }
+    }
+    function adoptClock(clock) {
+        if (!checking || clockTimer.running)
+            return
+        attempts += 1
+        // Still loading, or a player that does not publish it.
+        clockTimer.interval = attempts < 6 ? 400 : 20000
+        if (clock) {
+            const error = clock.position - (Number(player.position) + correction - (Date.now() - clock.at) / 1000)
+            if (Math.abs(error) < 0.15) {
+                doubt = NaN
+                clockTimer.interval = 20000
+            } else if (Number.isNaN(doubt)) {
+                doubt = error
+                clockTimer.interval = 50
+            } else {
+                // Late twice is possible, early never: the larger one is right.
+                correction += Math.max(doubt, error)
+                doubt = NaN
+                clockTimer.interval = 20000
+                samplePosition()
+            }
+        }
+        clockTimer.start()
     }
 
     // ── Commands ────────────────────────────────────────────────────────────

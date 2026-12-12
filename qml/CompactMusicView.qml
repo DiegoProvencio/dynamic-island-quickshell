@@ -43,6 +43,7 @@ ModeView {
         id: label
         x: view.shell.musicPillCover ? cover.x + cover.width + 10 : 18
         width: parent.width - x - 18 - (pillTimer.visible ? 32 : 0)
+        widest: 384
         anchors.verticalCenter: parent.verticalCenter
         height: 18
         visible: !view.shell.titleFlying && !view.shell.lyricFlying

@@ -41,6 +41,31 @@ function lyricIndexAt(lines, position) {
     return found
 }
 
+// The line to show at `position` when `shown` is on screen. The position is
+// corrected by fractions of a second now and then: that never takes back a
+// line already shown.
+function lyricIndexFrom(lines, position, shown) {
+    const found = lyricIndexAt(lines, position)
+    if (found < shown && shown < lines.length && lines[shown].time - position < 1.2)
+        return shown
+    return found
+}
+
+// Where a player was and when ({ position: s, at: ms }), from
+// player-position.sh. Players may publish their position in steps (spotifast,
+// one a second), so only a step tells the moment. Null when it does not move.
+function playerClock(text) {
+    const samples = text.trim().split("\n").map(line => line.split(" ").map(Number))
+        .filter(sample => sample.length === 2 && sample.every(Number.isFinite))
+    for (let index = samples.length - 1; index > 0; index--) {
+        const [at, position] = samples[index]
+        const [before, previous] = samples[index - 1]
+        if (position !== previous)
+            return { position: position / 1e6, at: (at + before) / 2000 }
+    }
+    return null
+}
+
 // "m:ss"
 function formatTime(seconds) {
     const safeSeconds = Math.max(0, Math.floor(Number(seconds) || 0))

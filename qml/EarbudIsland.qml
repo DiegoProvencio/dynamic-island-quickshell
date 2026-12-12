@@ -172,8 +172,11 @@ Scope {
     MediaController {
         id: media
         suspended: root.disconnecting
+        exact: root.lyricsSynced && root.shown
         onTrackUpdated: root.adoptTrack()
         onPositionSampled: root.adoptPosition()
+        // The time it was paused does not count as played.
+        onRawChanged: root.positionSampledAt = Date.now()
     }
     // `musicPlaying` is what to show, not the player's instant state: a seek or
     // the gap between two tracks does not interrupt it (see MediaController).
@@ -1056,11 +1059,13 @@ Scope {
         lyricIndex = -1
     }
 
+    // Each line shows slightly early so it lands with the vocal. Bluetooth
+    // plays about a quarter of a second after the player's position.
+    readonly property real lyricLead: String(systemState.sink?.name ?? "").startsWith("bluez_output") ? 0 : 0.25
     function updateLyricIndex() {
         if (!lyricsSynced)
             return
-        // Show each line slightly early so it lands with the vocal.
-        const found = Logic.lyricIndexAt(lyricLines, estimatedPosition() + 0.25)
+        const found = Logic.lyricIndexFrom(lyricLines, estimatedPosition() + lyricLead, lyricIndex)
         if (found !== lyricIndex)
             lyricIndex = found
     }

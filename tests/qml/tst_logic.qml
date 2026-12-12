@@ -317,6 +317,26 @@ TestCase {
         compare(Logic.formatAgo(NaN), "")
     }
 
+    function test_lyric_index_from() {
+        const lines = [{ time: 1, text: "a" }, { time: 5, text: "b" }, { time: 9, text: "c" }]
+        compare(Logic.lyricIndexFrom(lines, 5.1, 0), 1)
+        // A correction back keeps the line, a seek back does not.
+        compare(Logic.lyricIndexFrom(lines, 4.6, 1), 1)
+        compare(Logic.lyricIndexFrom(lines, 2, 1), 0)
+        compare(Logic.lyricIndexFrom(lines, 0, 2), -1)
+        compare(Logic.lyricIndexFrom([], 3, 4), -1)
+    }
+
+    function test_player_clock() {
+        // One step a second: the moment is halfway between the two readings.
+        const clock = Logic.playerClock("1000000 5000000\n1100000 5000000\n1200000 6000000\n1300000 6000000\n")
+        compare(clock.position, 6)
+        compare(clock.at, 1150)
+        compare(Logic.playerClock("1000000 5000000\n1100000 5000000"), null)
+        compare(Logic.playerClock(""), null)
+        compare(Logic.playerClock("x\n1 2\nError"), null)
+    }
+
     function test_notice_duration() {
         compare(Logic.noticeDuration("", false), 4000)
         verify(Logic.noticeDuration("Batería baja. Queda un 20 %", false) > 5000)

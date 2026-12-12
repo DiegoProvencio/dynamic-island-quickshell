@@ -50,6 +50,7 @@ Check this machine from the repository with `make doctor`, which runs a read-onl
 | `brightnessctl` | optional | Brightness changes | `brightnessctl` |
 | `pw-play` | optional | Timer sound | `pipewire-audio` |
 | `systemd-inhibit` | optional | Caffeine (idle inhibitor) | `systemd` |
+| `busctl` | optional | Keeps the lyrics in step with the player | `systemd` |
 | `timeout` | optional | Caps BlueZ and quick-toggle queries | `coreutils` |
 
 ### Services, libraries and files
@@ -80,7 +81,7 @@ sudo pacman -S --needed quickshell bluez bluez-utils cava imagemagick python cur
 
 Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island-New), adapted to QML:
 
-- **Synced lyrics.** For Spotify tracks played in [spotifast](https://github.com/crmne/spotifast), `lyrics.py` first reads Spotify's own lyrics from spotifast's local cache (`~/.cache/spotifast/lyrics`), so the island shows the same synced text as the client; nothing is sent anywhere for that. When Spotify has no synced lyrics, it looks the track up on [LRCLIB](https://lrclib.net) and caches the result (including misses, for three days) under `~/.cache/island-shell/lyrics`. Only artist, title and duration are sent there; with several artists ("A, B") the main one is tried too. A lookup still running when the track changes is stopped. The compact pill shows the current line instead of the title, and the expanded player shows it in its bottom row. Lines cross-fade as the song advances.
+- **Synced lyrics.** For Spotify tracks played in [spotifast](https://github.com/crmne/spotifast), `lyrics.py` first reads Spotify's own lyrics from spotifast's local cache (`~/.cache/spotifast/lyrics`), so the island shows the same synced text as the client; nothing is sent anywhere for that. When Spotify has no synced lyrics, it looks the track up on [LRCLIB](https://lrclib.net) and caches the result (including misses, for three days) under `~/.cache/island-shell/lyrics`. Only artist, title and duration are sent there; with several artists ("A, B") the main one is tried too. A lookup still running when the track changes is stopped. The compact pill shows the current line instead of the title, and the expanded player shows it in its bottom row. One line is gone before the next one can be read. While lyrics are on screen the player is asked for its position every 20 seconds and after each change of track or state (`player-position.sh`), because Quickshell only extrapolates it and a song that loads slowly would run ahead for good. Lines come a quarter of a second early, except on a Bluetooth output, which plays that much later.
 - **Lyrics panel.** The lyric line in the player (or `lyrics` over IPC) opens the whole synced text, centred on the current line. Click a line to seek to it. Without synced lyrics the panel shrinks to a note.
 - **Control centre.** Click the clock, the timer or the workspace pill, or the sliders button in the player. The main page has the time and date (they open the calendar), the battery with the time left, Wi-Fi, Bluetooth, do-not-disturb (SwayNC), night light (hyprsunset), caffeine (a systemd idle inhibitor), microphone mute, power profile, volume, brightness and a timer. Unavailable services are dimmed. Four pages slide in over it: Wi-Fi (networks in range; a new one asks for its password in its row, enterprise ones have to be set up elsewhere first), Bluetooth (paired devices, connect and disconnect; the earbuds in use show both levels and open their panel), sound output (the round button by the volume) and power (the battery and the three profiles). On the Wi-Fi and Bluetooth tiles the round icon switches the service and the rest opens its page. Escape goes back a page, then closes; so does a click elsewhere.
 - **Calendar.** Month view, Monday first, as tall as the weeks the month has; scroll or use the arrows to change month, and *Hoy* to come back.
@@ -219,12 +220,13 @@ Layout: `shell.qml` and `config.json` stay at the root; the QML and JavaScript l
 - `TrackBackdrop.qml` draws the layered Matugen tint behind the island.
 - `IslandIcon.qml` and `IslandButton.qml` provide vector icons and hover/press-aware round buttons.
 - `BatteryGlyph.qml` draws the compact battery indicator.
-- `FadingText.qml` cross-fades single-line text (lyrics, clock).
+- `FadingText.qml` swaps single-line text (lyrics).
 - `imagemagick/policy.xml` restricts ImageMagick to plain raster decoders for cover art (used by `album-color.sh`).
 - `WorkspaceRow.qml` is the Waybar-style kanji workspace row with the sliding highlight (resting pill in bar mode and workspace OSD).
 - `PanelView.qml` hosts the large panels: `ControlCenter.qml`, `CalendarView.qml`, `LyricsView.qml` and `WorkspaceOverview.qml` (the apps open on each workspace, read from `hyprctl clients -j` while it is open).
 - `ControlTile.qml`, `RoundToggle.qml`, `LevelSlider.qml`, `LevelRing.qml` and `SegmentedControl.qml` are the shared controls.
 - `Traveller.qml` (with `TravellingText.qml` and `TravellingTile.qml`) carries an element from one view to another; `Rise.qml` brings in the rows of a panel.
+- `player-position.sh` samples a player's MPRIS position; `MediaController.qml` corrects its own with it.
 - `quick-toggles.sh` reads and sets do-not-disturb and night light.
 - `lyrics.py` reads Spotify's lyrics from spotifast's cache, or fetches and caches synced lyrics from LRCLIB.
 - `config.json` holds the user options; `Config.qml` loads it and `config.js` holds the defaults and validation.
