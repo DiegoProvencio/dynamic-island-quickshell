@@ -713,6 +713,9 @@ Scope {
         if (!previewingDisconnect) {
             deviceAddress = ""
             battery = ""
+            // Another one may still be connected: the next look takes it up as
+            // at start-up, without announcing it.
+            firstPoll = true
         }
         previewingDisconnect = false
         connectionNotice = false

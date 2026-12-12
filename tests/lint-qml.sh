@@ -17,8 +17,10 @@ trap 'rm -f -- "$report"' EXIT
 cd -- "$root"
 "$qmllint" -I "$modules" --json "$report" shell.qml qml/*.qml >/dev/null 2>&1 || true
 
-python3 -I - "$report" <<'PY'
+python3 -I - "$report" "$modules" <<'PY'
 import json
+import os
+import re
 import sys
 
 # Quickshell's qmltypes do not describe these members, so qmllint reports
@@ -33,8 +35,18 @@ KNOWN = (
 with open(sys.argv[1], encoding="utf-8") as handle:
     report = json.load(handle)
 problems = []
+# Some versions of qmllint (Qt 6.12.1) cannot read modules of Quickshell that
+# are there and work: what uses them cannot be judged. One that is not there
+# is still an error.
+unread = {}
 for entry in report.get("files", []):
     name = entry.get("filename", "").rsplit("/", 1)[-1]
+    missing = re.findall(r"Failed to import (Quickshell[.\w]*\w)",
+                         "\n".join(w.get("message", "") for w in entry.get("warnings", [])))
+    present = [m for m in missing if os.path.isdir(os.path.join(sys.argv[2], *m.split(".")))]
+    if present and len(present) == len(missing):
+        unread[name] = present[0]
+        continue
     for warning in entry.get("warnings", []):
         if warning.get("type") not in ("warning", "critical"):
             continue
@@ -48,5 +60,7 @@ for problem in problems:
 if problems:
     print(f"QML lint: {len(problems)} warning(s)")
     sys.exit(1)
+for name, module in sorted(unread.items()):
+    print(f"QML lint: {name} not judged, this qmllint cannot read {module}")
 print("QML lint: PASS")
 PY

@@ -60,7 +60,7 @@ Cover colours also use [Matugen](https://github.com/InioX/matugen) (`matugen-bin
 | Do this | And it |
 |---|---|
 | Click the pill | opens the panel that goes with what it shows |
-| Right click it, or click anywhere else | folds back |
+| Right click it, or move away | folds back |
 | Scroll over it | changes the volume |
 | Middle click it | plays or pauses |
 | Rest the pointer on it | says a little more |

@@ -60,7 +60,7 @@ Los colores de la portada usan además [Matugen](https://github.com/InioX/matuge
 | Haz esto | Y la isla |
 |---|---|
 | Clic en la píldora | abre el panel de lo que está mostrando |
-| Clic derecho, o clic en cualquier otro sitio | se pliega |
+| Clic derecho, o aparta el puntero | se pliega |
 | Rueda sobre ella | cambia el volumen |
 | Clic central | reproduce o pausa |
 | Deja el puntero encima | cuenta un poco más |
