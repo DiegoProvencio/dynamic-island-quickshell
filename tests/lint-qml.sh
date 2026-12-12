@@ -38,14 +38,20 @@ problems = []
 # Some versions of qmllint (Qt 6.12.1) cannot read modules of Quickshell that
 # are there and work: what uses them cannot be judged. One that is not there
 # is still an error.
+# qmllint says so once, in the first file that imports it.
+files = report.get("files", [])
+failed = {name for entry in files for warning in entry.get("warnings", [])
+          for name in re.findall(r"Failed to import (Quickshell[.\w]*\w)", warning.get("message", ""))}
+unreadable = [name for name in failed if os.path.isdir(os.path.join(sys.argv[2], *name.split(".")))]
 unread = {}
-for entry in report.get("files", []):
-    name = entry.get("filename", "").rsplit("/", 1)[-1]
-    missing = re.findall(r"Failed to import (Quickshell[.\w]*\w)",
-                         "\n".join(w.get("message", "") for w in entry.get("warnings", [])))
-    present = [m for m in missing if os.path.isdir(os.path.join(sys.argv[2], *m.split(".")))]
-    if present and len(present) == len(missing):
-        unread[name] = present[0]
+for entry in files:
+    path = entry.get("filename", "")
+    name = path.rsplit("/", 1)[-1]
+    with open(path, encoding="utf-8") as source:
+        imports = re.findall(r"^import ([.\w]+)", source.read(), re.M)
+    module = next((module for module in unreadable if module in imports), None)
+    if module and not failed.intersection(imports).difference(unreadable):
+        unread[name] = module
         continue
     for warning in entry.get("warnings", []):
         if warning.get("type") not in ("warning", "critical"):
