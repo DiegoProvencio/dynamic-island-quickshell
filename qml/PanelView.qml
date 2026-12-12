@@ -1,23 +1,14 @@
 import QtQuick
 
-// Host for one large panel. The content keeps its final size while the island
-// morphs around it, and only exists while it can be seen.
-Item {
+// Host for one large panel. The content only exists while it can be seen.
+ModeView {
     id: view
 
-    property bool active: false
     property Component content
 
-    anchors.horizontalCenter: parent.horizontalCenter
-    anchors.top: parent.top
-    visible: opacity > 0
-    enabled: active
-    opacity: active ? 1 : 0
-    scale: active ? 1 : 0.95
+    // Comes forward as it enters, and simply fades on the way out.
+    scale: activeContent ? 0.97 + 0.03 * presence : 1
     transformOrigin: Item.Top
-
-    Behavior on opacity { NumberAnimation { duration: view.active ? 260 : 130; easing.type: Easing.OutCubic } }
-    Behavior on scale { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
 
     Loader {
         anchors.fill: parent

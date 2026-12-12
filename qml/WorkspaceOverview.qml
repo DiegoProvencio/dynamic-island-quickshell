@@ -1,17 +1,24 @@
 pragma ComponentBehavior: Bound
 
+import Quickshell
 import QtQuick
+import "tokens.js" as Tokens
 
-// Expanded workspaces view: one tile per workspace with the apps open on it.
-// Click a tile to go to that workspace. The focused one wears the compact
-// pill's colours (pink while a special workspace is open on top, and then
-// clicking it closes the special workspace).
+// Expanded workspaces view: one tile per workspace with the icons of the apps
+// open on it. Click a tile to go to that workspace. The focused one wears the
+// compact pill's colours (pink while a special workspace is open on top, and
+// then clicking it closes the special workspace); the empty ones recede.
 Item {
     id: overview
     // The EarbudIsland root: workspaceIds, workspaceId, workspaceApps, colours.
     required property var shell
 
     readonly property var ids: shell.workspaceIds
+
+    function iconFor(appId) {
+        const entry = appId ? DesktopEntries.heuristicLookup(appId) : null
+        return Quickshell.iconPath(entry && entry.icon ? entry.icon : appId.toLowerCase(), true)
+    }
 
     Grid {
         anchors.centerIn: parent
@@ -29,79 +36,92 @@ Item {
                 readonly property bool current: workspace === overview.shell.workspaceId
                 readonly property bool special: current && overview.shell.specialOpen
                 readonly property var apps: overview.shell.workspaceApps[workspace] || []
-                // More than three apps: two names and "+N".
+                readonly property bool empty: overview.shell.workspaceAppsReady && apps.length === 0
+                // More than three apps: two icons and "+N".
                 readonly property int listed: apps.length > 3 ? 2 : apps.length
                 readonly property color surfaceInk: overview.shell.themeOnSurface
                 readonly property color ink: special ? overview.shell.specialAccentText
                     : current ? overview.shell.waybarActiveText : surfaceInk
-                readonly property color softInk: current ? ink : overview.shell.themeOnSurfaceVariant
 
                 width: 84
-                height: 92
-                radius: 20
+                height: 84
+                radius: Tokens.radius.tile
                 antialiasing: true
                 color: special ? overview.shell.specialAccent
                     : current ? overview.shell.waybarActive
                     : Qt.rgba(surfaceInk.r, surfaceInk.g, surfaceInk.b,
-                        mouse.pressed ? 0.16 : mouse.containsMouse ? 0.12 : 0.06)
+                        mouse.pressed ? 0.17 : mouse.containsMouse ? 0.13 : empty ? 0.035 : 0.08)
                 scale: mouse.pressed ? 0.96 : 1
-                Behavior on color { ColorAnimation { duration: 160 } }
-                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+                Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
+                Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+
+                Accessible.role: Accessible.Button
+                Accessible.name: "Espacio " + workspace + (empty ? ", vacío" : ": " + apps.map(app => app.name).join(", "))
 
                 Text {
                     x: 12
-                    y: 8
+                    y: 7
                     textFormat: Text.PlainText
                     text: overview.shell.workspaceLabel(tile.workspace)
                     color: tile.ink
+                    opacity: tile.empty && !tile.current ? 0.45 : 1
                     font.family: "Noto Sans CJK JP"
-                    font.pixelSize: 20
+                    font.pixelSize: Tokens.text.heading
                     font.weight: Font.Bold
                 }
 
-                Column {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
+                Row {
+                    x: 10
                     anchors.bottom: parent.bottom
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 8
-                    anchors.bottomMargin: 10
-                    spacing: 1
+                    anchors.bottomMargin: 11
+                    spacing: 2
 
                     Repeater {
                         model: tile.listed
-                        delegate: Text {
+                        delegate: Item {
+                            id: app
                             required property int index
-                            readonly property var app: tile.apps[index]
-                            width: parent.width
-                            textFormat: Text.PlainText
-                            text: app ? app.name + (app.count > 1 ? " ×" + app.count : "") : ""
-                            color: tile.softInk
-                            font.family: overview.shell.uiFont
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                            elide: Text.ElideRight
+                            readonly property var entry: tile.apps[index]
+                            readonly property string source: entry ? overview.iconFor(entry.appId) : ""
+                            width: 21; height: 21
+
+                            Image {
+                                anchors.fill: parent
+                                source: app.source
+                                sourceSize: Qt.size(48, 48)
+                                asynchronous: true
+                                smooth: true
+                                mipmap: true
+                            }
+                            // No icon: the app's initial.
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                radius: 6
+                                visible: app.source === ""
+                                color: Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b, 0.16)
+                                Text {
+                                    anchors.centerIn: parent
+                                    textFormat: Text.PlainText
+                                    text: app.entry ? app.entry.name.charAt(0) : ""
+                                    color: tile.ink
+                                    font.family: overview.shell.uiFont
+                                    font.pixelSize: Tokens.text.caption
+                                    font.weight: Font.Bold
+                                }
+                            }
                         }
                     }
                     Text {
+                        anchors.verticalCenter: parent.verticalCenter
                         visible: tile.apps.length > tile.listed
+                        leftPadding: 2
                         textFormat: Text.PlainText
                         text: "+" + (tile.apps.length - tile.listed)
-                        color: tile.softInk
-                        opacity: 0.75
+                        color: tile.ink
                         font.family: overview.shell.uiFont
-                        font.pixelSize: 11
+                        font.pixelSize: Tokens.text.caption
                         font.weight: Font.DemiBold
-                    }
-                    Text {
-                        visible: overview.shell.workspaceAppsReady && tile.apps.length === 0
-                        textFormat: Text.PlainText
-                        text: "Vacío"
-                        color: tile.softInk
-                        opacity: 0.55
-                        font.family: overview.shell.uiFont
-                        font.pixelSize: 11
-                        font.weight: Font.Medium
                     }
                 }
 

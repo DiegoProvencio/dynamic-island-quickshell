@@ -5,11 +5,10 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Bluetooth
 import Quickshell.Io
-import Quickshell.Services.Mpris
-import Quickshell.Services.Pipewire
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import "logic.js" as Logic
+import "tokens.js" as Tokens
 
 Scope {
     id: root
@@ -27,7 +26,7 @@ Scope {
     property var paletteCacheOrder: []
     property string paletteProcessUrl: ""
     // Covers of the previous track and of the one spotifast will play next,
-    // kept decoded (see coverPreloads in PlayerView) for an instant swipe.
+    // kept decoded for an instant swipe.
     property string lastArtUrl: ""
     property string previousArtUrl: ""
     property string nextArtUrl: ""
@@ -42,10 +41,6 @@ Scope {
     // Shortest horizontal gesture that changes track / collapsed view.
     readonly property int trackSwipeThreshold: 56
     readonly property int viewSwipeThreshold: 60
-    property var pendingTrackSteps: []
-    property int trackChangeGeneration: 0
-    property int metadataRequestGeneration: 0
-    property int displayedTrackGeneration: 0
     property int trackPaletteGeneration: 0
     property int trackTransitionGeneration: 0
     property int swipeRequestGeneration: 0
@@ -53,15 +48,13 @@ Scope {
     property double metadataWaitStartedAt: 0
     property bool shown: false
     property bool firstPoll: true
-    property bool musicPlaying: false
-    property bool mediaAvailable: false
     property bool connectionNotice: false
+    // The earbuds connected while a panel was open: their card waits for it.
+    property bool connectionPending: false
     property bool manualRequested: false
     property bool pinnedOpen: false
     property bool expanded: false
     property bool waitingForTrackMetadata: false
-    property string shuffleMode: ""
-    property string loopMode: ""
     property bool disconnecting: false
     readonly property string uiFont: "Inter"
 
@@ -71,9 +64,10 @@ Scope {
     readonly property bool idleClockEnabled: config.idleClock === true
 
     // ── Controllers ─────────────────────────────────────────────────────────
-    // The non-visual logic lives in four controllers, each owning one area
+    // The non-visual logic lives in six controllers, each owning one area
     // (the header of each file says what): colours, workspaces, what the OSD
-    // reacts to, and the countdown. This file keeps the state machine (which
+    // reacts to, the countdown, the media player and the system's switches.
+    // This file keeps the state machine (which
     // view shows), the card's geometry and animations, the IPC and the window.
     // After each controller, its state and actions are forwarded under their
     // usual names, for the views (`shell.…`) and for this file.
@@ -173,6 +167,32 @@ Scope {
     readonly property bool timerPaused: countdown.timerPaused
     readonly property real timerFraction: countdown.timerFraction
 
+    MediaController {
+        id: media
+        suspended: root.disconnecting
+        onTrackUpdated: root.adoptTrack()
+        onPositionSampled: root.adoptPosition()
+    }
+    // `musicPlaying` is what to show, not the player's instant state: a seek or
+    // the gap between two tracks does not interrupt it (see MediaController).
+    readonly property bool musicPlaying: media.playing
+    readonly property bool musicEngaged: media.engaged
+    readonly property bool mediaAvailable: media.available
+    readonly property bool canSeek: media.canSeek
+    readonly property string playerName: media.playerName
+    readonly property string shuffleMode: media.shuffleMode
+    readonly property string loopMode: media.loopMode
+    function toggleShuffle() { media.toggleShuffle() }
+    function cycleLoop() { media.cycleLoop() }
+
+    // Wi-Fi, Bluetooth, sound, battery and quick toggles. The control centre
+    // and the player read it directly, as `shell.system`.
+    readonly property SystemController system: systemState
+    SystemController {
+        id: systemState
+        config: root.config
+    }
+
     // ── Theme ───────────────────────────────────────────────────────────────
     // The colours are the ThemeController's; the glass is the card's.
     readonly property bool glassBlur: tideTheme && config.blur !== false
@@ -184,7 +204,12 @@ Scope {
     readonly property real qtScale: Number(Quickshell.env("QT_SCALE_FACTOR")) || 1
     readonly property real wb: barScale / qtScale
     // Collapsed height = Waybar's workspace pill (41 px on screen).
-    readonly property real compactHeight: 41 * wb
+    readonly property real compactHeight: Math.round(41 * barScale) / qtScale
+    // The card is centred: an even number of screen pixels keeps its content,
+    // drawn through a layer, on whole pixels (sharp text).
+    function snap(size) {
+        return Math.round(size * qtScale / 2) * 2 / qtScale
+    }
 
     // ── Bar mode ────────────────────────────────────────────────────────────
     // The island becomes the centre of the top bar: it sits on Waybar's bar,
@@ -193,7 +218,8 @@ Scope {
     readonly property bool barMode: config.barMode === true
     // Never closer than 4 screen pixels to the top edge, even when the pill
     // is taller than Waybar's bar (barCenterY: see WorkspaceController).
-    readonly property real restY: barMode ? Math.max(4 / qtScale, barCenterY / qtScale - compactHeight / 2) : 8
+    readonly property real restY: barMode
+        ? Math.round(Math.max(4, barCenterY - compactHeight * qtScale / 2)) / qtScale : 8
     property bool idleSuppressed: false
 
     // ── Which content the island shows. One place decides it. ──────────────
@@ -205,15 +231,8 @@ Scope {
         if (disconnecting || connectionNotice)
             return "device"
         // An open panel is never replaced: a notice waits until it closes.
-        if (expanded) {
-            if (panel === "control" || panel === "calendar" || panel === "overview")
-                return panel
-            if (panel === "details" && hasDevice)
-                return "details"
-            if (mediaAvailable)
-                return panel === "lyrics" ? "lyrics" : "player"
-            return hasDevice ? "details" : "control"
-        }
+        if (expanded)
+            return panel
         if (noticeTitle !== "")
             return "notice"
         if (osdKind !== "")
@@ -224,7 +243,7 @@ Scope {
     // three-finger swipe while it is available, else the automatic one.
     readonly property string baseView: viewChoice !== "" && compactViews.includes(viewChoice)
         ? viewChoice : autoView
-    readonly property string autoView: musicPlaying ? "music"
+    readonly property string autoView: musicEngaged ? "music"
         : (manualRequested || pinnedOpen) && hasDevice ? "device"
         : timerActive ? "timer" : barMode ? "workspaces" : "clock"
 
@@ -237,7 +256,7 @@ Scope {
     property string viewChoice: ""
     readonly property var compactViews: {
         const views = []
-        if (musicPlaying)
+        if (musicEngaged)
             views.push("music")
         if (timerActive)
             views.push("timer")
@@ -251,9 +270,15 @@ Scope {
     onCompactViewsChanged: if (viewChoice !== "" && !compactViews.includes(viewChoice)) viewChoice = ""
     function stepView(step) {
         const next = Logic.neighbourView(compactViews, baseView, step)
-        if (next !== "")
-            viewChoice = next === autoView ? "" : next
+        if (next === "")
+            return
+        viewTravel = step > 0 ? 1 : -1
+        viewTravelTimer.restart()
+        viewChoice = next === autoView ? "" : next
     }
+    // Side the next view comes from after a swipe (1: right), 0 otherwise.
+    property int viewTravel: 0
+    Timer { id: viewTravelTimer; interval: 400; onTriggered: root.viewTravel = 0 }
     // Plain three-finger swipe, sent once when the gesture ends: left shows
     // the next view, right the previous one. Ignored while a panel is open.
     function swipeView(offset) {
@@ -270,7 +295,11 @@ Scope {
             osdTimer.restart()
         }
     }
-    onHoveredChanged: if (hovered && expanded) pointerVisited = true
+    onHoveredChanged: {
+        if (hovered && expanded)
+            pointerVisited = true
+        updateClockPill()
+    }
 
     // ── Auto fold ───────────────────────────────────────────────────────────
     // An expanded island folds back once the pointer has stayed away from it
@@ -311,12 +340,21 @@ Scope {
         id: autoFoldTimer
         interval: root.pointerVisited ? root.config.foldDelayMs : root.config.foldUntouchedMs
         running: root.config.autoFold !== false && root.expanded && root.shown
-            && !root.hovered && !root.disconnecting
+            && !root.hovered && !root.disconnecting && !root.panelBusy
         onTriggered: root.closePanel()
     }
-    // Which panel the expanded island shows: "", "control", "calendar" or
-    // "lyrics". Empty means the player (or the device details).
+    // A panel is waiting for text (a Wi-Fi password): it must not fold.
+    property bool panelBusy: false
+    // Give the keyboard (Escape) back to the card once the field is gone.
+    onPanelBusyChanged: if (!panelBusy) card.forceActiveFocus()
+    // Which panel the expanded island shows: "player", "lyrics", "details",
+    // "control", "calendar" or "overview"; "" while it is collapsed.
     property string panel: ""
+    // Page of the control centre: "" (main), "wifi", "bluetooth", "audio" or
+    // "power". Set when it opens, so a page does not slide back as it closes.
+    property string controlPage: ""
+    // Weeks of the month the calendar shows (4 to 6).
+    property int calendarRows: 5
     // Switching panel (a shortcut, or a button inside one) is a new request:
     // its fold delay starts again instead of inheriting the previous panel's.
     onPanelChanged: if (autoFoldTimer.running) autoFoldTimer.restart()
@@ -335,14 +373,8 @@ Scope {
     // The island rests as a pill instead of hiding while this is true.
     readonly property bool restingVisible: (idleClockEnabled || timerActive || barMode) && !idleSuppressed
 
-    // ── Quick toggles ───────────────────────────────────────────────────────
-    property string dndState: "na"
-    property string nightState: "na"
-    property bool caffeine: false
-    property var pendingToggles: []
-    // True between a queued toggle's assignment and its deferred start.
-    property bool toggleStarting: false
     property bool hovered: false
+    property bool pressed: false
     property bool previewingDisconnect: false
     property bool cutQueued: false
 
@@ -369,33 +401,64 @@ Scope {
     property string lyricsRequestKey: ""
     property double positionSampledAt: 0
     // Compact music pill, fitted to what it shows: the lyric line alone, or
-    // the cover plus the title when there is no line to show. Rounded to 8 px
-    // so near-equal lines do not make the island twitch.
+    // the cover plus the title when there is no line to show. Paused, the line
+    // makes room for the cover, which carries the pause sign.
     readonly property bool showingLyricLine: showLyrics && currentLyric !== ""
     readonly property string musicPillText: showingLyricLine ? currentLyric : (trackTitle || "Reproduciendo")
-    readonly property real musicCoverSize: Math.min(32, compactHeight - 8)
+    readonly property bool musicPillCover: !showingLyricLine || !displayPlaying
+    readonly property real musicCoverSize: Math.round((compactHeight - 8) * qtScale) / qtScale
+    readonly property real musicCoverInset: (compactHeight - musicCoverSize) / 2
     TextMetrics {
         id: musicTextMetrics
         font.family: root.uiFont
-        font.pixelSize: 13
+        font.pixelSize: Tokens.text.body
         font.weight: Font.DemiBold
         text: root.musicPillText
     }
+    // Rounded to 8 px so near-equal lines do not make the island twitch.
     readonly property real musicPillWidth: {
         const text = Math.ceil(musicTextMetrics.advanceWidth) + 2
-        const timer = timerActive ? 32 : 0
-        const width = showingLyricLine
-            ? Math.max(120, Math.min(420, 18 + text + 18)) + timer
-            : Math.max(150, Math.min(360, 8 + musicCoverSize + 10 + text + 18)) + timer
+        const cover = musicPillCover ? musicCoverInset + musicCoverSize + 10 : 18
+        const width = Math.max(120, Math.min(420, cover + text + 18)) + (timerActive ? 32 : 0)
         return Math.ceil(width / 8) * 8
     }
-    onMusicPillWidthChanged: if (shown && mode === "music") applyCardGeometry()
+
+    // ── Clock pill ──────────────────────────────────────────────────────────
+    // Follows the pointer only while the clock shows, so leaving the view does
+    // not move the time it is leaving with.
+    property bool clockPillOpen: false
+    function updateClockPill() {
+        if (mode === "clock")
+            clockPillOpen = hovered && config.hoverEffects !== false
+    }
+    readonly property string clockPillDate: formatDate(now, "ddd d MMM").replace(/\./g, "")
+    TextMetrics {
+        id: clockTimeMetrics
+        font.family: root.uiFont
+        font.pixelSize: Tokens.text.title
+        font.weight: Font.DemiBold
+        font.features: { "tnum": 1 }
+        text: root.formatClock(root.now)
+    }
+    TextMetrics {
+        id: clockDateMetrics
+        font.family: root.uiFont
+        font.pixelSize: Tokens.text.body
+        font.weight: Font.Medium
+        text: root.clockPillDate
+    }
+    readonly property real clockPillWidth: Math.max(116, clockTimeMetrics.advanceWidth
+        + (clockPillOpen ? clockDateMetrics.advanceWidth + 8 : 0) + 44)
+    readonly property real clockPillX: (viewSizes.clock.width - clockTimeMetrics.advanceWidth
+        - (clockPillOpen ? clockDateMetrics.advanceWidth + 8 : 0)) / 2
     readonly property string currentLyric: lyricIndex >= 0 && lyricIndex < lyricLines.length
         ? lyricLines[lyricIndex].text : ""
-    readonly property bool showLyrics: config.lyrics !== false && lyricsSynced && musicPlaying
+    readonly property bool showLyrics: config.lyrics !== false && lyricsSynced && mediaAvailable
+    // The lyrics of the current track are still being looked up.
+    property bool lyricsPending: false
 
     // Optimistic play/pause: the button flips immediately and holds until
-    // playerctl confirms or the prediction times out.
+    // the player confirms or the prediction times out.
     property var predictedPlaying: undefined
     readonly property bool displayPlaying: predictedPlaying !== undefined ? predictedPlaying : musicPlaying
 
@@ -414,7 +477,7 @@ Scope {
         island.disconnectEffect.reset()
         exitAnimation.stop()
         entranceAnimation.stop()
-        morphAnimation.stop()
+        stopMorph()
         trackSwipeAnimation.stop()
         trackEnterAnimation.stop()
         swipeReturnAnimation.stop()
@@ -427,9 +490,10 @@ Scope {
         card.radius = 23
         card.opacity = 0
         detailsBaseOpacity = 0
-        entranceWidth.to = targetCardWidth()
-        entranceHeight.to = targetCardHeight()
-        entranceRadius.to = targetCardRadius()
+        const size = cardSize()
+        entranceWidth.to = size.width
+        entranceHeight.to = size.height
+        entranceRadius.to = size.radius
         entranceAnimation.restart()
     }
 
@@ -438,12 +502,11 @@ Scope {
             return
         disconnecting = true
         disconnectWatchdog.restart()
-        expanded = false
         pinnedOpen = false
+        expanded = false
         osdKind = ""
         hideTimer.stop()
         pollTimer.stop()
-        playbackTimer.stop()
         if (!shown) {
             shown = true
             return
@@ -462,14 +525,28 @@ Scope {
             deviceName = "Auriculares"
         if (battery === "")
             battery = "76"
-        connectionNotice = true
         expanded = false
+        announceConnection()
+    }
+
+    // The earbuds' card, from whatever the island was showing. Over an open
+    // panel it waits until the panel folds (see onExpandedChanged).
+    function announceConnection() {
+        connectionPending = expanded
+        if (expanded)
+            return
+        connectionNotice = true
         pinnedOpen = false
-        if (shown)
-            playEntrance()
-        else
+        if (!shown)
             shown = true
         hideTimer.restart()
+    }
+
+    // From their panel; the disconnection itself then plays the cut.
+    function disconnectDevice() {
+        const device = systemState.bluetoothDevice(deviceAddress)
+        if (device)
+            device.disconnect()
     }
 
     function previewDisconnection() {
@@ -478,8 +555,8 @@ Scope {
         previewingDisconnect = true
         if (deviceName === "")
             deviceName = "Auriculares"
-        expanded = false
         pinnedOpen = false
+        expanded = false
         playDisconnect()
     }
 
@@ -497,11 +574,13 @@ Scope {
         previewingDisconnect = false
         connectionNotice = false
         pollTimer.restart()
-        playbackTimer.restart()
         osd.checkLaptopBattery()
         if (restingVisible)
             Qt.callLater(() => { if (!root.shown) root.shown = true })
     }
+
+    // `pinnedOpen` goes before `expanded` wherever both end: with it still on,
+    // the view under the panel would be the earbuds' for an instant.
 
     // Size changes run from property-change handlers (mode, expanded, …).
     // Inside such a handler other bindings may not have caught up yet, so a
@@ -510,99 +589,139 @@ Scope {
     // clipped inside. The morph is therefore started once everything has
     // settled, with its targets read at that moment.
     function applyCardGeometry() {
-        Qt.callLater(applyCardGeometryNow)
+        if (shown && !disconnecting)
+            Qt.callLater(applyCardGeometryNow)
     }
     function applyCardGeometryNow() {
         if (!entranceAnimation.running && !exitAnimation.running && !cutQueued)
             startMorph()
     }
+    // The card and what travels with it (see Traveller) move with one spring.
     function startMorph() {
-        morphWidth.to = targetCardWidth()
-        morphHeight.to = targetCardHeight()
-        morphRadius.to = targetCardRadius()
-        morphAnimation.restart()
+        const size = cardSize()
+        const spring = size.height > card.height + 8 ? Tokens.spring.open
+            : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
+        const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius]]
+        for (const traveller of [travelCover, travelClock])
+            moves.push(...traveller.depart(restingMode, mode))
+        restingMode = mode
+        morph.go(moves, spring)
+    }
+    // View the last morph was sent to: where the travelling elements are.
+    property string restingMode: ""
+    readonly property bool coverFlying: travelCover.flying
+    readonly property bool clockFlying: travelClock.flying
+    function stopMorph() {
+        morph.halt()
+        landTravellers()
+        restingMode = mode
+    }
+    function landTravellers() {
+        for (const traveller of [travelCover, travelClock])
+            traveller.flying = false
     }
 
     function osdWidth() {
         if (osdShownKind === "power")
-            return 208
+            return 216
         if (osdShownKind === "workspace")
             return workspacePillWidth()
         return 248
     }
 
-    // Workspace overview: 84×92 px tiles, 8 px apart, up to six per row.
+    // Workspace overview: 84 px square tiles, 8 px apart, up to six per row.
     readonly property int overviewColumns: Math.max(1, Math.min(6, workspaceIds.length))
     readonly property int overviewRows: Math.ceil(workspaceIds.length / overviewColumns)
-    function overviewWidth() {
-        return overviewColumns * 84 + (overviewColumns - 1) * 8 + 36
-    }
-    function overviewHeight() {
-        return overviewRows * 92 + (overviewRows - 1) * 8 + 36
-    }
 
     // Waybar's pill: 15.5 px padding each side around the workspace row.
     function workspacePillWidth() {
         return (31 + 33 + 27 * Math.max(0, workspaceSlots - 1)) * wb
     }
 
-    // Size of the expanded panels: the card morphs to it and each PanelView
-    // lays out its content at it.
-    readonly property var panelSizes: ({
-        control: { width: 420, height: backlightDevice !== "" ? 384 : 334, radius: 32 },
-        calendar: { width: 380, height: 340, radius: 32 },
-        lyrics: { width: 460, height: 340, radius: 32 },
-        overview: { width: overviewWidth(), height: overviewHeight(), radius: 32 },
-        player: { width: 488, height: showLyrics ? 200 : 168, radius: 36 },
-        details: { width: 390, height: 164, radius: 36 }
-    })
-
-    function targetCardWidth() {
-        const widths = {
-            osd: osdWidth(), music: musicPillWidth,
-            device: 296, notice: 316, timer: 148, clock: 132, workspaces: workspacePillWidth()
+    // Size of every view: the card morphs to the current one's and each view
+    // is laid out at its own, whatever the card measures meanwhile.
+    readonly property var viewSizes: {
+        const pill = (width, height) => ({ width: snap(width), height: height, radius: height / 2 })
+        const panel = (width, height) => ({ width: snap(width), height: snap(height), radius: Tokens.radius.panel })
+        const available = island.width > 24 ? island.width - 24 : 10000
+        const sizes = {
+            workspaces: pill(workspacePillWidth(), compactHeight),
+            clock: pill(clockPillWidth, compactHeight),
+            timer: pill(128, compactHeight),
+            music: pill(musicPillWidth, compactHeight),
+            osd: pill(osdWidth(), compactHeight),
+            device: pill(296, 64),
+            notice: pill(316, 60),
+            control: panel(420, backlightDevice !== "" ? 394 : 340),
+            calendar: panel(380, 96 + 36 * calendarRows),
+            overview: panel(overviewColumns * 92 + 28, overviewRows * 92 + 28),
+            player: panel(480, 190),
+            // Just the header and a note when there are no lyrics to read.
+            lyrics: panel(460, lyricsSynced ? 340 : 120),
+            details: panel(390, 162)
         }
-        const preferred = panelSizes[mode]?.width || widths[mode] || 296
-        const available = island.width > 24 ? island.width - 24 : preferred
-        return Math.min(preferred, available)
+        for (const name in sizes)
+            sizes[name].width = Math.min(sizes[name].width, available)
+        return sizes
+    }
+    onViewSizesChanged: applyCardGeometry()
+
+    function cardSize() {
+        return viewSizes[mode] || viewSizes.workspaces
     }
 
-    function targetCardHeight() {
-        const heights = {
-            osd: compactHeight, music: compactHeight, device: 66, notice: 60, timer: compactHeight, clock: compactHeight,
-            workspaces: compactHeight
+    // Where the elements shared by two views rest in each (see Traveller):
+    // `x` from the centre line to their left edge, `y` their vertical centre.
+    function slotFor(kind, view) {
+        const width = viewSizes[view]?.width ?? 0
+        const slots = {
+            cover: {
+                music: musicPillCover ? { x: musicCoverInset, y: compactHeight / 2, size: musicCoverSize, corner: musicCoverSize / 2 } : null,
+                player: { x: Tokens.space.panel, y: Tokens.space.panel + 56, size: 112, corner: 18 },
+                lyrics: { x: Tokens.space.panel, y: 38, size: 40, corner: 10 }
+            },
+            clock: {
+                clock: { x: clockPillX, y: compactHeight / 2, size: Tokens.text.title },
+                control: controlPage === "" ? { x: Tokens.space.panel, y: 35, size: Tokens.text.display } : null
+            }
         }
-        return panelSizes[mode]?.height || heights[mode] || 66
+        const slot = slots[kind][view]
+        if (!slot)
+            return null
+        return Object.assign({}, slot, { x: slot.x - width / 2 })
     }
-
-    function targetCardRadius() {
-        return panelSizes[mode]?.radius || targetCardHeight() / 2
-    }
-
     function formatDate(date, format) {
         return date.toLocaleDateString(uiLocale, format)
     }
 
     // ── Panels ─────────────────────────────────────────────────────────────
+    // `name` "" opens the player, or what there is without one.
     function openPanel(name) {
         if (disconnecting)
             return
+        const target = name !== "" ? name : mediaAvailable ? "player" : hasDevice ? "details" : "control"
         manualRequested = false
         connectionNotice = false   // otherwise mode stays "device" over the panel
         pinnedOpen = true
-        panel = name
+        if (target !== "control" || panel !== "control")
+            controlPage = ""
+        panel = target
         expanded = true
         hideTimer.stop()
         if (!shown)
             shown = true
-        refreshPlayerState()
+        media.samplePosition()
+    }
+    function openControlPage(page) {
+        openPanel("control")
+        controlPage = page
     }
 
     function togglePanel(name) {
         // Without media there are no lyrics: don't open another panel instead.
-        if (name === "lyrics" && !mediaAvailable && !(expanded && panel === "lyrics"))
+        if (name === "lyrics" && !mediaAvailable && panel !== "lyrics")
             return
-        if (shown && expanded && (mode === name || panel === name))
+        if (shown && expanded && panel === name)
             closePanel()
         else
             openPanel(name)
@@ -611,10 +730,17 @@ Scope {
     function closePanel() {
         if (!expanded)
             return
-        expanded = false
         pinnedOpen = false
-        if (!musicPlaying && !connectionNotice && noticeTitle === "")
+        expanded = false
+        if (!musicEngaged && !connectionNotice && noticeTitle === "")
             releaseIsland()
+    }
+    // Escape: first out of a control centre page, then out of the panel.
+    function goBack() {
+        if (mode === "control" && controlPage !== "")
+            controlPage = ""
+        else
+            closePanel()
     }
 
     // ── Notices ────────────────────────────────────────────────────────────
@@ -638,7 +764,7 @@ Scope {
     function dismissNotice() {
         noticeTimer.stop()
         noticeTitle = ""
-        if (!musicPlaying && !manualRequested && !connectionNotice && !pinnedOpen)
+        if (!musicEngaged && !manualRequested && !connectionNotice && !pinnedOpen)
             releaseIsland()
     }
 
@@ -655,71 +781,22 @@ Scope {
         countdown.toggle()
     }
 
+    function extendTimer(seconds) {
+        countdown.extend(seconds)
+    }
+
     function cancelTimer() {
         countdown.cancel()
-        if (shown && !expanded && !musicPlaying && !manualRequested && !connectionNotice && noticeTitle === "")
+        if (shown && !expanded && !musicEngaged && !manualRequested && !connectionNotice && noticeTitle === "")
             releaseIsland()
-    }
-
-    // ── System toggles and levels ──────────────────────────────────────────
-    function refreshQuickToggles() {
-        if (toggleProcess.running || toggleStarting)
-            return
-        toggleProcess.command = [Quickshell.shellDir + "/scripts/quick-toggles.sh", "status"]
-        toggleProcess.running = true
-    }
-
-    function setQuickToggle(name, enabled) {
-        if ((name === "dnd" ? dndState : nightState) === "na")
-            return
-        if (name === "dnd")
-            dndState = enabled ? "on" : "off"
-        else
-            nightState = enabled ? "on" : "off"
-        const command = [Quickshell.shellDir + "/scripts/quick-toggles.sh", name, enabled ? "on" : "off",
-            String(config.nightTemperature)]
-        if (toggleProcess.running || toggleStarting) {
-            pendingToggles = pendingToggles.concat([command])
-            return
-        }
-        toggleProcess.command = command
-        toggleProcess.running = true
-    }
-
-    function setVolume(level) {
-        const sink = Pipewire.defaultAudioSink
-        if (!sink || !sink.audio)
-            return
-        sink.audio.muted = false
-        // Above 100 % (set elsewhere), a full slider keeps the level.
-        if (level >= 1 && sink.audio.volume > 1)
-            return
-        sink.audio.volume = Math.max(0, Math.min(1, level))
-    }
-
-    // ── Playback modes ─────────────────────────────────────────────────────
-    function toggleShuffle() {
-        if (playerModeProcess.running)
-            return
-        playerModeProcess.command = ["playerctl", "shuffle", "Toggle"]
-        playerModeProcess.running = true
-    }
-
-    function cycleLoop() {
-        if (playerModeProcess.running)
-            return
-        playerModeProcess.command = ["playerctl", "loop", Logic.nextLoopMode(loopMode)]
-        playerModeProcess.running = true
     }
 
     // Left click on the compact island.
     function primaryAction() {
         if (mode === "notice")
             dismissNotice()
-        else if (mode === "clock" || mode === "timer" || mode === "osd" || mode === "workspaces")
-            openPanel("control")
-        else if (!expanded && (mediaAvailable || hasDevice))
-            expandFully()
+        else if (!expanded)
+            openPanel(Logic.expansionPanelFor(mode, false))
     }
 
     function releaseIsland() {
@@ -763,26 +840,61 @@ Scope {
     }
 
     function togglePlayback() {
-        if (togglePlaybackProcess.running)
+        if (!media.canToggle)
             return
         predictedPlaying = !displayPlaying
         predictionTimeout.restart()
-        togglePlaybackProcess.running = true
+        media.toggle()
     }
 
-    function changeVolume(delta) {
-        const sink = Pipewire.defaultAudioSink
-        if (!sink || !sink.audio)
+    function changeVolume(delta) { systemState.changeVolume(delta) }
+
+    // ── Track and position ─────────────────────────────────────────────────
+    // Takes the followed player's track. The last one stays on screen while
+    // the player is away or the music goes: see trackClearTimer.
+    function adoptTrack() {
+        const track = media.track()
+        if (!track)
             return
-        sink.audio.muted = false
-        const current = sink.audio.volume
-        // Up steps stop at 100 % but never lower a level that is already above it.
-        sink.audio.volume = delta > 0 ? Math.max(current, Math.min(1, current + delta))
-            : Math.max(0, current + delta)
+        trackClearTimer.stop()
+        // The old lyrics go with the old track, or its first line would show
+        // until the new ones are found.
+        if (track.title !== trackTitle || track.artist !== trackArtist) {
+            clearLyrics()
+            lyricsKey = ""
+            lyricsPending = config.lyrics !== false && track.title !== ""
+        }
+        trackTitle = track.title
+        trackArtist = track.artist
+        trackLength = track.length
+        trackUrl = track.url
+        albumArtUrl = track.artUrl
+        media.samplePosition()
+        // The content enters now if the cover's palette is known, or with it.
+        if (waitingForTrackMetadata && trackEntryReady())
+            beginTrackEntry()
+    }
+    function clearTrack() {
+        trackTitle = ""
+        trackArtist = ""
+        trackUrl = ""
+        albumArtUrl = ""
+        trackPosition = 0
+        trackLength = 0
+        positionSampledAt = 0
+        cavaLevels = []
+    }
+    function adoptPosition() {
+        const position = media.position()
+        if (position < 0)
+            return
+        trackPosition = position
+        positionSampledAt = Date.now()
+        updateLyricIndex()
     }
 
     function estimatedPosition() {
-        if (!musicPlaying || positionSampledAt <= 0)
+        if (media.raw !== "playing" || positionSampledAt <= 0)
             return trackPosition
         return trackPosition + (Date.now() - positionSampledAt) / 1000
     }
@@ -791,6 +903,7 @@ Scope {
         const result = Logic.parseLyricsText(text)
         lyricLines = result.lines
         lyricsSynced = result.synced
+        lyricsPending = false
         lyricIndex = -1
         updateLyricIndex()
     }
@@ -813,6 +926,7 @@ Scope {
     function requestLyrics() {
         if (config.lyrics === false || trackTitle === "") {
             clearLyrics()
+            lyricsPending = false
             lyricsKey = ""
             return
         }
@@ -821,6 +935,7 @@ Scope {
             return
         lyricsKey = key
         clearLyrics()
+        lyricsPending = true
         if (lyricsProcess.running) {
             // Stop the stale lookup; its onExited asks again for this track.
             lyricsProcess.running = false
@@ -832,67 +947,29 @@ Scope {
         lyricsProcess.running = true
     }
 
-    function formatClock(date, withDate) {
-        if (withDate)
-            return formatDate(date, "ddd d MMM").replace(/\./g, "")
+    function formatClock(date) {
         return config.use24h === false
             ? Qt.formatTime(date, "h:mm ap")
             : Qt.formatTime(date, "HH:mm")
     }
 
-    // The panel each collapsed view expands into, so expanding (gesture or
-    // click) opens what relates to what the island was showing: music → the
-    // player, clock → calendar, earbuds → their details, timer → control
-    // centre (where the timer lives), workspaces → the workspace overview.
-    function expansionPanel() {
-        if (mode === "device" || mode === "details")
-            return "details"
-        const panels = { clock: "calendar", device: "details", timer: "control", workspaces: "overview" }
-        return panels[baseView] || ""
-    }
-
+    // Opens the panel that goes with what the island shows, under any OSD or
+    // notice (Logic.expansionPanelFor); the first gesture only brings it out.
     function expandIsland() {
         if (!shown) {
-            // A short downward gesture reveals the compact, medium state.
             manualRequested = true
             pinnedOpen = false
             expanded = false
             shown = true
             hideTimer.restart()
-            refreshPlayerState()
             return
         }
-        // Pick the panel before expanding, so the player never flashes first.
-        panel = expansionPanel()
-        pinnedOpen = true
-        expanded = true
-        hideTimer.stop()
-        refreshPlayerState()
+        expandFully()
     }
 
     function expandFully() {
-        const target = expansionPanel()   // before the connection card goes
-        manualRequested = false
-        connectionNotice = false
-        panel = target
-        pinnedOpen = true
-        expanded = true
-        hideTimer.stop()
-        if (!shown)
-            shown = true
-        refreshPlayerState()
-    }
-
-    function refreshPlayerState() {
-        if (mediaAvailable) {
-            refreshMetadata()
-            if (!positionWatcher.running)
-                positionWatcher.running = true
-            if (!playerModeWatcher.running)
-                playerModeWatcher.running = true
-        }
-        if (cavaWanted && !cavaProcess.running)
-            cavaProcess.running = true
+        if (!expanded)
+            openPanel(Logic.expansionPanelFor(mode === "device" ? "device" : baseView, true))
     }
 
     // The player panel is the only place with a spectrum: CAVA runs just
@@ -909,10 +986,14 @@ Scope {
     }
 
     function collapseIsland() {
+        if (expanded && restingVisible) {
+            closePanel()
+            return
+        }
         if (expanded) {
-            expanded = false
             pinnedOpen = false
-            if (!musicPlaying) {
+            expanded = false
+            if (!musicEngaged) {
                 // Nothing else keeps the compact island open: let it time out.
                 manualRequested = true
                 hideTimer.restart()
@@ -954,46 +1035,14 @@ Scope {
         cavaLevels = values
     }
 
+    // Charge of the earbuds, -1 when unknown.
+    readonly property int batteryLevel: battery === "" || !Number.isFinite(Number(battery)) ? -1 : Math.round(Number(battery))
     function batteryColor() {
-        if (battery === "")
-            return themeOnSurfaceVariant
-        return batteryColorFor(Number(battery))
+        return batteryLevel < 0 ? themeOnSurfaceVariant : batteryColorFor(batteryLevel)
     }
 
     function queueTrackChange(direction) {
-        if (pendingTrackSteps.length >= 8)
-            return
-        trackChangeGeneration += 1
-        const steps = pendingTrackSteps.slice()
-        steps.push(direction)
-        pendingTrackSteps = steps
-        dispatchTrackChange()
-    }
-
-    function dispatchTrackChange() {
-        if (trackChangeProcess.running || pendingTrackSteps.length === 0)
-            return
-        const steps = pendingTrackSteps.slice()
-        const step = steps.shift()
-        pendingTrackSteps = steps
-        trackChangeProcess.command = ["playerctl", step > 0 ? "next" : "previous"]
-        trackChangeProcess.running = true
-    }
-
-    function finishTrackChangeCommand() {
-        if (pendingTrackSteps.length !== 0) {
-            dispatchTrackChange()
-            return
-        }
-        trackChangeRefreshTimer.restart()
-    }
-
-    function refreshMetadata() {
-        if (trackChangeProcess.running || pendingTrackSteps.length !== 0 || metadataWatcher.running) {
-            return
-        }
-        metadataRequestGeneration = trackChangeGeneration
-        metadataWatcher.running = true
+        media.step(direction)
     }
 
     // Starts the fade to a cover palette (ThemeController) and records which
@@ -1106,17 +1155,32 @@ Scope {
             if (lastArtUrl !== "" && lastArtUrl !== albumArtUrl)
                 previousArtUrl = lastArtUrl
             lastArtUrl = albumArtUrl
+            noCoverTimer.stop()
+            requestTrackPalette()
+        } else if (mediaAvailable) {
+            noCoverTimer.restart()
         }
-        requestTrackPalette()
+    }
+    // Browsers announce the title first and the cover a moment later: only a
+    // track that stays without one goes back to the theme's colours.
+    Timer {
+        id: noCoverTimer
+        interval: 800
+        onTriggered: if (root.albumArtUrl === "" && root.mediaAvailable) root.requestTrackPalette()
+    }
+    // In the Tide theme the palette only tints accents, so a new track does
+    // not wait for it.
+    function trackEntryReady() {
+        return tideTheme || trackPaletteSettled()
     }
 
     function seekToFraction(fraction) {
-        if (trackLength <= 0 || seekProcess.running)
+        if (trackLength <= 0 || !media.canSeek)
             return
         trackPosition = Math.max(0, Math.min(trackLength, fraction * trackLength))
         positionSampledAt = Date.now()
         updateLyricIndex()
-        seekProcess.running = true
+        media.seek(trackPosition)
     }
 
     function beginTrackEntry() {
@@ -1128,7 +1192,7 @@ Scope {
 
     // Super + three-finger swipe changes track, and only where the track is
     // on screen: the collapsed music view or the expanded player.
-    readonly property bool trackSwipeAllowed: musicPlaying && shown && !disconnecting
+    readonly property bool trackSwipeAllowed: mediaAvailable && shown && !disconnecting
         && (mode === "music" || mode === "player")
 
     function startSwipe() {
@@ -1171,7 +1235,7 @@ Scope {
         swipeGestureActive = true
         moveSwipeTo(offset)
         swipeGestureActive = false
-        if (!musicPlaying || Math.abs(swipeOffset) < trackSwipeThreshold) {
+        if (Math.abs(swipeOffset) < trackSwipeThreshold) {
             swipeReturnAnimation.restart()
             return
         }
@@ -1191,28 +1255,11 @@ Scope {
     }
 
     onModeChanged: {
-        if (shown && !entranceAnimation.running && !exitAnimation.running && !disconnecting)
-            applyCardGeometry()
+        updateClockPill()
+        applyCardGeometry()
     }
 
-    onOsdShownKindChanged: {
-        if (shown && mode === "osd" && !entranceAnimation.running && !exitAnimation.running && !disconnecting)
-            applyCardGeometry()
-    }
-
-    onTimerActiveChanged: {
-        if (shown && mode === "music" && !entranceAnimation.running && !exitAnimation.running && !disconnecting)
-            applyCardGeometry()
-    }
-
-    onBacklightDeviceChanged: if (shown && mode === "control") applyCardGeometry()
-
-    onSystemPanelChanged: if (systemPanel) refreshQuickToggles()
-
-    onShowLyricsChanged: {
-        if (shown && !entranceAnimation.running && !exitAnimation.running && !disconnecting)
-            applyCardGeometry()
-    }
+    onSystemPanelChanged: if (systemPanel) systemState.refreshToggles()
 
     onIdleClockEnabledChanged: {
         if (idleClockEnabled && !shown)
@@ -1243,7 +1290,7 @@ Scope {
                 shown = true
             else
                 applyCardGeometry()
-        } else if (!musicPlaying && !manualRequested && !connectionNotice && !pinnedOpen && !expanded) {
+        } else if (!musicEngaged && !manualRequested && !connectionNotice && !pinnedOpen && !expanded) {
             releaseIsland()
         } else {
             applyCardGeometry()
@@ -1260,77 +1307,53 @@ Scope {
             panel = ""
         if (!expanded && noticeTitle !== "")
             noticeTimer.restart()
-        if (shown && !entranceAnimation.running && !exitAnimation.running)
-            applyCardGeometry()
+        if (!expanded && connectionPending)
+            Qt.callLater(() => {
+                if (root.connectionPending && root.hasDevice && !root.disconnecting)
+                    root.announceConnection()
+                root.connectionPending = false
+            })
+        applyCardGeometry()
     }
 
-    onMusicPlayingChanged: {
+    // The music takes the island, or lets it go (a seek does neither).
+    onMusicEngagedChanged: {
         if (disconnecting)
             return
-        if (musicPlaying) {
-            hideTimer.stop()
-            if (shown)
-                applyCardGeometry()
-            if (!shown)
-                shown = true
-            refreshMetadata()
-            if (cavaWanted && !cavaProcess.running)
-                cavaProcess.running = true
-            if (!positionWatcher.running)
-                positionWatcher.running = true
-        } else if (mediaAvailable && expanded) {
-            hideTimer.stop()
-            cavaProcess.running = false
-            cavaLevels = []
-        } else if (pinnedOpen) {
+        if (musicEngaged) {
             hideTimer.stop()
             if (!shown)
                 shown = true
-            trackTitle = ""
-            trackArtist = ""
-            trackPosition = 0
-            trackLength = 0
-            cavaLevels = []
-            albumArtUrl = ""
-            cavaProcess.running = false
         } else if (manualRequested || connectionNotice) {
             hideTimer.restart()
-            trackTitle = ""
-            trackArtist = ""
-            trackPosition = 0
-            trackLength = 0
-            cavaLevels = []
-            albumArtUrl = ""
-            cavaProcess.running = false
-        } else {
+        } else if (!pinnedOpen) {
             releaseIsland()
-            trackTitle = ""
-            trackArtist = ""
-            trackPosition = 0
-            trackLength = 0
-            cavaLevels = []
-            albumArtUrl = ""
-            cavaProcess.running = false
         }
-        if (shown && !expanded && !entranceAnimation.running && !exitAnimation.running)
-            applyCardGeometry()
     }
 
     onMediaAvailableChanged: {
-        if (mediaAvailable)
-            refreshPlayerState()
-        if (shown && !entranceAnimation.running && !exitAnimation.running)
-            applyCardGeometry()
-        if (!mediaAvailable && !musicPlaying) {
-            trackTitle = ""
-            trackArtist = ""
-            trackPosition = 0
-            trackLength = 0
-            albumArtUrl = ""
-            cavaLevels = []
-            cavaProcess.running = false
-            if (!pinnedOpen && !manualRequested && !connectionNotice)
-                releaseIsland()
+        if (mediaAvailable) {
+            trackClearTimer.stop()
+            return
+        }
+        // Its player closed: the panel folds rather than turning into another.
+        if (expanded && (panel === "player" || panel === "lyrics"))
+            closePanel()
+        trackClearTimer.restart()
+    }
+    // Once the views that show the track have faded out.
+    Timer {
+        id: trackClearTimer
+        interval: 500
+        onTriggered: if (!root.mediaAvailable) root.clearTrack()
+    }
+
+    Connections {
+        target: media
+        function onRawChanged() {
+            if (root.predictedPlaying === (media.raw === "playing"))
+                root.predictedPlaying = undefined
+            media.samplePosition()
         }
     }
 
@@ -1356,7 +1379,7 @@ Scope {
         function startTimer(minutes: real) { root.startTimer(minutes * 60) }
         function toggleTimer() { root.toggleTimer() }
         function cancelTimer() { root.cancelTimer() }
-        function toggleCaffeine() { root.caffeine = !root.caffeine }
+        function toggleCaffeine() { systemState.caffeine = !systemState.caffeine }
         function notice(title: string, detail: string) {
             root.showNotice("bell", title, detail, root.toneFor("#0a84ff"))
         }
@@ -1395,7 +1418,7 @@ Scope {
             if (disconnecting)
                 return
             entranceAnimation.stop()
-            morphAnimation.stop()
+            stopMorph()
             exitAnimation.restart()
             trackSwipeAnimation.stop()
             trackEnterAnimation.stop()
@@ -1405,8 +1428,8 @@ Scope {
             waitingForTrackMetadata = false
             trackMetadataTimeout.stop()
             swipeOffset = 0
-            expanded = false
             pinnedOpen = false
+            expanded = false
         }
     }
 
@@ -1440,78 +1463,11 @@ Scope {
                 root.deviceName = fields[0] || "Bluetooth audio"
                 root.battery = fields[1] || ""
                 root.deviceAddress = fields[2] || ""
-                if (!initialScan && root.deviceAddress.length > 0) {
-                    root.connectionNotice = true
-                    if (root.shown)
-                        root.playEntrance()
-                    else
-                        root.shown = true
-                    hideTimer.restart()
-                }
+                if (!initialScan && root.deviceAddress.length > 0)
+                    root.announceConnection()
             }
             if (!root.disconnecting)
                 pollTimer.start()
-        }
-    }
-
-    // Playback state comes from MPRIS signals (same rule as `playerctl -a
-    // status`: any player playing / any player playing or paused) instead of
-    // spawning playerctl every 1.5 s. It is not applied during the katana cut.
-    readonly property bool mprisPlaying: Mpris.players.values.some(player => player.isPlaying)
-    readonly property bool mprisAvailable: Mpris.players.values.some(player =>
-        player.playbackState === MprisPlaybackState.Playing || player.playbackState === MprisPlaybackState.Paused)
-    // Player playerctld would target: the one playing, else a paused one.
-    // With several players playing, prefer the one whose track is on screen,
-    // so position (and the lyrics synced to it) match the shown metadata.
-    readonly property var activeMprisPlayer: Mpris.players.values.find(player => player.isPlaying && player.trackTitle === trackTitle)
-        || Mpris.players.values.find(player => player.isPlaying)
-        || Mpris.players.values.find(player => player.playbackState === MprisPlaybackState.Playing
-            || player.playbackState === MprisPlaybackState.Paused)
-        || null
-    onMprisPlayingChanged: if (!playbackTimer.running) syncPlayback()
-    onMprisAvailableChanged: if (!playbackTimer.running) syncPlayback()
-    // A track change announced over MPRIS refreshes the metadata at once;
-    // the periodic playerctl refresh is only a fallback.
-    readonly property string mprisTrack: Mpris.players.values
-        .map(player => player.trackTitle + "\u001f" + player.trackArtist + "\u001f" + player.trackArtUrl).join("\u001e")
-    onMprisTrackChanged: if (mediaAvailable) trackChangeRefreshTimer.restart()
-    function syncPlayback() {
-        if (disconnecting)
-            return
-        musicPlaying = mprisPlaying
-        mediaAvailable = mprisAvailable
-        if (predictedPlaying === musicPlaying)
-            predictedPlaying = undefined
-    }
-
-    Process {
-        id: metadataWatcher
-        command: ["playerctl", "metadata", "--format", "{{title}}\u001f{{artist}}\u001f{{mpris:artUrl}}\u001f{{mpris:length}}\u001f{{xesam:url}}"]
-        stdout: StdioCollector { id: metadataOutput }
-        onExited: {
-            if (root.metadataRequestGeneration !== root.trackChangeGeneration
-                    || trackChangeProcess.running || root.pendingTrackSteps.length !== 0) {
-                if (!trackChangeProcess.running && root.pendingTrackSteps.length === 0)
-                    trackChangeRefreshTimer.restart()
-                return
-            }
-            const metadataText = metadataOutput.text.replace(/[\r\n]+$/, "")
-            const fields = metadataText.split("\u001f")
-            root.displayedTrackGeneration = root.metadataRequestGeneration
-            root.trackTitle = fields[0] || ""
-            root.trackArtist = fields[1] || ""
-            root.albumArtUrl = fields[2] || ""
-            root.trackLength = (Number(fields[3]) || 0) / 1000000
-            root.trackUrl = fields[4] || ""
-            if (root.waitingForTrackMetadata) {
-                // A cached palette makes this immediate: the content enters
-                // while the new gradient fades in.
-                if (root.trackPaletteSettled())
-                    root.beginTrackEntry()
-                else
-                    trackMetadataTimeout.restart()
-            }
-            metadataTimer.start()
         }
     }
 
@@ -1561,25 +1517,6 @@ Scope {
     }
 
     Process {
-        id: positionWatcher
-        command: ["playerctl", "position"]
-        stdout: StdioCollector { id: positionOutput }
-        onExited: {
-            const position = Number(positionOutput.text.trim())
-            if (Number.isFinite(position)) {
-                root.trackPosition = position
-                root.positionSampledAt = Date.now()
-                root.updateLyricIndex()
-            }
-        }
-    }
-
-    Process {
-        id: seekProcess
-        command: ["playerctl", "position", root.trackPosition.toString()]
-    }
-
-    Process {
         id: batteryWatcher
         command: ["bluetoothctl", "info", root.deviceAddress]
         stdout: StdioCollector { id: batteryOutput }
@@ -1593,64 +1530,9 @@ Scope {
     }
 
     Process {
-        id: trackChangeProcess
-        command: ["playerctl", "next"]
-        onExited: root.finishTrackChangeCommand()
-    }
-    Process {
-        id: togglePlaybackProcess
-        command: ["playerctl", "play-pause"]
-        onExited: root.syncPlayback()
-    }
-    Process {
-        id: playerModeWatcher
-        command: ["sh", "-c", "printf '%s|%s' \"$(playerctl shuffle 2>/dev/null)\" \"$(playerctl loop 2>/dev/null)\""]
-        stdout: StdioCollector { id: playerModeOutput }
-        onExited: {
-            const fields = playerModeOutput.text.split("|")
-            root.shuffleMode = (fields[0] || "").trim()
-            root.loopMode = (fields[1] || "").trim()
-        }
-    }
-    Process {
-        id: playerModeProcess
-        onExited: if (!playerModeWatcher.running) playerModeWatcher.running = true
-    }
-
-    Process {
-        id: toggleProcess
-        stdout: StdioCollector { id: toggleOutput }
-        onExited: {
-            if (root.pendingToggles.length > 0) {
-                command = root.pendingToggles[0]
-                root.pendingToggles = root.pendingToggles.slice(1)
-                root.toggleStarting = true
-                Qt.callLater(() => {
-                    root.toggleStarting = false
-                    toggleProcess.running = true
-                })
-                return
-            }
-            const dnd = toggleOutput.text.match(/^dnd=(\w+)$/m)
-            const night = toggleOutput.text.match(/^night=(\w+)$/m)
-            root.dndState = dnd ? dnd[1] : "na"
-            root.nightState = night ? night[1] : "na"
-        }
-    }
-    Process {
         id: timerSoundProcess
         command: ["pw-play", "/usr/share/sounds/freedesktop/stereo/complete.oga"]
     }
-    // Caffeine: hypridle and logind honour systemd idle inhibitors. `cat` ends
-    // when this pipe closes, so no lock or process outlives the shell.
-    Process {
-        running: root.caffeine
-        stdinEnabled: true
-        // If the inhibitor dies on its own, the toggle must not stay lit.
-        onExited: if (root.caffeine) root.caffeine = false
-        command: ["systemd-inhibit", "--what=idle", "--who=island-shell", "--why=Cafeína", "cat"]
-    }
-
     Timer {
         id: noticeTimer
         interval: 6000
@@ -1717,64 +1599,15 @@ Scope {
             }
             root.manualRequested = false
             root.connectionNotice = false
-            if (!root.musicPlaying && !root.pinnedOpen && !root.hovered)
+            if (!root.musicEngaged && !root.pinnedOpen && !root.hovered)
                 root.releaseIsland()
         }
     }
     Timer {
-        id: playbackTimer   // first sync after start-up, and after the cut
-        interval: 1500
-        running: true
-        repeat: false
-        onTriggered: root.syncPlayback()
-    }
-    Timer {
-        id: metadataTimer
-        interval: 10000
-        running: root.musicPlaying
-        repeat: true
-        onTriggered: {
-            root.refreshMetadata()
-        }
-    }
-    Timer {
-        id: trackChangeRefreshTimer
-        interval: 180
-        repeat: false
-        onTriggered: metadataWatcher.running ? restart() : root.refreshMetadata()
-    }
-    Timer {
-        id: positionTimer
-        // Reading MPRIS is cheap, so sample every second. Quickshell does not
-        // push Position continuously: emitting positionChanged() makes it
-        // re-extrapolate before we read. playerctl is only the fallback for
-        // players without Position / Shuffle / LoopStatus support.
         interval: 1000
-        running: root.musicPlaying
+        running: media.raw === "playing" && root.shown
         repeat: true
-        onTriggered: {
-            const player = root.activeMprisPlayer
-            if (player && player.positionSupported) {
-                player.positionChanged()
-                const position = Number(player.position)
-                if (Number.isFinite(position)) {
-                    root.trackPosition = position
-                    root.positionSampledAt = Date.now()
-                    root.updateLyricIndex()
-                }
-            } else if (!positionWatcher.running) {
-                positionWatcher.running = true
-            }
-            if (root.mode === "player") {
-                if (player && player.shuffleSupported && player.loopSupported) {
-                    root.shuffleMode = player.shuffle ? "On" : "Off"
-                    root.loopMode = player.loopState === MprisLoopState.Track ? "Track"
-                        : player.loopState === MprisLoopState.Playlist ? "Playlist" : "None"
-                } else if (!playerModeWatcher.running) {
-                    playerModeWatcher.running = true
-                }
-            }
-        }
+        onTriggered: media.samplePosition()
     }
     Timer {
         id: batteryTimer
@@ -1788,19 +1621,16 @@ Scope {
     }
     Timer {
         id: trackMetadataTimeout
-        interval: 1500
+        interval: 700
         repeat: false
         onTriggered: {
             if (!root.waitingForTrackMetadata)
                 return
-            if ((trackChangeProcess.running || root.pendingTrackSteps.length !== 0 || metadataWatcher.running || trackPaletteProcess.running)
-                    && Date.now() - root.metadataWaitStartedAt < 9000) {
+            // A cover still being downloaded gets a little longer.
+            if (!root.trackEntryReady() && trackPaletteProcess.running
+                    && Date.now() - root.metadataWaitStartedAt < 1500) {
                 restart()
                 return
-            }
-            if (root.displayedTrackGeneration !== root.trackChangeGeneration) {
-                root.trackTitle = ""
-                root.trackArtist = ""
             }
             root.beginTrackEntry()
         }
@@ -1843,20 +1673,15 @@ Scope {
         easing.type: Easing.OutCubic
     }
 
-    ParallelAnimation {
-        id: morphAnimation
-        onFinished: {
+    SpringMorph {
+        id: morph
+        onSettled: {
+            root.landTravellers()
             if (root.cutQueued) {
                 root.cutQueued = false
                 island.disconnectEffect.play()
             }
         }
-        // Bezier fitted to a slightly under-damped spring: quick start, a small
-        // overshoot and a long settle.
-        // Targets are set by startMorph() right before each run.
-        NumberAnimation { id: morphWidth; target: card; property: "width"; duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.24, 1.14, 0.36, 1, 1, 1] }
-        NumberAnimation { id: morphHeight; target: card; property: "height"; duration: 500; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.26, 1.1, 0.38, 1, 1, 1] }
-        NumberAnimation { id: morphRadius; target: card; property: "radius"; duration: 380; easing.type: Easing.OutCubic }
     }
 
     ParallelAnimation {
@@ -1921,7 +1746,7 @@ Scope {
             root.osdKind = ""
             if (root.osdSummoned) {
                 root.osdSummoned = false
-                if (!root.musicPlaying && !root.manualRequested && !root.connectionNotice
+                if (!root.musicEngaged && !root.manualRequested && !root.connectionNotice
                         && !root.pinnedOpen && !root.hovered)
                     root.releaseIsland()
             }
@@ -1934,11 +1759,6 @@ Scope {
     onWorkspaceIdChanged: if (workspaceId > 0 && mode !== "workspaces") showOsd("workspace", 0, false)
     // The pill width only depends on how many workspaces there are.
     readonly property int workspaceSlots: workspaceIds.length
-    onWorkspaceSlotsChanged: {
-        if (shown && (mode === "workspaces" || mode === "overview"
-                || (mode === "osd" && osdShownKind === "workspace")))
-            applyCardGeometry()
-    }
     // A tile goes to its workspace; the one under an open special workspace
     // closes the special one, like the compact pill.
     function overviewPick(id) {
@@ -1957,7 +1777,7 @@ Scope {
 
     Timer {
         id: lyricsDebounce
-        interval: 400
+        interval: 150
         onTriggered: root.requestLyrics()
     }
 
@@ -1974,7 +1794,7 @@ Scope {
         id: lyricTicker
         interval: 150
         repeat: true
-        running: root.lyricsSynced && root.musicPlaying && root.shown
+        running: root.lyricsSynced && media.raw === "playing" && root.shown
         onTriggered: root.updateLyricIndex()
     }
 
@@ -1995,16 +1815,12 @@ Scope {
         property alias disconnectEffect: katanaCut
         anchors { top: true; left: true; right: true }
         implicitWidth: 520
-        implicitHeight: 440
+        implicitHeight: 480
         color: "transparent"
         // Keep the layer surface alive for the whole transition. In particular,
         // do not let a transient opacity value unmap the surface mid-exit.
         visible: root.shown || entranceAnimation.running || exitAnimation.running
             || island.disconnectEffect.active || card.opacity > 0
-        onWidthChanged: {
-            if (root.shown && !entranceAnimation.running && !exitAnimation.running)
-                root.applyCardGeometry()
-        }
         mask: Region { item: card; radius: card.radius }
         // Normal: below Waybar's reserved space. Bar mode: on top of the bar.
         exclusionMode: root.barMode ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -2016,10 +1832,20 @@ Scope {
             && card.y + card.height > 4 && !island.disconnectEffect.active
         BackgroundEffect.blurRegion: blurActive ? glassBlurRegion : null
 
+        property var blurTrail: []
+        FrameAnimation {
+            running: island.blurActive && (morph.running || entranceAnimation.running)
+            onTriggered: island.blurTrail = island.blurTrail.slice(-2).concat([{ width: card.width, bottom: card.y + card.height }])
+            onRunningChanged: if (!running) island.blurTrail = []
+        }
+
         readonly property Region glassBlurRegions: Region {
             id: glassBlurRegion
-            readonly property real visualWidth: card.width * card.scale
-            readonly property real visualHeight: card.height * card.scale
+            // The region reaches the screen a couple of frames before the card
+            // drawn with it: while growing it uses the size the card had then,
+            // or a blurred rim would run ahead of the edges.
+            readonly property real visualWidth: Math.min(card.width, island.blurTrail[0]?.width ?? card.width) * card.scale
+            readonly property real visualHeight: (Math.min(card.y + card.height, island.blurTrail[0]?.bottom ?? Infinity) - card.y) * card.scale
             x: Math.ceil(card.x + (card.width - visualWidth) / 2 + 1)
             y: Math.ceil(card.y + 1)
             width: Math.max(0, Math.floor(visualWidth - 2))
@@ -2098,9 +1924,10 @@ Scope {
             antialiasing: true
             transformOrigin: Item.Top
             focus: true
-            Keys.onEscapePressed: root.closePanel()
-            scale: root.hovered && !root.expanded && root.config.hoverEffects !== false ? 1.035 : 1
-            Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+            Keys.onEscapePressed: root.goBack()
+            // Leans towards the pointer, and gives a little when pressed.
+            scale: root.expanded || root.config.hoverEffects === false ? 1 : root.pressed ? 0.97 : root.hovered ? 1.03 : 1
+            Behavior on scale { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
 
             HoverHandler {
                 onHoveredChanged: {
@@ -2122,6 +1949,7 @@ Scope {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 cursorShape: root.expanded ? Qt.ArrowCursor : Qt.PointingHandCursor
+                onPressedChanged: root.pressed = pressed
                 onClicked: (mouse) => {
                     if (mouse.button === Qt.RightButton)
                         root.collapseIsland()
@@ -2243,62 +2071,60 @@ Scope {
                         opacity: root.detailsBaseOpacity * Math.max(0, Math.min(1,
                             1 - Math.max(0, Math.abs(root.swipeOffset) - card.width * 0.72) / Math.max(1, card.width * 0.28)))
 
-                        // ── Compact: workspaces (bar mode resting pill) ────────
                         CompactWorkspacesView { shell: root }
-
-                        // ── Compact: clock (idle / manual without device) ──────
                         CompactClockView { shell: root }
-
-                        // ── Compact: OSD (icon and percentage, ring on the right) ─
                         CompactOsdView { shell: root }
-
-                        // ── Compact: running timer ─────────────────────────────
                         CompactTimerView { shell: root }
-
-                        // ── Compact: notice ────────────────────────────────────
                         CompactNoticeView { shell: root }
-
-                        // ── Large panels ───────────────────────────────────────
-                        PanelView {
-                            width: root.panelSizes.control.width
-                            height: root.panelSizes.control.height
-                            active: root.mode === "control"
-                            content: Component { ControlCenter { shell: root } }
-                        }
-                        PanelView {
-                            width: root.panelSizes.calendar.width
-                            height: root.panelSizes.calendar.height
-                            active: root.mode === "calendar"
-                            content: Component { CalendarView { shell: root } }
-                        }
-                        PanelView {
-                            width: root.panelSizes.lyrics.width
-                            height: root.panelSizes.lyrics.height
-                            active: root.mode === "lyrics"
-                            content: Component { LyricsView { shell: root } }
-                        }
-                        PanelView {
-                            width: root.panelSizes.overview.width
-                            height: root.panelSizes.overview.height
-                            active: root.mode === "overview"
-                            content: Component { WorkspaceOverview { shell: root } }
-                        }
-
-                        // ── Compact: device connected ──────────────────────────
                         CompactDeviceView { shell: root }
-
-                        // ── Compact: now playing ───────────────────────────────
                         CompactMusicView { shell: root }
 
-                        // ── Expanded: media player ─────────────────────────────
-                        PlayerView {
-                            shell: root
-                            cardWidth: card.width
-                            cardHeight: card.height
-                        }
+                        PanelView { shell: root; modeName: "player"; content: Component { PlayerView { shell: root } } }
+                        PanelView { shell: root; modeName: "lyrics"; content: Component { LyricsView { shell: root } } }
+                        PanelView { shell: root; modeName: "control"; content: Component { ControlCenter { shell: root } } }
+                        PanelView { shell: root; modeName: "calendar"; content: Component { CalendarView { shell: root } } }
+                        PanelView { shell: root; modeName: "overview"; content: Component { WorkspaceOverview { shell: root } } }
+                        PanelView { shell: root; modeName: "details"; content: Component { DeviceDetailsView { shell: root } } }
 
-                        // ── Expanded: device details (no media) ────────────────
-                        DeviceDetailsView { shell: root }
+                        // What two views share, on its way from one to the other.
+                        Traveller {
+                            id: travelCover
+                            shell: root
+                            kind: "cover"
+                            width: size
+                            height: size
+                            CoverArt { anchors.fill: parent; shell: root; radius: travelCover.corner }
+                        }
+                        Traveller {
+                            id: travelClock
+                            shell: root
+                            kind: "clock"
+                            height: travelTime.height
+                            Text {
+                                id: travelTime
+                                textFormat: Text.PlainText
+                                text: root.formatClock(root.now)
+                                color: root.themeOnSurface
+                                transformOrigin: Item.Left
+                                scale: travelClock.size / Tokens.text.display
+                                font.family: root.uiFont
+                                font.pixelSize: Tokens.text.display
+                                font.weight: Font.DemiBold
+                                font.features: { "tnum": 1 }
+                            }
+                        }
+                        // Covers of the neighbouring tracks, kept decoded (same
+                        // sourceSize as CoverArt) for an instant swipe.
+                        Repeater {
+                            model: 3
+                            Image {
+                                required property int index
+                                source: [root.albumArtUrl, root.previousArtUrl, root.nextArtUrl][index]
+                                sourceSize: Qt.size(256, 256)
+                                asynchronous: true
+                                visible: false
+                            }
+                        }
                     }
                 }
 

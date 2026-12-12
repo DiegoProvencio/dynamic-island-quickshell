@@ -71,7 +71,8 @@ function appName(windowClass) {
     return word.length > 0 ? word.charAt(0).toUpperCase() + word.slice(1) : ""
 }
 
-// `hyprctl clients -j` → { workspaceId: [{ name, count }] }, null if invalid.
+// `hyprctl clients -j` → { workspaceId: [{ name, count, appId }] }, null if
+// invalid. `appId` is the window class, to look its icon up.
 function groupWorkspaceApps(text) {
     let clients
     try {
@@ -94,7 +95,7 @@ function groupWorkspaceApps(text) {
         if (entry)
             entry.count++
         else
-            list.push({ name: name, count: 1 })
+            list.push({ name: name, count: 1, appId: String(client["class"] || client.initialClass || "") })
     }
     return apps
 }
@@ -158,7 +159,7 @@ function colorFromCss(css, role, fallback) {
     return match ? match[1] : fallback
 }
 
-// playerctl's loop status after `mode` in the repeat button's cycle.
+// The loop mode after `mode` in the repeat button's cycle.
 function nextLoopMode(mode) {
     const next = { None: "Playlist", Playlist: "Track", Track: "None" }
     return next[mode] || "None"
@@ -171,4 +172,133 @@ function neighbourView(views, current, step) {
     if (index < 0 || views.length < 2)
         return ""
     return views[(index + step + views.length) % views.length]
+}
+
+// ── Media ──────────────────────────────────────────────────────────────────
+
+// The MPRIS player to follow, from descriptors {id, playing, paused}. The
+// current one stays while it plays, or while it is paused and nothing else
+// plays; with `holding` (a pause so short it may be a seek) it stays anyway.
+// Otherwise the first playing, else the first paused, else "".
+function pickPlayer(players, currentId, holding) {
+    const current = players.find(player => player.id === currentId)
+    const playing = players.find(player => player.playing)
+    if (current && (current.playing || (current.paused && (holding || !playing))))
+        return current.id
+    if (playing)
+        return playing.id
+    const paused = players.find(player => player.paused)
+    return paused ? paused.id : ""
+}
+
+// What the island should make of the followed player:
+//   "playing"  show the music as playing
+//   "paused"   keep the music on screen, shown as paused
+//   "idle"     the music no longer holds the island
+// `raw` is "playing", "paused" or "gone" (stopped, or off the bus) and
+// `elapsed` the milliseconds since it last was "playing". Browsers report a
+// pause while the seek bar is held, so a short one (limits.glitch) does not
+// show at all and a longer one keeps the view for limits.pause. A player that
+// left gets limits.gone, enough for the gap between two tracks.
+function mediaPhase(previous, raw, elapsed, limits) {
+    if (raw === "playing")
+        return "playing"
+    if (previous === "idle")
+        return "idle"
+    const limit = raw === "paused" ? limits.pause : limits.gone
+    if (elapsed >= limit)
+        return "idle"
+    return elapsed < limits.glitch ? "playing" : "paused"
+}
+
+// Milliseconds until mediaPhase() changes by itself; -1 if it will not.
+function mediaPhaseDelay(phase, raw, elapsed, limits) {
+    if (raw === "playing" || phase === "idle")
+        return -1
+    const limit = raw === "paused" ? limits.pause : limits.gone
+    const next = phase === "playing" ? Math.min(limits.glitch, limit) : limit
+    return Math.max(1, next - elapsed)
+}
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+
+// The panel a collapsed view expands into, by click or gesture: what relates
+// to what the island was showing. "" is the media player. Clicking the
+// workspace pill outside a kanji opens the control centre; the gesture, which
+// has no pointer to pick a workspace with, opens their overview.
+function expansionPanelFor(view, gesture) {
+    const panels = { clock: "control", timer: "control", osd: "control", device: "details",
+        workspaces: gesture ? "overview" : "control" }
+    return panels[view] || ""
+}
+
+// ── Motion ─────────────────────────────────────────────────────────────────
+
+// Advances a damped spring by `dt` seconds. `offset` is the distance to the
+// target; `response` the period of the undamped spring in seconds; `damping`
+// 1 for no overshoot, lower for some. The exact solution, so the result does
+// not depend on the frame rate and an interrupted movement keeps its speed.
+function springStep(offset, velocity, dt, response, damping) {
+    const omega = 2 * Math.PI / response
+    const ratio = Math.min(0.999, damping)
+    const decay = ratio * omega
+    const wave = omega * Math.sqrt(1 - ratio * ratio)
+    const fade = Math.exp(-decay * dt)
+    const cosine = Math.cos(wave * dt)
+    const sine = Math.sin(wave * dt)
+    return {
+        offset: fade * (offset * (cosine + decay / wave * sine) + velocity / wave * sine),
+        velocity: fade * (velocity * (cosine - decay / wave * sine) - offset * omega * omega / wave * sine)
+    }
+}
+
+// ── System ─────────────────────────────────────────────────────────────────
+
+// "3 h 10 min", "42 min"; "" when unknown or under a minute.
+function formatDuration(seconds) {
+    const minutes = Math.round(Number(seconds) / 60)
+    if (!(minutes > 0))
+        return ""
+    const hours = Math.floor(minutes / 60)
+    if (hours === 0)
+        return minutes + " min"
+    return hours + " h" + (minutes % 60 > 0 ? " " + minutes % 60 + " min" : "")
+}
+
+// Readable name of a PipeWire output. Bluetooth ones carry the device's; the
+// sound card's say "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output".
+function outputName(node, description) {
+    const text = String(description || node || "")
+    if (!/^alsa_output/.test(node))
+        return text
+    const port = text.match(/(?:HDMI|DisplayPort)\D*(\d*)/i)
+    if (port)
+        return "Pantalla" + (port[1] ? " " + port[1] : "")
+    if (/headphone|headset/i.test(text))
+        return "Auriculares con cable"
+    return /speaker|analog/i.test(text) ? "Altavoces" : text
+}
+
+// Networks for the Wi-Fi list, from {name, connected, known, signal}: named
+// ones only, the connected first, then known, then by signal; one per name.
+function sortNetworks(networks) {
+    const best = {}
+    for (const network of networks) {
+        if (!network.name)
+            continue
+        const seen = best[network.name]
+        if (!seen || (network.connected && !seen.connected)
+                || (network.connected === seen.connected && network.signal > seen.signal))
+            best[network.name] = network
+    }
+    return Object.keys(best).map(name => best[name]).sort((a, b) =>
+        (b.connected - a.connected) || (b.known - a.known) || (b.signal - a.signal)
+        || a.name.localeCompare(b.name))
+}
+
+// Days before the 1st and rows the month needs, weeks starting on Monday.
+function monthGrid(year, month) {
+    const leading = (new Date(year, month, 1).getDay() + 6) % 7
+    const days = new Date(year, month + 1, 0).getDate()
+    return { leading: leading, rows: Math.ceil((leading + days) / 7) }
 }

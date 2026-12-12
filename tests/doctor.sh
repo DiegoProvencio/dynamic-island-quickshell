@@ -35,7 +35,6 @@ check_path() {
 echo "Comandos requeridos"
 require_cmd qs
 require_cmd bluetoothctl
-require_cmd playerctl
 require_cmd cava
 require_cmd matugen
 if command -v magick >/dev/null 2>&1; then

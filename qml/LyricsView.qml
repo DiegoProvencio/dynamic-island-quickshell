@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Qt5Compat.GraphicalEffects
+import "tokens.js" as Tokens
 
 // Full synced lyrics. The active line stays centred; click a line to seek.
 Item {
@@ -9,9 +10,22 @@ Item {
 
     required property var shell
 
+    CoverArt {
+        id: cover
+        x: Tokens.space.panel
+        y: 18
+        width: 40; height: 40
+        shell: lyrics.shell
+        radius: 10
+        visible: !lyrics.shell.coverFlying
+    }
     Item {
         id: headerBar
-        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 18; topMargin: 16 }
+        anchors.left: cover.right
+        anchors.leftMargin: 12
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.verticalCenter: cover.verticalCenter
         height: 36
 
         Column {
@@ -25,7 +39,7 @@ Item {
                 text: lyrics.shell.trackTitle
                 color: lyrics.shell.themeOnSurface
                 font.family: lyrics.shell.uiFont
-                font.pixelSize: 13
+                font.pixelSize: Tokens.text.body
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
@@ -35,7 +49,7 @@ Item {
                 text: lyrics.shell.trackArtist
                 color: lyrics.shell.themeOnSurfaceVariant
                 font.family: lyrics.shell.uiFont
-                font.pixelSize: 11
+                font.pixelSize: Tokens.text.caption
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
@@ -47,33 +61,38 @@ Item {
             spacing: 2
             IslandButton {
                 icon: lyrics.shell.displayPlaying ? "pause" : "play"
+                iconSize: 18
                 label: lyrics.shell.displayPlaying ? "Pausar" : "Reproducir"
                 foreground: lyrics.shell.themeOnSurface
                 onClicked: lyrics.shell.togglePlayback()
             }
             IslandButton {
-                icon: "close"
+                icon: "music"
+                iconSize: 18
                 label: "Volver al reproductor"
                 foreground: lyrics.shell.themeOnSurface
-                onClicked: lyrics.shell.openPanel("")
+                onClicked: lyrics.shell.openPanel("player")
             }
         }
     }
 
+    // Without lyrics the panel folds to the header and this line.
     Text {
         textFormat: Text.PlainText
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: cover.bottom
+        anchors.topMargin: 20
         visible: !lyrics.shell.lyricsSynced
-        text: "Sin letra sincronizada"
+        text: lyrics.shell.lyricsPending ? "Buscando la letra…" : "No hay letra sincronizada para esta canción"
         color: lyrics.shell.themeOnSurfaceVariant
         font.family: lyrics.shell.uiFont
-        font.pixelSize: 14
+        font.pixelSize: Tokens.text.body
         font.weight: Font.Medium
     }
 
     ListView {
         id: list
-        anchors { left: parent.left; right: parent.right; top: headerBar.bottom; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; topMargin: 6; bottomMargin: 10 }
+        anchors { left: parent.left; right: parent.right; top: headerBar.bottom; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; topMargin: 8; bottomMargin: 10 }
         visible: lyrics.shell.lyricsSynced
         model: lyrics.shell.lyricLines
         currentIndex: lyrics.shell.lyricIndex
@@ -105,7 +124,7 @@ Item {
             scale: current ? 1 : 0.95
             transformOrigin: Item.Left
             font.family: lyrics.shell.uiFont
-            font.pixelSize: 19
+            font.pixelSize: Tokens.text.heading
             font.weight: Font.Bold
             Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
             Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
