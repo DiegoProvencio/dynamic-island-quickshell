@@ -610,7 +610,12 @@ Scope {
         entranceAnimation.restart()
     }
 
-    // The buds take a moment to step aside; the blade waits for them.
+    // What the device is called, or at least what it is.
+    readonly property string deviceLabel: deviceName || tr(earbuds.kind === "speaker" ? "Speaker"
+        : earbuds.kind === "earbuds" ? "Earbuds" : "Headphones")
+    // How much the ring leans so that the blade falls between its halves.
+    readonly property real bladeTilt: 90 - island.disconnectEffect.lean * 180 / Math.PI
+    // The ring takes a moment to get there; the blade waits for it.
     property double partedAt: 0
     function strike() {
         island.disconnectEffect.play(Math.max(0, Tokens.time.base + 40 - (Date.now() - partedAt)))
@@ -641,8 +646,6 @@ Scope {
     function previewConnection() {
         if (disconnecting)
             return
-        if (deviceName === "")
-            deviceName = "Auriculares"
         if (battery === "")
             battery = "76"
         expanded = false
@@ -673,8 +676,6 @@ Scope {
         if (disconnecting)
             return
         previewingDisconnect = true
-        if (deviceName === "")
-            deviceName = "Auriculares"
         pinnedOpen = false
         expanded = false
         playDisconnect()
@@ -766,15 +767,10 @@ Scope {
     readonly property bool clockFlying: travelClock.flying
     readonly property bool titleFlying: travelTitle.flying
     readonly property bool lyricFlying: travelLyric.flying
-    readonly property bool budsFlying: travelLeft.flying || travelRight.flying
-    function budFlying(part) { return (part === "left" ? travelLeft : travelRight).flying }
-    // 0 in the pill, 1 in the panel. The text around them waits for them to
-    // be past it.
-    readonly property real budsTravel: !budsFlying ? (mode === "details" ? 1 : 0)
-        : Math.max(0, Math.min(1, ((travelLeft.flying ? travelLeft : travelRight).size - Tokens.pill.bud) / (Tokens.earbuds.bud - Tokens.pill.bud)))
+    readonly property bool nameFlying: travelName.flying
     readonly property bool workspacesFlying: travelTiles.count > 0 && (travelTiles.itemAt(0) as Traveller)?.flying === true
     function travellers() {
-        const all = [travelCover, travelClock, travelTitle, travelLyric, travelLeft, travelRight]
+        const all = [travelCover, travelClock, travelTitle, travelLyric, travelName]
         for (let index = 0; index < travelTiles.count; index++)
             all.push(travelTiles.itemAt(index) as Traveller)
         return all
@@ -866,9 +862,10 @@ Scope {
                 music: showingLyricLine ? { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom } : null,
                 player: { x: 55, y: 159, size: Tokens.text.label, width: width - 259 }
             },
-            // One that is in the case does not leave it to travel.
-            left: { device: earbudPlace("left", "device"), details: earbuds.left.place === "case" ? null : earbudPlace("left", "details") },
-            right: { device: earbudPlace("right", "device"), details: earbuds.right.place === "case" ? null : earbudPlace("right", "details") }
+            name: {
+                device: { x: deviceView.textX, y: compactHeight / 2, size: Tokens.text.body, width: deviceView.labelWidth + 2 },
+                details: { x: Tokens.space.panel, y: 30, size: Tokens.text.title, width: width - 2 * Tokens.space.panel - 140 }
+            }
         }
         const slot = kind.startsWith("workspace") ? workspaceSlot(Number(kind.slice(9)), view) : slots[kind][view]
         if (!slot)
@@ -880,25 +877,6 @@ Scope {
         : Tokens.pill.text + Math.max(0, (viewSizes.music.width - 2 * Tokens.pill.text - (timerActive ? 32 : 0) - musicTextMetrics.advanceWidth) / 2)
     readonly property real musicTextRoom: musicPillArtist !== "" ? Math.ceil(musicTextMetrics.advanceWidth) + 2
         : viewSizes.music.width - musicTextX - Tokens.pill.text + 2 - (timerActive ? 32 : 0)
-
-    // Left edge, vertical centre and height of an earbud or the case in their
-    // views. While the katana falls the buds stand on either side of it.
-    function earbudPlace(part, view) {
-        const ratio = part === "case" ? 104 / 80 : 66 / 104
-        const centred = (centre, y, size) => ({ x: centre - size * ratio / 2, y: y, size: size })
-        const side = part === "left" ? -1 : 1
-        if (view === "device") {
-            const width = Tokens.pill.bud * ratio
-            return centred(disconnecting ? viewSizes.device.width / 2 + 22 * side : Tokens.pill.art + 3 + width + (width / 2 + 1) * side,
-                compactHeight / 2, Tokens.pill.bud)
-        }
-        // The case in the middle and a bud on each side, over the three noise
-        // modes; with a single reading there is no case and they stand close.
-        const middle = viewSizes.details.width / 2
-        if (part === "case")
-            return centred(middle, 134, Tokens.earbuds.box)
-        return centred(middle + (earbuds.detailed ? 125 : 36) * side, 138, Tokens.earbuds.bud)
-    }
 
     // A workspace in the pill (its kanji) and in the overview (its tile).
     function workspaceSlot(index, view) {
@@ -2420,20 +2398,7 @@ Scope {
                         }
                         TravellingText { id: travelTitle; shell: root; kind: "title"; text: root.trackTitle || "Reproduciendo" }
                         TravellingText { id: travelLyric; shell: root; kind: "lyric"; text: root.currentLyric }
-                        Traveller {
-                            id: travelLeft
-                            shell: root
-                            kind: "left"
-                            height: size
-                            EarbudArt { shell: root; part: "left"; height: travelLeft.size; level: earbuds.left.level; charging: earbuds.left.charging }
-                        }
-                        Traveller {
-                            id: travelRight
-                            shell: root
-                            kind: "right"
-                            height: size
-                            EarbudArt { shell: root; part: "right"; height: travelRight.size; level: earbuds.right.level; charging: earbuds.right.charging }
-                        }
+                        TravellingText { id: travelName; shell: root; kind: "name"; text: root.deviceLabel }
                         Repeater {
                             id: travelTiles
                             model: root.workspaceSlots

@@ -347,15 +347,57 @@ TestCase {
             compare(Logic.parseEarbuds(bad), null, bad)
     }
 
+    // The texts as written, with their arguments in place.
+    function tr(text, ...args) {
+        return args.reduce((result, value, index) => result.replace("%" + (index + 1), value), text)
+    }
+
     function test_earbuds_status() {
         const at = (place, charging) => ({ place: place, charging: charging === true })
-        compare(Logic.earbudsStatus(at("ear"), at("ear")), "Puestos")
-        compare(Logic.earbudsStatus(at("ear"), at("case")), "Solo el izquierdo puesto")
-        compare(Logic.earbudsStatus(at("out"), at("ear")), "Solo el derecho puesto")
-        compare(Logic.earbudsStatus(at("case", true), at("case")), "Cargando en la caja")
-        compare(Logic.earbudsStatus(at("case"), at("case")), "En la caja")
-        compare(Logic.earbudsStatus(at("out"), at("case")), "Sin poner")
-        compare(Logic.earbudsStatus(at(""), at("")), "Conectados")
+        compare(Logic.earbudsStatus(at("ear"), at("ear"), tr), "In your ears")
+        compare(Logic.earbudsStatus(at("ear"), at("case"), tr), "Only the left one on")
+        compare(Logic.earbudsStatus(at("out"), at("ear"), tr), "Only the right one on")
+        compare(Logic.earbudsStatus(at("case", true), at("case"), tr), "Charging in the case")
+        compare(Logic.earbudsStatus(at("case"), at("case"), tr), "In the case")
+        compare(Logic.earbudsStatus(at("out"), at("case"), tr), "Not worn")
+        compare(Logic.earbudsStatus(at(""), at(""), tr), "Connected")
+    }
+
+    function test_audio_kind_data() {
+        return [
+            { icon: "audio-headset", name: "realme Buds Air6 Pro", kind: "earbuds" },
+            { icon: "audio-headphones", name: "AirPods Pro", kind: "earbuds" },
+            { icon: "audio-headset", name: "Galaxy Buds2 Pro (A1B2)", kind: "earbuds" },
+            { icon: "audio-headset", name: "WF-1000XM5", kind: "earbuds" },
+            { icon: "audio-headset", name: "WH-1000XM4", kind: "headphones" },
+            { icon: "audio-headphones", name: "Bose QC45", kind: "headphones" },
+            { icon: "audio-card", name: "Salon", kind: "speaker" },
+            { icon: "audio-headset", name: "JBL Flip 6", kind: "speaker" },
+            { icon: "", name: "", kind: "headphones" }
+        ]
+    }
+    function test_audio_kind(data) {
+        compare(Logic.audioKind(data.icon, data.name), data.kind)
+    }
+
+    function test_earbud_stage() {
+        const apart = Logic.earbudStage(0, 0)
+        same(apart.box, { x: 0, size: 94 })
+        same(apart.readings, { left: -125, "case": 0, right: 125 })
+        // One in: the case moves to its side and the other bud stays on its own.
+        const one = Logic.earbudStage(1, 0), other = Logic.earbudStage(0, 1)
+        verify(one.box.x < 0 && one.right.x > 0)
+        compare(other.box.x, -one.box.x)
+        compare(other.left.x, -one.right.x)
+        // Both in: the case alone, in the middle.
+        compare(Logic.earbudStage(1, 1).box.x, 0)
+        // Readings never cross or touch, whatever the trip.
+        for (let left = 0; left <= 1; left += 0.1) {
+            for (let right = 0; right <= 1; right += 0.1) {
+                const at = Logic.earbudStage(left, right).readings
+                verify(at["case"] - at.left >= 75 && at.right - at["case"] >= 75, left + " " + right)
+            }
+        }
     }
 
     function test_dock_path() {
@@ -369,11 +411,11 @@ TestCase {
     }
 
     function test_format_ago() {
-        compare(Logic.formatAgo(30), "")
-        compare(Logic.formatAgo(300), "hace 5 min")
-        compare(Logic.formatAgo(7300), "hace 2 h")
-        compare(Logic.formatAgo(200000), "hace 2 d")
-        compare(Logic.formatAgo(NaN), "")
+        compare(Logic.formatAgo(30, tr), "")
+        compare(Logic.formatAgo(300, tr), "5 min ago")
+        compare(Logic.formatAgo(7300, tr), "2 h ago")
+        compare(Logic.formatAgo(200000, tr), "2 d ago")
+        compare(Logic.formatAgo(NaN, tr), "")
     }
 
     function test_lyric_index_from() {

@@ -2,11 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "tokens.js" as Tokens
+import "logic.js" as Logic
 
-// The earbuds filled up to their charge, their name and the lower reading; with
-// the pointer on it, or as they connect, the pill widens and what they are
-// doing joins in. They come together with a glint that runs along the glass; on disconnecting
-// they step to the middle, where the katana parts them.
+// The charge as a ring where the music has its cover, the device's name and
+// the lower reading; with the pointer on it, or as it connects, the pill widens
+// and what the earbuds are doing joins in. It arrives filling up, with a glint
+// that runs along the glass; on disconnecting the ring goes to the middle and
+// leans, and the katana parts its two halves.
 ModeView {
     id: view
     modeName: "device"
@@ -16,10 +18,12 @@ ModeView {
     readonly property bool uneven: buds.left.level >= 0 && buds.right.level >= 0
         && Math.abs(buds.left.level - buds.right.level) >= 5
     readonly property bool open: shell.devicePillOpen
+    readonly property real textX: Tokens.pill.art + shell.musicCoverSize + Tokens.pill.gap
     // The pill is as wide as this (see shell.viewSizes).
-    readonly property real contentWidth: label.lead + label.width + (open ? 8 + Math.ceil(detail.implicitWidth) : 0)
+    readonly property real contentWidth: textX + label.width + (open ? 8 + Math.ceil(detail.implicitWidth) : 0)
         + (charge.text !== "" ? 12 + Math.ceil(charge.implicitWidth) : 0) + Tokens.pill.text
-    // 0 to 1 as they come together, when they did not travel from a panel.
+    readonly property real labelWidth: label.width
+    // 0 to 1 as it arrives.
     property real arrival: 1
 
     onActiveContentChanged: {
@@ -42,7 +46,7 @@ ModeView {
         }
         PauseAnimation { duration: Tokens.time.handover }
         ParallelAnimation {
-            NumberAnimation { target: view; property: "arrival"; to: 1; duration: 560; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+            NumberAnimation { target: view; property: "arrival"; to: 1; duration: 760; easing.type: Easing.OutCubic }
             SequentialAnimation {
                 PauseAnimation { duration: 230 }
                 ParallelAnimation {
@@ -65,41 +69,40 @@ ModeView {
         tail: 5
     }
 
-    Repeater {
-        model: ["left", "right"]
-        delegate: EarbudArt {
-            id: bud
-            required property string modelData
-            readonly property var entry: modelData === "left" ? view.buds.left : view.buds.right
-            readonly property var place: view.shell.earbudPlace(modelData, "device")
-            readonly property int side: modelData === "left" ? -1 : 1
-            shell: view.shell
-            part: modelData
-            level: view.visible ? entry.level : 0
-            charging: entry.charging
-            height: place.size
-            x: place.x + (view.parting ? 0 : view.edge) + side * 12 * (1 - view.arrival)
-            y: place.y - height / 2 - 9 * (1 - view.arrival)
-            rotation: side * 26 * (1 - view.arrival)
-            visible: !view.shell.budFlying(modelData)
-            Behavior on x { enabled: view.parting; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
-        }
+    ChargeRing {
+        id: ring
+        shell: view.shell
+        icon: view.buds.kind === "speaker" ? "speaker" : "headphones"
+        width: view.shell.musicCoverSize
+        anchors.verticalCenter: parent.verticalCenter
+        x: view.parting ? (view.width - width) / 2 : Tokens.pill.art + view.edge
+        split: view.buds.detailed || view.buds.kind === "earbuds"
+        first: view.buds.left
+        second: view.buds.right
+        filled: view.visible ? view.arrival : 0
+        scale: view.parting ? 1.12 : 0.7 + 0.3 * view.arrival
+        // Its cut in line with the blade's (DisconnectEffect.lean).
+        rotation: view.parting ? view.shell.bladeTilt : 0
+        Behavior on x { enabled: view.parting; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+        Behavior on rotation { enabled: view.parting; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+        Behavior on scale { enabled: view.parting; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
     }
 
-    // The text gives way to the katana, and waits for the buds to land.
+    // The text gives way to the katana.
     Item {
         anchors.fill: parent
-        opacity: view.parting ? 0 : Math.max(0, 1 - view.shell.budsTravel * 4)
-        Behavior on opacity { enabled: !view.shell.budsFlying; NumberAnimation { duration: Tokens.time.quick } }
+        opacity: view.parting ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
 
         Text {
             id: label
-            readonly property real lead: Tokens.pill.art + 4 + 2 * Tokens.pill.bud * 66 / 104 + Tokens.pill.gap
             textFormat: Text.PlainText
-            x: lead + view.edge
+            x: view.textX + view.edge
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(150, Math.ceil(implicitWidth))
-            text: view.shell.deviceName || "Auriculares"
+            // On its way to the panel or back it is drawn by its Traveller.
+            opacity: view.shell.nameFlying ? 0 : 1
+            text: view.shell.deviceLabel
             color: view.shell.themeOnSurface
             font.family: view.shell.uiFont
             font.pixelSize: Tokens.text.body
@@ -112,7 +115,8 @@ ModeView {
             anchors.left: label.right
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: view.uneven ? "I " + view.buds.left.level + " · D " + view.buds.right.level : view.buds.status
+            text: view.uneven ? view.shell.tr("L %1 · R %2", view.buds.left.level, view.buds.right.level)
+                : Logic.earbudsStatus(view.buds.left, view.buds.right, view.shell.tr)
             color: view.shell.themeOnSurfaceVariant
             opacity: view.open ? 1 : 0
             font.family: view.shell.uiFont

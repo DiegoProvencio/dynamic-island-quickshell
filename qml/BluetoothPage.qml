@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import QtQuick
 import "tokens.js" as Tokens
+import "logic.js" as Logic
 
 // The devices in use, then the other paired ones: click one to connect it, or
 // the earbuds in use to see them.
@@ -24,7 +25,9 @@ ControlPage {
     contentHeight: cards.height + (others.length > 0 ? heading.height + 50 * others.length - 2 : 0)
 
     function iconOf(device) {
-        return String(device.icon).startsWith("audio") ? "headphones" : "bluetooth"
+        if (!String(device.icon).startsWith("audio"))
+            return "bluetooth"
+        return Logic.audioKind(device.icon, device.name)
     }
 
     Column {

@@ -409,15 +409,48 @@ function parseEarbuds(line) {
 }
 
 // What the earbuds are doing, in a couple of words.
-function earbudsStatus(left, right) {
+function earbudsStatus(left, right, tr) {
     const worn = [left, right].filter(bud => bud.place === "ear").length
     if (worn === 2)
-        return "Puestos"
+        return tr("In your ears")
     if (worn === 1)
-        return left.place === "ear" ? "Solo el izquierdo puesto" : "Solo el derecho puesto"
+        return left.place === "ear" ? tr("Only the left one on") : tr("Only the right one on")
     if (left.place === "case" && right.place === "case")
-        return left.charging || right.charging ? "Cargando en la caja" : "En la caja"
-    return left.place !== "" && right.place !== "" ? "Sin poner" : "Conectados"
+        return left.charging || right.charging ? tr("Charging in the case") : tr("In the case")
+    return left.place !== "" && right.place !== "" ? tr("Not worn") : tr("Connected")
+}
+
+// "earbuds", "headphones" or "speaker", from BlueZ's icon for the device and
+// its name. Most earbuds say they are a headset, so the name decides.
+function audioKind(icon, name) {
+    const text = String(name || "")
+    if (icon === "audio-card" || icon === "audio-speakers"
+            || /speaker|soundbar|soundlink|soundcore [23]\b|\bboom|\bjbl (go|flip|charge|clip|xtreme|pulse)|\broam\b|altavoz|homepod|\becho\b/i.test(text))
+        return "speaker"
+    return /buds?\b|buds|\bpods?\b|airpods|earpods|earphone|earbud|\btws\b|\bwf-|\bear\b|airdots|freeclip|\bdots\b|liberty|elite \d|momentum true|quietcomfort (ultra )?earbuds|in-ear/i.test(text)
+        ? "earbuds" : "headphones"
+}
+
+// The panel of the earbuds as each one goes into the case, 0 (out) to 1 (in):
+// the centre (from the middle) and the height of the case and of the buds that
+// are out, and the centres of the readings under them. Each combination has
+// its own arrangement and a trip blends one into the other, so whatever is
+// left makes room meanwhile.
+function earbudStage(left, right) {
+    const ease = t => t * t * (3 - 2 * t)
+    const l = ease(left), r = ease(right)
+    const blend = (none, onlyLeft, onlyRight, both) =>
+        none * (1 - l) * (1 - r) + onlyLeft * l * (1 - r) + onlyRight * (1 - l) * r + both * l * r
+    return {
+        box: { x: blend(0, -66, 66, 0), size: blend(94, 106, 106, 110) },
+        left: { x: -125 * (1 - r) - 112 * r, size: 78 + 6 * r },
+        right: { x: 125 * (1 - l) + 112 * l, size: 78 + 6 * l },
+        readings: {
+            left: blend(-125, -111, -112, -96),
+            "case": blend(0, -21, 21, 0),
+            right: blend(125, 112, 111, 96)
+        }
+    }
 }
 
 // The way of a bud into its case, `progress` 0 (outside) to 1 (seated): how
@@ -431,15 +464,15 @@ function dockPath(progress) {
     return { raised: part(0, 0.4), across: part(0.08, 0.6), down: part(0.6, 1) }
 }
 
-// "hace 5 min", "hace 2 h", "hace 3 d"; "" for less than two minutes.
-function formatAgo(seconds) {
+// "5 min ago", "2 h ago", "3 d ago"; "" for less than two minutes.
+function formatAgo(seconds, tr) {
     const minutes = Math.floor(seconds / 60)
     if (!(minutes >= 2))
         return ""
     if (minutes < 60)
-        return "hace " + minutes + " min"
+        return tr("%1 min ago", minutes)
     const hours = Math.floor(minutes / 60)
-    return hours < 24 ? "hace " + hours + " h" : "hace " + Math.floor(hours / 24) + " d"
+    return hours < 24 ? tr("%1 h ago", hours) : tr("%1 d ago", Math.floor(hours / 24))
 }
 
 // The warning threshold a falling level has just crossed (20 or 10), 0 for

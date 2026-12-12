@@ -8,6 +8,33 @@ var languages = ["en", "es"]
 
 var es = {
     // ── Earbuds ─────────────────────────────────────────────────────────────
+    "Headphones": "Auriculares",
+    "Speaker": "Altavoz",
+    "Earbuds": "Auriculares",
+    "In your ears": "Puestos",
+    "Only the left one on": "Solo el izquierdo puesto",
+    "Only the right one on": "Solo el derecho puesto",
+    "Charging in the case": "Cargando en la caja",
+    "In the case": "En la caja",
+    "Not worn": "Sin poner",
+    "Connected": "Conectado",
+    "L %1 · R %2": "I %1 · D %2",
+    "%1 min ago": "hace %1 min",
+    "%1 h ago": "hace %1 h",
+    "%1 d ago": "hace %1 d",
+    "Other Bluetooth devices": "Otros dispositivos Bluetooth",
+    "Disconnect": "Desconectar",
+    "%1 · charge them soon": "%1 · cárgalos pronto",
+    "%1 · battery low": "%1 · batería baja",
+    "Battery": "Batería",
+    "Left": "Izquierdo",
+    "Right": "Derecho",
+    "Case": "Caja",
+    "Case · open it to see": "Caja · ábrela para verla",
+    "Case · %1": "Caja · %1",
+    "Cancelling": "Cancelación",
+    "Normal": "Normal",
+    "Ambient": "Ambiente",
 
     // ── Control centre and its pages ────────────────────────────────────────
 

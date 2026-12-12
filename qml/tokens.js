@@ -15,11 +15,12 @@ var space = { panel: 20, row: 14 }
 
 // Collapsed views. From the end of the pill to a drawing (`art`: what leaves a
 // cover as far from the curve as from the straight edges) and to a text
-// (`text`), between what is in it (`gap`), and the size of the drawings.
-var pill = { art: 11, text: 18, gap: 9, cover: 24, bud: 27 }
+// (`text`), between what is in it (`gap`), and the size of a cover or a ring.
+var pill = { art: 11, text: 18, gap: 9, cover: 24 }
 
-// The earbuds in their panel: each one and their case, to scale.
-var earbuds = { bud: 78, box: 94 }
+// The earbuds in their panel: each one and their case, to scale, and where the
+// case stands, from the top.
+var earbuds = { bud: 78, box: 94, floor: 181 }
 
 // `out` old content leaves, `handover` the new one waits before entering,
 // `enter` it fades in and `unfold` its rows settle; `quick` hover and colour
