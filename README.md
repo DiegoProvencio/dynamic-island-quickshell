@@ -10,13 +10,19 @@ qs -p /path/to/island-shell
 
 Replace `/path/to/island-shell` with this repository's location. Bluetooth state uses `bluetoothctl` plus Bash and standard core utilities (`timeout` caps each query when installed); media uses Quickshell's MPRIS service, both to follow the player and to command it; the spectrum uses CAVA with PipeWire. Matugen, ImageMagick, Python 3 and `curl` create a per-track palette from local or remote cover art. The Matugen command uses `--dry-run`, and remote artwork is limited to HTTP(S), bounded by a timeout and size limit, and processed with ImageMagick resource limits.
 
-The island turns into the device's card when an audio device connects, then goes back to what it was showing (with a panel open, the card waits until the panel folds). On Bluetooth link loss (for example, when the earbuds go into their case), it enters, expands slightly, is struck by a diagonal katana cut with a brief flash, and splits into two halves that slide apart along the cut and fade. The watcher asks BlueZ for connected devices only. It runs as soon as Quickshell's Bluetooth service reports a connection change, a few more times every 2.5 seconds while profiles settle, and otherwise once a minute as a safety net (every 2.5 seconds if no adapter is available); a temporary query failure preserves the last known state instead of fabricating a disconnect. The connection view draws the earbuds themselves, each one filled to its own charge, next to the device name (see *Earbuds*). The cut goes between the two, and each half takes one away. Surface, text, borders, and accents use Matugen's generated `~/.config/waybar/colors.css`; that file is watched for theme updates.
+The island turns into the device's card when an audio device connects, then goes back to what it was showing (with a panel open, the card waits until the panel folds). On Bluetooth link loss (for example, when the earbuds go into their case) the katana falls: see *The katana cut*. The watcher asks BlueZ for connected devices only. It runs as soon as Quickshell's Bluetooth service reports a connection change, a few more times every 2.5 seconds while profiles settle, and otherwise once a minute as a safety net (every 2.5 seconds if no adapter is available); a temporary query failure preserves the last known state instead of fabricating a disconnect. The connection view draws the earbuds themselves, each one filled to its own charge, next to the device name (see *Earbuds*). Surface, text, borders, and accents use Matugen's generated `~/.config/waybar/colors.css`; that file is watched for theme updates.
 
 ### Earbuds
 
 The left bud, the right bud and their case are three pieces of glass that hold their charge like a liquid. Colour appears only when it means something: green while charging, amber under 35 %, red under 15 %. A bud out of the ear dims and tilts, and one in the case stands in it. Expanded, the panel names where they are, gives the three percentages, and has a selector for noise cancelling, normal and ambient sound. The case reports only while its lid is open, so the last reading is kept with its age.
 
 BlueZ gives a single level for the pair. The rest comes from `scripts/earbuds.py`, which speaks the protocol that realme, OPPO and OnePlus earbuds share over RFCOMM (the facts of it are documented by [Gadgetbridge](https://gadgetbridge.org/gadgets/headphones/oppo/); the code here is its own). It finds the channel through SDP, reads on start, then listens for the changes the earbuds announce. The link is open only while the earbuds are on the screen, plus two seconds. It changes nothing on the earbuds unless you pick a noise mode, which only realme ones offer. With any other brand, or if they do not answer, both buds show BlueZ's level; `"earbudDetails": false` turns the link off.
+
+### The katana cut
+
+When the earbuds disconnect, the two step aside and the island holds its breath: it draws in, dims, and the edge of the blade gleams where it will come in. The stroke falls between the buds, lights the glass on both sides and throws sparks. For a moment nothing moves and light shows through the cut; then the upper half slides down the blade, the halves come apart with their edges still hot, each with its earbud, and turn to dust from the far ends as they fall. In bar mode the island grows back out of the gap meanwhile.
+
+It is one picture of the island and two shaders in `assets/shaders` (`katana`, and `sparks`, a mesh with a quad per spark), all driven by one clock in `DisconnectEffect.qml`, so any instant can be drawn on its own. They are compiled ahead with `make shaders` (needs `qsb`, from `qt6-shadertools`); the compiled files are in the repository, so running the island does not need it. The cut lasts 1.1 s and takes about 2 ms of an integrated Intel GPU per frame. `previewDisconnect` over IPC replays it.
 
 ### Music
 
@@ -206,7 +212,7 @@ These paths are hard-coded. If your layout differs, change them in the files nam
 
 ## Project map
 
-Layout: `shell.qml` and `config.json` stay at the root; the QML and JavaScript live in `qml/`, helper scripts in `scripts/`, the icon, cava and ImageMagick configuration in `assets/`, notes in `docs/` and the tests in `tests/`.
+Layout: `shell.qml` and `config.json` stay at the root; the QML and JavaScript live in `qml/`, helper scripts in `scripts/`, the shaders, cava and ImageMagick configuration in `assets/`, notes in `docs/` and the tests in `tests/`.
 
 - `shell.qml` starts the QuickShell scope.
 - `EarbudIsland.qml` owns Bluetooth/media state, IPC, the choice of what the island shows (`mode`) and the card that morphs between views.
@@ -214,8 +220,7 @@ Layout: `shell.qml` and `config.json` stay at the root; the QML and JavaScript l
 - `EarbudsController.qml` runs `earbuds.py` while the earbuds are on screen and holds what they report; `EarbudArt.qml` draws a bud or the case filled to its level.
 - `ThemeController.qml` (Tide/Matugen colours, `colors.css`, the cover palette fade), `WorkspaceController.qml` (workspaces, the special workspace, Waybar's position, the apps per workspace), `OsdController.qml` (volume, brightness and power changes, low-battery warnings) and `TimerController.qml` (the countdown, kept across reloads) hold the non-visual state; `EarbudIsland.qml` reads them and keeps the same property names for the views.
 - `logic.js` holds pure helpers (lyrics, workspaces, Hyprland and CSS parsing) tested in `tests/qml`.
-- `DisconnectEffect.qml` contains the one-shot katana cut: a swell, a diagonal blade stroke with a flash, then two halves sliding apart along the cut.
-- `KatanaShard.qml` is one textured half of the island, clipped along the cut line.
+- `DisconnectEffect.qml` plays the katana cut: it freezes the island into a picture and runs the clock its shaders follow.
 - `SpectrumBars.qml` renders the shared compact/expanded CAVA visualizer.
 - `TrackBackdrop.qml` draws the layered Matugen tint behind the island.
 - `IslandIcon.qml` and `IslandButton.qml` provide vector icons and hover/press-aware round buttons.

@@ -540,10 +540,17 @@ Scope {
         entranceAnimation.restart()
     }
 
+    // The buds take a moment to step aside; the blade waits for them.
+    property double partedAt: 0
+    function strike() {
+        island.disconnectEffect.play(Math.max(0, Tokens.time.base + 40 - (Date.now() - partedAt)))
+    }
+
     function playDisconnect() {
         if (disconnecting)
             return
         disconnecting = true
+        partedAt = Date.now()
         disconnectWatchdog.restart()
         pinnedOpen = false
         expanded = false
@@ -618,8 +625,33 @@ Scope {
         connectionNotice = false
         pollTimer.restart()
         osd.checkLaptopBattery()
-        if (restingVisible)
-            Qt.callLater(() => { if (!root.shown) root.shown = true })
+        if (restingVisible) {
+            reviving = true
+            Qt.callLater(() => {
+                if (!root.shown)
+                    root.shown = true
+                root.reviving = false
+            })
+        }
+    }
+
+    // After the cut the island grows back out of the gap, behind the halves
+    // that are still falling, instead of coming in from the edge.
+    property bool reviving: false
+    // Light it is born with, 1 to 0.
+    property real revivalLight: 0
+    function playRevival() {
+        entranceAnimation.stop()
+        exitAnimation.stop()
+        stopMorph()
+        const start = compactHeight * 0.5
+        card.width = start
+        card.height = start
+        card.radius = start / 2
+        card.y = restY + (viewSizes.device.height - start) / 2
+        morph.go([[card, "y", restY]], Tokens.spring.revive)
+        startMorph(Tokens.spring.revive)
+        revival.restart()
     }
 
     // `pinnedOpen` goes before `expanded` wherever both end: with it still on,
@@ -640,9 +672,10 @@ Scope {
             startMorph()
     }
     // The card and what travels with it (see Traveller) move with one spring.
-    function startMorph() {
+    function startMorph(special) {
         const size = cardSize()
-        const spring = size.height > card.height + 8 ? Tokens.spring.open
+        const spring = special ? special
+            : size.height > card.height + 8 ? Tokens.spring.open
             : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
         const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius]]
         for (const traveller of travellers()) {
@@ -1558,7 +1591,10 @@ Scope {
         if (shown) {
             idleSuppressed = false
             exitAnimation.stop()
-            playEntrance()
+            if (reviving)
+                playRevival()
+            else
+                playEntrance()
         } else {
             if (disconnecting)
                 return
@@ -1831,8 +1867,18 @@ Scope {
             root.landTravellers()
             if (root.cutQueued) {
                 root.cutQueued = false
-                island.disconnectEffect.play()
+                root.strike()
             }
+        }
+    }
+
+    ParallelAnimation {
+        id: revival
+        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 110 }
+        NumberAnimation { target: root; property: "revivalLight"; from: 1; to: 0; duration: 520; easing.type: Easing.InOutSine }
+        SequentialAnimation {
+            PauseAnimation { duration: 130 }
+            NumberAnimation { target: root; property: "detailsBaseOpacity"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
         }
     }
 
@@ -1850,7 +1896,7 @@ Scope {
         }
         onFinished: {
             if (root.disconnecting)
-                island.disconnectEffect.play()
+                root.strike()
             else if (root.shown) {
                 card.y = root.restY   // restY may have changed during the entrance
                 root.applyCardGeometry()   // and so may the view: settle on its size
@@ -1987,7 +2033,7 @@ Scope {
         // and following the hover scale. It is dropped while the card is off
         // screen or shattering, so no stray blurred rectangle is left behind.
         readonly property bool blurActive: root.glassBlur && card.opacity > 0.02
-            && card.y + card.height > 4 && !island.disconnectEffect.active
+            && card.y + card.height > 4 && !island.disconnectEffect.holding
         BackgroundEffect.blurRegion: blurActive ? glassBlurRegion : null
 
         property var blurTrail: []
@@ -2040,7 +2086,7 @@ Scope {
             height: card.height
             // A shadow would show through translucent glass, so only the opaque
             // Matugen surface casts one.
-            opacity: island.disconnectEffect.active || root.glassOpacity < 0.9 ? 0 : card.opacity * card.opacity
+            opacity: island.disconnectEffect.holding || root.glassOpacity < 0.9 ? 0 : card.opacity * card.opacity
             visible: opacity > 0.01
             scale: card.scale
             transformOrigin: Item.Top
@@ -2219,7 +2265,7 @@ Scope {
                     // Views keep clear of the corners once they rest. Left on,
                     // it draws every change twice and doubles the player's cost.
                     layer.enabled: morph.running || entranceAnimation.running || exitAnimation.running
-                        || root.swipeOffset !== 0 || katanaCut.active
+                        || root.swipeOffset !== 0 || katanaCut.holding
                     layer.effect: OpacityMask {
                         maskSource: roundedViewportMask
                     }
@@ -2320,6 +2366,16 @@ Scope {
                 }
             }
 
+            // The glow it grows back with after the cut.
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                antialiasing: true
+                visible: root.revivalLight > 0
+                color: Qt.tint(root.themePrimary, Qt.rgba(1, 1, 1, 0.75 * root.revivalLight))
+                opacity: root.revivalLight
+            }
+
             // Hairline rim drawn above everything so the edge stays crisp.
             Rectangle {
                 anchors.fill: parent
@@ -2340,8 +2396,7 @@ Scope {
             id: katanaCut
             target: card
             accent: root.themePrimary
-            highlight: root.themeOnSurface
-            onFinished: root.finishDisconnect()
+            onReleased: root.finishDisconnect()
         }
     }
 }

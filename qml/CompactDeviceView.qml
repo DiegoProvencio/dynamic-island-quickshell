@@ -19,7 +19,8 @@ ModeView {
     onActiveContentChanged: {
         if (!activeContent)
             return
-        if (shell.restingMode === "details" || parting)
+        // Read from the shell: `parting` may not have caught up yet here.
+        if (shell.restingMode === "details" || shell.disconnecting)
             arrival = 1
         else
             arrive.restart()
