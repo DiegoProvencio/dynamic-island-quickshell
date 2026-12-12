@@ -15,12 +15,14 @@ import "logic.js" as Logic
 Scope {
     id: controller
 
+    // Translates a text of the interface (see i18n.js).
+    property var tr: text => text
 
     // True during the katana cut: a countdown that ends then is held until
     // the cut is over, as its notice could not show.
     required property bool disconnecting
 
-    // The countdown reached zero; `detail` reads "5 minutos" or "m:ss".
+    // The countdown reached zero; `detail` reads "5 minutes" or "m:ss".
     signal finished(string detail)
     // The persisted state was loaded (start-up or reload).
     signal restored()
@@ -81,7 +83,7 @@ Scope {
             return
         const minutes = timerState.total / 60
         const detail = timerState.total % 60 === 0
-            ? minutes + (minutes === 1 ? " minuto" : " minutos") : Logic.formatTime(timerState.total)
+            ? minutes === 1 ? tr("1 minute") : tr("%1 minutes", minutes) : Logic.formatTime(timerState.total)
         timerState.total = 0
         finished(detail)
     }

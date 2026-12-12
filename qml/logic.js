@@ -125,8 +125,26 @@ function groupWorkspaceApps(text) {
     return apps
 }
 
-// `hyprctl layers -j` → vertical centre of Waybar's bar, looking at this
-// monitor first; null if invalid or there is no bar.
+// How a workspace is named: "numbers", "kanji", "dots" or a list of labels.
+// Past the end of a list, its number.
+var kanjiNumbers = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+function workspaceLabel(id, style) {
+    if (style === "dots")
+        return "•"
+    const labels = Array.isArray(style) ? style : style === "kanji" ? kanjiNumbers : []
+    return labels[id - 1] || String(id)
+}
+
+// The first of `wanted` that is installed; the first one, left to the system's
+// substitution, if none is.
+function pickFont(wanted, installed) {
+    const names = wanted.filter(name => name !== "")
+    return names.find(name => installed.indexOf(name) >= 0) || names[0] || ""
+}
+
+// `hyprctl layers -j` → vertical centre of the top bar: Waybar's, or else that
+// of anything as wide and flat as a bar. Looks at this monitor first; null if
+// invalid or there is no bar.
 function barCenterFromLayers(json, ownScreen) {
     let monitors
     try {
@@ -136,13 +154,19 @@ function barCenterFromLayers(json, ownScreen) {
     }
     if (!monitors)
         return null
+    const tests = [layer => layer.namespace === "waybar" && layer.y < 200 && layer.h < 200,
+        // `y` counts from the corner of the whole desktop: monitors below
+        // another one only find Waybar.
+        layer => layer.namespace !== "earbud-island" && layer.y < 60 && layer.h >= 16 && layer.h <= 100
+            && layer.w >= 600]
     const names = Object.keys(monitors).sort((a, b) => (b === ownScreen) - (a === ownScreen))
-    for (const name of names) {
-        const levels = monitors[name].levels || {}
-        for (const level in levels) {
-            for (const layer of levels[level]) {
-                if (layer.namespace === "waybar" && layer.y < 200 && layer.h > 0 && layer.h < 200)
-                    return layer.y + layer.h / 2
+    for (const isBar of tests) {
+        for (const name of names) {
+            const levels = monitors[name].levels || {}
+            for (const level in levels) {
+                const bar = levels[level].find(layer => layer.h > 0 && isBar(layer))
+                if (bar)
+                    return bar.y + bar.h / 2
             }
         }
     }
@@ -291,11 +315,11 @@ function formatDuration(seconds) {
 }
 
 // Names of the programs behind some streams, each once and in order. A
-// browser opens one stream per tab, all with the same name.
-function appNames(names) {
+// browser opens one stream per tab, all with the same name. `tr` translates.
+function appNames(names, tr) {
     const seen = []
     for (const name of names) {
-        const clean = String(name || "").replace(/ input$/i, "").trim() || "Una aplicación"
+        const clean = String(name || "").replace(/ input$/i, "").trim() || tr("An app")
         if (!seen.includes(clean))
             seen.push(clean)
     }
@@ -310,18 +334,18 @@ function countCaptures(count, eventData) {
     return state === "1" ? count + 1 : state === "0" ? Math.max(0, count - 1) : count
 }
 
-// Readable name of a PipeWire output. Bluetooth ones carry the device's; the
+// Readable name of a PipeWire output (`tr` translates). Bluetooth ones carry the device's; the
 // sound card's say "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output".
-function outputName(node, description) {
+function outputName(node, description, tr) {
     const text = String(description || node || "")
     if (!/^alsa_output/.test(node))
         return text
     const port = text.match(/(?:HDMI|DisplayPort)\D*(\d*)/i)
     if (port)
-        return "Pantalla" + (port[1] ? " " + port[1] : "")
+        return port[1] ? tr("Display %1", port[1]) : tr("Display")
     if (/headphone|headset/i.test(text))
-        return "Auriculares con cable"
-    return /speaker|analog/i.test(text) ? "Altavoces" : text
+        return tr("Wired headphones")
+    return /speaker|analog/i.test(text) ? tr("Speakers") : text
 }
 
 // Networks for the Wi-Fi list, from {name, connected, known, signal}: named
@@ -342,10 +366,40 @@ function sortNetworks(networks) {
 }
 
 // Days before the 1st and rows the month needs, weeks starting on Monday.
-function monthGrid(year, month) {
-    const leading = (new Date(year, month, 1).getDay() + 6) % 7
+// `weekStart` is the day weeks begin on, as Date.getDay() counts them.
+function monthGrid(year, month, weekStart) {
+    const leading = (new Date(year, month, 1).getDay() - (weekStart ?? 1) + 7) % 7
     const days = new Date(year, month + 1, 0).getDate()
     return { leading: leading, rows: Math.ceil((leading + days) / 7) }
+}
+
+// The calendar's pages hang from their top edge, the earlier month over the
+// later one. `pages` is { upper, lower, lift, to }: two months, how far the
+// upper page is turned up (0 covers the lower one, 1 is gone) and where it is
+// heading. Returns the pages that lead to `target` from there, even midway:
+// the page most in sight stays and only the other one changes month.
+function turnPage(pages, target) {
+    const { upper, lower, lift, to } = pages
+    const current = to === 1 ? lower : upper
+    if (target === current)
+        return pages
+    const turning = lift !== to
+    if (target > current) {
+        if (turning && (lift < 0.5 || lower >= target))
+            return { upper: upper, lower: target, lift: lift, to: 1 }
+        return { upper: current, lower: target, lift: 0, to: 1 }
+    }
+    if (turning && (lift >= 0.5 || upper <= target))
+        return { upper: target, lower: lower, lift: lift, to: 0 }
+    return { upper: target, lower: current, lift: 1, to: 0 }
+}
+
+// How far below its hinge the free edge of a page `height` tall is seen when
+// it is turned `degrees` towards the eye (QtQuick's Rotation looks at it from
+// 1024 px away).
+function pageEdge(height, degrees) {
+    const angle = degrees * Math.PI / 180
+    return height * Math.cos(angle) / (1 - height * Math.sin(angle) / 1024)
 }
 
 // Milliseconds a notice stays: what it takes to read, more if it offers
@@ -357,8 +411,8 @@ function noticeDuration(text, offers) {
 // ── Earbuds ────────────────────────────────────────────────────────────────
 
 // A line of earbuds.py → { left, right, case, noise }, each part
-// { level, charging, place, at } with -1, false, "" and 0 for the unknown;
-// null if the line is no such report.
+// { level, charging, place, at, open } with -1, false, "", 0 and false for the
+// unknown; null if the line is no such report. Only the case can be `open`.
 function parseEarbuds(line) {
     let report
     try {
@@ -372,33 +426,91 @@ function parseEarbuds(line) {
         level: Number.isFinite(value?.level) ? Math.max(0, Math.min(100, value.level)) : -1,
         charging: value?.charging === true,
         place: ["ear", "out", "case"].includes(value?.place) ? value.place : "",
-        at: Number.isFinite(value?.at) ? value.at : 0
+        at: Number.isFinite(value?.at) ? value.at : 0,
+        open: value?.open === true
     })
     return { left: part(report.left), right: part(report.right), "case": part(report["case"]),
         noise: ["cancel", "off", "ambient"].includes(report.noise) ? report.noise : "" }
 }
 
 // What the earbuds are doing, in a couple of words.
-function earbudsStatus(left, right) {
+function earbudsStatus(left, right, tr) {
     const worn = [left, right].filter(bud => bud.place === "ear").length
     if (worn === 2)
-        return "Puestos"
+        return tr("In your ears")
     if (worn === 1)
-        return left.place === "ear" ? "Solo el izquierdo puesto" : "Solo el derecho puesto"
+        return left.place === "ear" ? tr("Only the left one on") : tr("Only the right one on")
     if (left.place === "case" && right.place === "case")
-        return left.charging || right.charging ? "Cargando en la caja" : "En la caja"
-    return left.place !== "" && right.place !== "" ? "Sin poner" : "Conectados"
+        return left.charging || right.charging ? tr("Charging in the case") : tr("In the case")
+    return left.place !== "" && right.place !== "" ? tr("Not worn") : tr("Connected")
 }
 
-// "hace 5 min", "hace 2 h", "hace 3 d"; "" for less than two minutes.
-function formatAgo(seconds) {
+// Brands whose earbuds speak the protocol of scripts/earbuds.py, by the start
+// of their name, and whether their noise modes are known to be told apart
+// (NOISE_BRANDS there). Another that speaks it only needs its line here.
+var earbudBrands = [
+    { name: "realme", noise: true },
+    { name: "oppo", noise: false },
+    { name: "oneplus", noise: false }
+]
+function earbudBrand(name) {
+    const first = String(name || "").trim().split(/[\s_-]/)[0].toLowerCase()
+    return earbudBrands.find(brand => brand.name === first) ?? null
+}
+
+// "earbuds", "headphones" or "speaker", from BlueZ's icon for the device and
+// its name. Most earbuds say they are a headset, so the name decides.
+function audioKind(icon, name) {
+    const text = String(name || "")
+    if (icon === "audio-card" || icon === "audio-speakers"
+            || /speaker|soundbar|soundlink|soundcore [23]\b|\bboom|\bjbl (go|flip|charge|clip|xtreme|pulse)|\broam\b|altavoz|homepod|\becho\b/i.test(text))
+        return "speaker"
+    return /buds?\b|buds|\bpods?\b|airpods|earpods|earphone|earbud|\btws\b|\bwf-|\bear\b|airdots|freeclip|\bdots\b|liberty|elite \d|momentum true|quietcomfort (ultra )?earbuds|in-ear/i.test(text)
+        ? "earbuds" : "headphones"
+}
+
+// The panel of the earbuds as each one goes into the case, 0 (out) to 1 (in):
+// the centre (from the middle) and the height of the case and of the buds that
+// are out, and the centres of the readings under them. Each combination has
+// its own arrangement and a trip blends one into the other, so whatever is
+// left makes room meanwhile.
+function earbudStage(left, right) {
+    const ease = t => t * t * (3 - 2 * t)
+    const l = ease(left), r = ease(right)
+    const blend = (none, onlyLeft, onlyRight, both) =>
+        none * (1 - l) * (1 - r) + onlyLeft * l * (1 - r) + onlyRight * (1 - l) * r + both * l * r
+    return {
+        box: { x: blend(0, -66, 66, 0), size: blend(94, 106, 106, 110) },
+        left: { x: -125 * (1 - r) - 112 * r, size: 78 + 6 * r },
+        right: { x: 125 * (1 - l) + 112 * l, size: 78 + 6 * l },
+        readings: {
+            left: blend(-125, -111, -112, -96),
+            "case": blend(0, -21, 21, 0),
+            right: blend(125, 112, 111, 96)
+        }
+    }
+}
+
+// The way of a bud into its case, `progress` 0 (outside) to 1 (seated): how
+// far it has been raised over the case, how far across and how far down into
+// its well, each 0 to 1. Up first, so it never crosses the case's side.
+function dockPath(progress) {
+    const part = (from, to) => {
+        const t = Math.max(0, Math.min(1, (progress - from) / (to - from)))
+        return t * t * (3 - 2 * t)
+    }
+    return { raised: part(0, 0.4), across: part(0.08, 0.6), down: part(0.6, 1) }
+}
+
+// "5 min ago", "2 h ago", "3 d ago"; "" for less than two minutes.
+function formatAgo(seconds, tr) {
     const minutes = Math.floor(seconds / 60)
     if (!(minutes >= 2))
         return ""
     if (minutes < 60)
-        return "hace " + minutes + " min"
+        return tr("%1 min ago", minutes)
     const hours = Math.floor(minutes / 60)
-    return hours < 24 ? "hace " + hours + " h" : "hace " + Math.floor(hours / 24) + " d"
+    return hours < 24 ? tr("%1 h ago", hours) : tr("%1 d ago", Math.floor(hours / 24))
 }
 
 // The warning threshold a falling level has just crossed (20 or 10), 0 for
@@ -406,4 +518,11 @@ function formatAgo(seconds) {
 function lowBatteryStep(level, warned) {
     const threshold = level < 0 ? 100 : level <= 10 ? 10 : level <= 20 ? 20 : 100
     return threshold < warned ? threshold : 0
+}
+
+// `next` in the order of `previous`: what was there stays in its place, what is
+// new goes last and what has gone is left out.
+function keepOrder(previous, next) {
+    const kept = previous.filter(entry => next.includes(entry))
+    return kept.concat(next.filter(entry => !kept.includes(entry)))
 }

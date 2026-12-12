@@ -5,8 +5,8 @@ import Quickshell.Networking
 import QtQuick
 import "tokens.js" as Tokens
 
-// Wi-Fi networks in range. A saved or open one connects with a click; a new
-// one with a password asks for it in its own row.
+// The Wi-Fi network in use and the others in range. A saved or open one
+// connects with a click; a new one with a password asks for it in its own row.
 ControlPage {
     id: page
 
@@ -14,9 +14,17 @@ ControlPage {
     switchable: !shell.system.wifiBlocked
     checked: shell.system.wifiEnabled
     onToggled: shell.system.setWifiEnabled(!checked)
-    emptyText: shell.system.wifiBlocked ? "El Wi-Fi está bloqueado"
-        : !shell.system.wifiEnabled ? "El Wi-Fi está desactivado"
-        : shell.system.wifiNetworks.length === 0 ? "Buscando redes…" : ""
+    emptyText: shell.system.wifiBlocked ? page.shell.tr("Wi-Fi is blocked")
+        : !shell.system.wifiEnabled ? page.shell.tr("Wi-Fi is off")
+        : shell.system.wifiNetworks.length === 0 ? page.shell.tr("Looking for networks…") : ""
+    emptyIcon: "wifi"
+
+    readonly property var current: shell.system.wifiNetworks.find(network => network.connected) ?? null
+    readonly property var others: shell.system.wifiNetworks.filter(network => !network.connected)
+    // Networks come and go with every scan: the panel only grows with them.
+    property int seen: 0
+    onOthersChanged: seen = Math.max(seen, others.length)
+    contentHeight: (current ? card.height : 0) + (seen > 0 ? heading.height + 50 * seen - 2 : 0)
 
     // Network whose password is being typed, and the last one that failed.
     property string asking: ""
@@ -29,6 +37,9 @@ ControlPage {
     }
     Component.onCompleted: shell.system.wifiScanning = true
 
+    function signalName(network) {
+        return [page.shell.tr("Weak signal"), page.shell.tr("Fair signal"), page.shell.tr("Good signal")][shell.system.wifiLevel(network)]
+    }
     function needsPassword(network) {
         return ![WifiSecurityType.Open, WifiSecurityType.Owe].includes(network.security)
     }
@@ -38,14 +49,35 @@ ControlPage {
             WifiSecurityType.DynamicWep, WifiSecurityType.Leap].includes(network.security)
     }
 
-    ListView {
+    OptionRow {
+        id: card
+        readonly property var network: page.current
+        width: parent.width
+        visible: network !== null
+        shell: page.shell
+        prominent: true
+        inert: true
+        icon: "wifi"
+        title: network?.name ?? ""
+        selected: true
+        busy: network?.stateChanging ?? false
+        action: page.shell.tr("Disconnect")
+        caption: busy ? page.shell.tr("Disconnecting…") : network ? page.shell.tr("Connected · %1", page.signalName(network).toLowerCase()) : ""
+        onActionClicked: network.disconnect()
+    }
+    SectionLabel {
+        id: heading
+        shell: page.shell
+        y: card.visible ? card.height : 0
+        visible: page.others.length > 0
+        text: card.visible ? page.shell.tr("Other networks") : page.shell.tr("Available networks")
+    }
+    OptionList {
         id: list
-        anchors.fill: parent
-        clip: true
-        spacing: 2
-        boundsBehavior: Flickable.StopAtBounds
-        // Keeps the rows, and the text being typed, when the order changes.
-        model: ScriptModel { values: page.shell.system.wifiNetworks }
+        anchors.top: heading.bottom
+        anchors.bottom: parent.bottom
+        width: parent.width
+        entries: page.others
         delegate: Item {
             id: entry
             required property int index
@@ -79,21 +111,15 @@ ControlPage {
                 shell: page.shell
                 icon: "wifi"
                 title: entry.network.name
-                selected: entry.network.connected
                 locked: page.needsPassword(entry.network)
                 busy: entry.network.stateChanging
-                action: entry.network.connected ? "Desconectar" : ""
                 captionColor: page.failed === entry.network.name ? page.shell.toneFor(Tokens.tone.red) : page.shell.themeOnSurfaceVariant
-                caption: entry.network.stateChanging ? (entry.network.connected ? "Desconectando…" : "Conectando…")
-                    : page.failed === entry.network.name ? "No se pudo conectar"
-                    : entry.network.connected ? "Conectada"
-                    : page.isEnterprise(entry.network) && !entry.network.known ? "Requiere usuario: configúrala en los ajustes"
-                    : entry.network.known ? "Guardada"
-                    : ["Señal débil", "Señal media", "Buena señal"][page.shell.system.wifiLevel(entry.network)]
-                onActionClicked: entry.network.disconnect()
+                caption: entry.network.stateChanging ? page.shell.tr("Connecting…")
+                    : page.failed === entry.network.name ? page.shell.tr("Could not connect")
+                    : page.isEnterprise(entry.network) && !entry.network.known ? page.shell.tr("Needs a login: set it up in settings")
+                    : entry.network.known ? page.shell.tr("Saved")
+                    : page.signalName(entry.network)
                 onClicked: {
-                    if (entry.network.connected)
-                        return
                     if (entry.network.known && page.failed !== entry.network.name || !page.needsPassword(entry.network))
                         entry.network.connect()
                     else if (!page.isEnterprise(entry.network))
@@ -103,10 +129,10 @@ ControlPage {
 
             Item {
                 visible: entry.asked
-                x: 8
+                x: 11
                 anchors.top: row.bottom
                 anchors.topMargin: 4
-                width: parent.width - 18
+                width: parent.width - 22
                 height: 36
 
                 Rectangle {
@@ -133,7 +159,7 @@ ControlPage {
                         selectionColor: page.shell.toneFor(Tokens.tone.blue)
                         font.family: page.shell.uiFont
                         font.pixelSize: Tokens.text.body
-                        Accessible.name: "Contraseña de " + entry.network.name
+                        Accessible.name: page.shell.tr("Password for %1", entry.network.name)
                         onAccepted: entry.submit()
                         Keys.onEscapePressed: page.asking = ""
                         onVisibleChanged: {
@@ -147,7 +173,7 @@ ControlPage {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             visible: field.text === ""
-                            text: "Contraseña"
+                            text: page.shell.tr("Password")
                             color: page.shell.themeOnSurfaceVariant
                             font: field.font
                         }
@@ -158,7 +184,7 @@ ControlPage {
                     shell: page.shell
                     anchors.right: parent.right
                     height: parent.height
-                    text: "Conectar"
+                    text: page.shell.tr("Connect")
                     accented: field.text.length >= 8
                     opacity: accented ? 1 : 0.6
                     onClicked: entry.submit()

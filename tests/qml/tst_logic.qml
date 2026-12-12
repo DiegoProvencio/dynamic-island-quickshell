@@ -1,12 +1,50 @@
 import QtQuick
 import QtTest
 import "../../qml/logic.js" as Logic
+import "../../qml/i18n.js" as I18n
 
 TestCase {
     name: "Logic"
 
+    function english(text, ...args) { return I18n.translate("en", text, args) }
+    function spanish(text, ...args) { return I18n.translate("es", text, args) }
+
     function same(actual, expected) {
         compare(JSON.stringify(actual), JSON.stringify(expected))
+    }
+
+    function test_workspace_label() {
+        compare(Logic.workspaceLabel(3, "numbers"), "3")
+        compare(Logic.workspaceLabel(3, "kanji"), "三")
+        compare(Logic.workspaceLabel(11, "kanji"), "11")
+        compare(Logic.workspaceLabel(3, "dots"), "•")
+        compare(Logic.workspaceLabel(1, ["web"]), "web")
+        compare(Logic.workspaceLabel(2, ["web"]), "2")
+    }
+
+    function test_pick_font() {
+        compare(Logic.pickFont(["", "Inter", "Roboto"], ["Arial", "Roboto"]), "Roboto")
+        compare(Logic.pickFont(["Mine", "Inter"], ["Inter", "Mine"]), "Mine")
+        compare(Logic.pickFont(["", "Inter"], []), "Inter")
+    }
+
+    function test_any_top_bar() {
+        const other = { "DP-1": { levels: {
+            "2": [{ namespace: "earbud-island", x: 640, y: 0, w: 640, h: 50 },
+                { namespace: "wallpaper", x: 0, y: 0, w: 1920, h: 1080 },
+                { namespace: "ags-bar", x: 0, y: 4, w: 1900, h: 40 }]
+        } } }
+        compare(Logic.barCenterFromLayers(JSON.stringify(other), "DP-1"), 24)
+        other["DP-1"].levels["2"].pop()
+        compare(Logic.barCenterFromLayers(JSON.stringify(other), "DP-1"), null)
+    }
+
+    function test_month_grid_week_start() {
+        // January 2027 begins on a Friday.
+        compare(Logic.monthGrid(2027, 0).leading, 4)
+        compare(Logic.monthGrid(2027, 0, 1).leading, 4)
+        compare(Logic.monthGrid(2027, 0, 0).leading, 5)
+        compare(Logic.monthGrid(2027, 0, 0).rows, 6)
     }
 
     function test_parse_lyrics() {
@@ -267,9 +305,10 @@ TestCase {
     }
 
     function test_app_names() {
-        compare(Logic.appNames([]).length, 0)
-        compare(Logic.appNames(["Discord", "Discord", "Brave input"]).join("|"), "Discord|Brave")
-        compare(Logic.appNames(["", undefined]).join("|"), "Una aplicación")
+        compare(Logic.appNames([], english).length, 0)
+        compare(Logic.appNames(["Discord", "Discord", "Brave input"], english).join("|"), "Discord|Brave")
+        compare(Logic.appNames(["", undefined], english).join("|"), "An app")
+        compare(Logic.appNames(["", undefined], spanish).join("|"), "Una aplicación")
     }
 
     function test_count_captures() {
@@ -282,10 +321,12 @@ TestCase {
     }
 
     function test_output_name() {
-        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output"), "Pantalla 3")
-        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__Speaker__sink", "Raptor Lake-P/U/H cAVS Speaker"), "Altavoces")
-        compare(Logic.outputName("alsa_output.usb-X", "Scarlett Solo"), "Scarlett Solo")
-        compare(Logic.outputName("bluez_output.AA", "Buds Speaker"), "Buds Speaker")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output", spanish), "Pantalla 3")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "HDMI Output", english), "Display")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__Speaker__sink", "Raptor Lake-P/U/H cAVS Speaker", spanish), "Altavoces")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__Headphones__sink", "cAVS Headphones", english), "Wired headphones")
+        compare(Logic.outputName("alsa_output.usb-X", "Scarlett Solo", english), "Scarlett Solo")
+        compare(Logic.outputName("bluez_output.AA", "Buds Speaker", english), "Buds Speaker")
     }
 
     function test_sort_networks() {
@@ -302,34 +343,127 @@ TestCase {
         same(Logic.monthGrid(2026, 7), { leading: 5, rows: 6 })
     }
 
+    function test_turn_page() {
+        const still = { upper: 0, lower: 0, lift: 0, to: 0 }
+        const forward = Logic.turnPage(still, 1)
+        same(forward, { upper: 0, lower: 1, lift: 0, to: 1 })
+        same(Logic.turnPage(still, -1), { upper: -1, lower: 0, lift: 1, to: 0 })
+        same(Logic.turnPage(still, 0), still)
+        // At rest after a turn, the next one starts from the page in sight.
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 1, to: 1 }, 2), { upper: 1, lower: 2, lift: 0, to: 1 })
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 1, to: 1 }, 0), { upper: 0, lower: 1, lift: 1, to: 0 })
+        // Again before half way: the month still covered is replaced.
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 0.3, to: 1 }, 2), { upper: 0, lower: 2, lift: 0.3, to: 1 })
+        // Past half way the next page starts to turn.
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 0.7, to: 1 }, 2), { upper: 1, lower: 2, lift: 0, to: 1 })
+        // Changing one's mind brings the same page back, without a jump.
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 0.3, to: 1 }, 0), { upper: 0, lower: 1, lift: 0.3, to: 0 })
+        same(Logic.turnPage({ upper: -1, lower: 0, lift: 0.6, to: 0 }, -2), { upper: -2, lower: 0, lift: 0.6, to: 0 })
+        // Whatever the presses, it heads to the month asked for and the
+        // earlier month stays on top.
+        let pages = still
+        for (const [target, lift] of [[1, 0.2], [2, 0.8], [3, 0.4], [1, 0.1], [0, 0.6], [-4, 0.5], [0, 0.9], [2, 0.3]]) {
+            pages = Logic.turnPage(pages, target)
+            compare(pages.to === 1 ? pages.lower : pages.upper, target)
+            verify(pages.upper < pages.lower)
+            pages = Object.assign({}, pages, { lift: lift })
+        }
+    }
+
+    function test_page_edge() {
+        compare(Logic.pageEdge(240, 0), 240)
+        fuzzyCompare(Logic.pageEdge(240, 90), 0, 0.001)
+        verify(Logic.pageEdge(240, 30) < 240)
+    }
+
     function test_parse_earbuds() {
         const report = Logic.parseEarbuds('{"left":{"level":80,"charging":false,"place":"ear"},"right":{"level":140},"case":{"level":60,"charging":true,"at":1700000000},"noise":"ambient"}')
-        same(report.left, { level: 80, charging: false, place: "ear", at: 0 })
-        same(report.right, { level: 100, charging: false, place: "", at: 0 })
-        same(report["case"], { level: 60, charging: true, place: "", at: 1700000000 })
+        same(report.left, { level: 80, charging: false, place: "ear", at: 0, open: false })
+        same(report.right, { level: 100, charging: false, place: "", at: 0, open: false })
+        same(report["case"], { level: 60, charging: true, place: "", at: 1700000000, open: false })
+        compare(Logic.parseEarbuds('{"left":{"level":5},"case":{"level":60,"open":true}}')["case"].open, true)
         compare(report.noise, "ambient")
         compare(Logic.parseEarbuds('{"left":{"level":5},"noise":"x"}')["case"].level, -1)
         for (const bad of ["", "null", "[]", "{}", "{\"left\":", '{"noise":"off"}'])
             compare(Logic.parseEarbuds(bad), null, bad)
     }
 
+    // The texts as written, with their arguments in place.
+    function tr(text, ...args) {
+        return args.reduce((result, value, index) => result.replace("%" + (index + 1), value), text)
+    }
+
     function test_earbuds_status() {
         const at = (place, charging) => ({ place: place, charging: charging === true })
-        compare(Logic.earbudsStatus(at("ear"), at("ear")), "Puestos")
-        compare(Logic.earbudsStatus(at("ear"), at("case")), "Solo el izquierdo puesto")
-        compare(Logic.earbudsStatus(at("out"), at("ear")), "Solo el derecho puesto")
-        compare(Logic.earbudsStatus(at("case", true), at("case")), "Cargando en la caja")
-        compare(Logic.earbudsStatus(at("case"), at("case")), "En la caja")
-        compare(Logic.earbudsStatus(at("out"), at("case")), "Sin poner")
-        compare(Logic.earbudsStatus(at(""), at("")), "Conectados")
+        compare(Logic.earbudsStatus(at("ear"), at("ear"), tr), "In your ears")
+        compare(Logic.earbudsStatus(at("ear"), at("case"), tr), "Only the left one on")
+        compare(Logic.earbudsStatus(at("out"), at("ear"), tr), "Only the right one on")
+        compare(Logic.earbudsStatus(at("case", true), at("case"), tr), "Charging in the case")
+        compare(Logic.earbudsStatus(at("case"), at("case"), tr), "In the case")
+        compare(Logic.earbudsStatus(at("out"), at("case"), tr), "Not worn")
+        compare(Logic.earbudsStatus(at(""), at(""), tr), "Connected")
+    }
+
+    function test_earbud_brand() {
+        compare(Logic.earbudBrand("realme Buds Air6 Pro").noise, true)
+        compare(Logic.earbudBrand("OPPO Enco X2").noise, false)
+        compare(Logic.earbudBrand("AirPods Pro"), null)
+        compare(Logic.earbudBrand(""), null)
+    }
+
+    function test_audio_kind_data() {
+        return [
+            { icon: "audio-headset", name: "realme Buds Air6 Pro", kind: "earbuds" },
+            { icon: "audio-headphones", name: "AirPods Pro", kind: "earbuds" },
+            { icon: "audio-headset", name: "Galaxy Buds2 Pro (A1B2)", kind: "earbuds" },
+            { icon: "audio-headset", name: "WF-1000XM5", kind: "earbuds" },
+            { icon: "audio-headset", name: "WH-1000XM4", kind: "headphones" },
+            { icon: "audio-headphones", name: "Bose QC45", kind: "headphones" },
+            { icon: "audio-card", name: "Salon", kind: "speaker" },
+            { icon: "audio-headset", name: "JBL Flip 6", kind: "speaker" },
+            { icon: "", name: "", kind: "headphones" }
+        ]
+    }
+    function test_audio_kind(data) {
+        compare(Logic.audioKind(data.icon, data.name), data.kind)
+    }
+
+    function test_earbud_stage() {
+        const apart = Logic.earbudStage(0, 0)
+        same(apart.box, { x: 0, size: 94 })
+        same(apart.readings, { left: -125, "case": 0, right: 125 })
+        // One in: the case moves to its side and the other bud stays on its own.
+        const one = Logic.earbudStage(1, 0), other = Logic.earbudStage(0, 1)
+        verify(one.box.x < 0 && one.right.x > 0)
+        compare(other.box.x, -one.box.x)
+        compare(other.left.x, -one.right.x)
+        // Both in: the case alone, in the middle.
+        compare(Logic.earbudStage(1, 1).box.x, 0)
+        // Readings never cross or touch, whatever the trip.
+        for (let left = 0; left <= 1; left += 0.1) {
+            for (let right = 0; right <= 1; right += 0.1) {
+                const at = Logic.earbudStage(left, right).readings
+                verify(at["case"] - at.left >= 75 && at.right - at["case"] >= 75, left + " " + right)
+            }
+        }
+    }
+
+    function test_dock_path() {
+        same(Logic.dockPath(0), { raised: 0, across: 0, down: 0 })
+        same(Logic.dockPath(1), { raised: 1, across: 1, down: 1 })
+        // It only goes down once it is right over its well.
+        for (let progress = 0; progress <= 1; progress += 0.05) {
+            const path = Logic.dockPath(progress)
+            verify(path.down === 0 || path.across === 1 && path.raised === 1, progress)
+        }
     }
 
     function test_format_ago() {
-        compare(Logic.formatAgo(30), "")
-        compare(Logic.formatAgo(300), "hace 5 min")
-        compare(Logic.formatAgo(7300), "hace 2 h")
-        compare(Logic.formatAgo(200000), "hace 2 d")
-        compare(Logic.formatAgo(NaN), "")
+        compare(Logic.formatAgo(30, tr), "")
+        compare(Logic.formatAgo(300, tr), "5 min ago")
+        compare(Logic.formatAgo(7300, tr), "2 h ago")
+        compare(Logic.formatAgo(200000, tr), "2 d ago")
+        compare(Logic.formatAgo(NaN, tr), "")
     }
 
     function test_lyric_index_from() {
@@ -366,5 +500,11 @@ TestCase {
         compare(Logic.lowBatteryStep(9, 20), 10)
         compare(Logic.lowBatteryStep(5, 10), 0)
         compare(Logic.lowBatteryStep(-1, 100), 0)
+    }
+
+    function test_keep_order() {
+        compare(Logic.keepOrder(["a", "b", "c"], ["c", "d", "a"]), ["a", "c", "d"])
+        compare(Logic.keepOrder([], ["b", "a"]), ["b", "a"])
+        compare(Logic.keepOrder(["a"], []), [])
     }
 }

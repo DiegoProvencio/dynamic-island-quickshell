@@ -60,7 +60,8 @@ Item {
                 Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
                 Accessible.role: Accessible.Button
-                Accessible.name: "Espacio " + workspace + (empty ? ", vacío" : ": " + apps.map(app => app.name).join(", "))
+                Accessible.name: empty ? overview.shell.tr("Workspace %1, empty", workspace)
+                    : overview.shell.tr("Workspace %1: %2", workspace, apps.map(app => app.name).join(", "))
 
                 Text {
                     x: 12
@@ -70,7 +71,7 @@ Item {
                     color: tile.ink
                     visible: !tile.flying
                     opacity: tile.current ? 1 : overview.shell.workspaceInkAlpha(tile.workspace)
-                    font.family: "Noto Sans CJK JP"
+                    font.family: overview.shell.labelFont
                     font.pixelSize: Tokens.text.heading
                     font.weight: Font.Bold
                 }

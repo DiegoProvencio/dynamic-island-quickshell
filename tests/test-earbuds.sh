@@ -43,18 +43,18 @@ frames += earbuds.split_frames(rest + noise[5:])[0]
 for command, payload in frames:
     check(f"{command:#x} is understood", earbuds.apply(state, command, payload), True)
 bud = {"place": "ear", "level": 80, "charging": False}
-check("state", state, {"left": bud, "right": bud, "noise": "ambient"})
+check("state", state, {"left": bud, "right": bud, "case": {"open": False, "charging": False}, "noise": "ambient"})
 
 # In the open case: each with its own level, charging.
 earbuds.apply(state, 0x8109, bytes((0, 2, 1, 0, 2, 1)))
 earbuds.apply(state, 0x8106, bytes((0, 3, 1, 0x80 | 45, 2, 60, 3, 0x80 | 90)))
 check("left", state["left"], {"place": "case", "level": 45, "charging": True})
 check("right", state["right"], {"place": "out", "level": 60, "charging": False})
-check("case", (state["case"]["level"], state["case"]["charging"]), (90, True))
+check("open case", (state["case"]["level"], state["case"]["charging"], state["case"]["open"]), (90, True, True))
 check("case time", abs(state["case"]["at"] - time.time()) < 5, True)
 # Closing the lid keeps the case's last reading.
 earbuds.apply(state, 0x8106, bytes((0, 3, 1, 46, 2, 60, 3, 0)))
-check("closed case", state["case"]["level"], 90)
+check("closed case", (state["case"]["level"], state["case"]["charging"], state["case"]["open"]), (90, False, False))
 
 # Noise: each mode, and cancelling at the strength it last had.
 check("default strength", earbuds.noise_payload({}, "cancel"), bytes((1, 1, 8)))

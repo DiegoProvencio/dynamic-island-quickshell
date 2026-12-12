@@ -37,7 +37,7 @@ Scope {
     // Backlight device under /sys/class/backlight, "" without one.
     property string backlightDevice: ""
     property real lastBrightness: -1
-    // Level waiting for brightnessctl, -1 when none.
+    // Level waiting for the last change to end, -1 when none.
     property real pendingBrightness: -1
     // Lowest threshold already warned about (100: none) while discharging.
     property int batteryWarned: 100
@@ -88,8 +88,8 @@ Scope {
     function flushBrightness() {
         if (pendingBrightness < 0)
             return
-        brightnessProcess.command = ["brightnessctl", "-q", "-d", backlightDevice, "set",
-            Math.round(pendingBrightness * 100) + "%"]
+        brightnessProcess.command = [Quickshell.shellDir + "/scripts/set-brightness.sh", backlightDevice,
+            String(Math.round(pendingBrightness * 100))]
         pendingBrightness = -1
         brightnessProcess.running = true
     }
@@ -145,7 +145,8 @@ Scope {
     Process {
         id: backlightFinder
         running: true
-        command: ["sh", "-c", "ls /sys/class/backlight 2>/dev/null | head -n 1"]
+        // With two graphics cards, the one that drives the laptop's panel.
+        command: ["sh", "-c", "cd /sys/class/backlight 2>/dev/null && ls | grep -m1 -E '^(intel|amdgpu|apple)' || ls /sys/class/backlight 2>/dev/null | head -n 1"]
         stdout: StdioCollector {
             onStreamFinished: controller.backlightDevice = text.trim()
         }

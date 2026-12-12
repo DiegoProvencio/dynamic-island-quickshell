@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Bluetooth
 import QtQuick
 import "logic.js" as Logic
 
@@ -21,19 +22,27 @@ Scope {
     // The lower bud crossed 20 % (or 10 %, `critical`).
     signal batteryLow(int level, bool critical)
 
-    readonly property bool vendor: /^(realme|oppo|oneplus)\b/i.test(name)
+    readonly property var brand: Logic.earbudBrand(name)
     // Each piece reports for itself. Assumed from the name until the link
     // fails, so the panel opens at its final size.
-    readonly property bool detailed: linkAllowed && vendor && !unanswered
-    readonly property bool noiseSupported: detailed && /^realme\b/i.test(name)
+    readonly property bool detailed: linkAllowed && brand !== null && !unanswered
+    readonly property bool noiseSupported: detailed && brand.noise
     property bool unanswered: false
+    // What it is, to draw it: "earbuds", "headphones" or "speaker".
+    readonly property string kind: detailed ? "earbuds" : Logic.audioKind(
+        Bluetooth.devices.values.find(device => device.address === address)?.icon ?? "", name)
 
     property var report: null
+    // `report` comes from the link open now. Until its first one arrives the
+    // last known is shown, and what changed meanwhile was not seen happening.
+    property bool live: false
     readonly property var unknownPart: ({ level: -1, charging: false, place: "", at: 0 })
     readonly property var plainPart: ({ level: level, charging: false, place: "", at: 0 })
     readonly property var left: report?.left ?? plainPart
     readonly property var right: report?.right ?? plainPart
     readonly property var box: report?.["case"] ?? unknownPart
+    // Only as told by the link open now: an old report says nothing of the lid.
+    readonly property bool lidOpen: live && box.open
     readonly property int lowest: {
         const levels = [left.level, right.level].filter(value => value >= 0)
         // With the link closed the report ages and only BlueZ's level moves.
@@ -41,7 +50,6 @@ Scope {
             levels.push(level)
         return levels.length > 0 ? Math.min(...levels) : -1
     }
-    readonly property string status: Logic.earbudsStatus(left, right)
 
     // The noise mode just asked for, until the earbuds confirm theirs.
     property string noiseAsked: ""
@@ -85,12 +93,14 @@ Scope {
         id: link
         command: [Quickshell.shellDir + "/scripts/earbuds.py", controller.address, controller.name]
         stdinEnabled: true
+        onRunningChanged: controller.live = false
         stdout: SplitParser {
             onRead: line => {
                 const report = Logic.parseEarbuds(line)
                 if (!report)
                     return
                 controller.report = report
+                controller.live = true
                 if (report.noise === controller.noiseAsked)
                     controller.noiseAsked = ""
             }

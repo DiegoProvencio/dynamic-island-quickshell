@@ -1,87 +1,177 @@
 #!/usr/bin/env bash
-# Read-only dependency check for island-shell.
-# Prints one OK / FALTA / OPCIONAL line per item. Exits 1 if a required item
-# is missing, 0 otherwise. Nothing is installed, changed or started.
+# Checks what the island finds on this machine, and what it is missing for.
+# Read-only: it installs, changes and starts nothing. Exits 1 if something it
+# cannot run without is missing, 0 otherwise.
 set -u
 
-missing=0
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+# The oldest Quickshell with everything the island imports.
+needs_quickshell=0.3.0
 
-ok()       { printf 'OK        %s\n' "$1"; }
-falta()    { printf 'FALTA     %s\n' "$1"; missing=1; }
-opcional() { printf 'OPCIONAL  %s\n' "$1"; }
+missing=()
+absent=()
 
-# require_cmd NAME: a command the shell cannot work without.
-require_cmd() {
-    if command -v "$1" >/dev/null 2>&1; then ok "$1"; else falta "$1"; fi
-}
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    green=$'\e[32m' red=$'\e[31m' dim=$'\e[2m' bold=$'\e[1m' plain=$'\e[0m'
+else
+    green= red= dim= bold= plain=
+fi
 
-# optional_cmd NAME: a command that only enables a feature.
-optional_cmd() {
-    if command -v "$1" >/dev/null 2>&1; then ok "$1"; else opcional "$1"; fi
-}
+title() { printf '\n%s%s%s\n' "$bold" "$1" "$plain"; }
+found() { printf '  %sok%s        %-18s %s%s%s\n' "$green" "$plain" "$1" "$dim" "$2" "$plain"; }
 
-# check_path KIND LABEL PATH: KIND is "required" or "optional".
-check_path() {
-    local kind=$1 label=$2 path=$3
-    if [[ -e "$path" ]]; then
-        ok "$label"
-    elif [[ "$kind" == required ]]; then
-        falta "$label ($path)"
+# lacking KIND KEY LABEL PURPOSE: the line of something missing.
+lacking() {
+    local kind=$1 key=$2 label=$3 purpose=$4
+    if [[ $kind == required ]]; then
+        printf '  %sMISSING%s   %-18s %s\n' "$red" "$plain" "$label" "$purpose"
+        missing+=("$key")
     else
-        opcional "$label ($path)"
+        printf '  %soptional%s  %-18s %s\n' "$dim" "$plain" "$label" "$purpose"
+        absent+=("$key")
     fi
 }
 
-echo "Comandos requeridos"
-require_cmd qs
-require_cmd bluetoothctl
-require_cmd cava
-require_cmd matugen
-if command -v magick >/dev/null 2>&1; then
-    ok "magick"
-elif command -v convert >/dev/null 2>&1; then
-    ok "convert (ImageMagick 6; magick no está)"
-else
-    falta "magick o convert (ImageMagick)"
+# command_for KIND KEY PURPOSE NAME…: satisfied by the first NAME installed.
+command_for() {
+    local kind=$1 key=$2 purpose=$3 name
+    shift 3
+    for name in "$@"; do
+        command -v "$name" >/dev/null 2>&1 || continue
+        found "$name" "$purpose"
+        return
+    done
+    lacking "$kind" "$key" "$1" "$purpose"
+}
+
+module_for() {
+    local key=$1 path=$2 label=$3 purpose=$4
+    if [[ -n "$modules" && -e "$modules/$path" ]]; then
+        found "$label" "$purpose"
+    else
+        lacking required "$key" "$label" "$purpose"
+    fi
+}
+
+font_for() {
+    local key=$1 name=$2 purpose=$3
+    if grep -Fxq -- "$name" <<< "$families"; then
+        found "$name" "$purpose"
+    else
+        lacking optional "$key" "$name" "$purpose"
+    fi
+}
+
+title "Needed to run"
+command_for required quickshell "the shell itself" qs quickshell
+if command -v qs >/dev/null 2>&1; then
+    version=$(qs --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1)
+    if [[ -n "$version" && $(printf '%s\n%s\n' "$needs_quickshell" "$version" | sort -V | head -n 1) != "$needs_quickshell" ]]; then
+        lacking required quickshell "qs $version" "too old: $needs_quickshell or newer is needed"
+    fi
 fi
-require_cmd python3
-require_cmd curl
-require_cmd hyprctl
+modules=$("$root/tests/qt-tool.sh" qml) || modules=
+module_for qt5compat Qt5Compat/GraphicalEffects "Qt5Compat" "shadows and masks"
+module_for quickshell Quickshell/Networking "Quickshell modules" "Wi-Fi, Bluetooth, sound, battery"
+command_for required python3 "lyrics, cover colours, earbuds" python3
+command_for required bash "the helper scripts" bash
 
-echo
-echo "Comandos opcionales"
-optional_cmd swaync-client
-optional_cmd hyprsunset
-optional_cmd brightnessctl
-optional_cmd pw-play
-optional_cmd systemd-inhibit
-optional_cmd busctl
-optional_cmd timeout
+title "Compositor"
+if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    found "Hyprland" "workspaces, gestures, full screen"
+else
+    printf '  %snote%s      %-18s %s\n' "$dim" "$plain" "no Hyprland here" "it runs, without workspaces: it rests on the clock"
+fi
 
-echo
-echo "Archivos, fuentes y módulos QML"
-check_path optional "Sonido de aviso" /usr/share/sounds/freedesktop/stereo/complete.oga
-check_path required "Módulo QML Qt5Compat/GraphicalEffects" /usr/lib/qt6/qml/Qt5Compat/GraphicalEffects
-check_path required "Módulo QML Quickshell" /usr/lib/qt6/qml/Quickshell
-check_path optional "Colores de Matugen" "${HOME}/.config/waybar/colors.css"
-check_path optional "Configuración de Matugen" "${HOME}/.config/matugen/config.toml"
+title "Optional: each one adds something"
+command_for optional bluez-utils "earbuds and headphones" bluetoothctl
+command_for optional cava "the spectrum in the player" cava
+command_for optional imagemagick "colours from the cover" magick convert
+command_for optional matugen "richer colours from the cover and the wallpaper" matugen
+command_for optional curl "covers that come from the web" curl
+command_for optional brightness "the brightness slider" brightnessctl busctl
+command_for optional notifications "do not disturb" swaync-client dunstctl makoctl
+command_for optional hyprsunset "night light" hyprsunset
+command_for optional pipewire-audio "the timer's sound" pw-play paplay ogg123 mpv
+command_for optional systemd "keeping the screen awake" systemd-inhibit
+command_for optional systemd "lyrics in step with the player" busctl
 
+title "Fonts"
 if command -v fc-list >/dev/null 2>&1; then
     families=$(fc-list : family 2>/dev/null | tr ',' '\n')
-    for font in "Inter" "Noto Sans CJK JP"; do
-        if grep -Fxq -- "$font" <<< "$families"; then
-            ok "Fuente $font"
-        else
-            opcional "Fuente $font (se usará una de respaldo)"
-        fi
-    done
+    font_for inter "Inter" "the interface; another one stands in"
+    font_for noto-cjk "Noto Sans CJK JP" 'only for "workspaceLabels": "kanji"'
 else
-    opcional "Fuentes Inter y Noto Sans CJK JP (falta fc-list para comprobarlas)"
+    printf '  %snote%s      %s\n' "$dim" "$plain" "fc-list is not installed: fonts not checked"
 fi
 
-if (( missing )); then
-    echo
-    echo "Faltan dependencias requeridas." >&2
+# ── How to install what is missing ──────────────────────────────────────────
+distribution=$(. /etc/os-release 2>/dev/null; printf '%s %s' "${ID:-}" "${ID_LIKE:-}")
+case " $distribution " in
+    *" arch "*) family=arch install="sudo pacman -S --needed" ;;
+    *" fedora "* | *" rhel "*) family=fedora install="sudo dnf install" ;;
+    *" debian "* | *" ubuntu "*) family=debian install="sudo apt install" ;;
+    *" nixos "*) family=nix install="nix-shell -p" ;;
+    *) family= install= ;;
+esac
+
+# package KEY: its package in this distribution; "@…" is a note, not a package.
+package() {
+    case $family:$1 in
+        arch:quickshell | nix:quickshell) echo quickshell ;;
+        *:quickshell) echo "@quickshell: see https://quickshell.org/docs/guide/install-setup" ;;
+        arch:qt5compat) echo qt6-5compat ;;
+        fedora:qt5compat) echo qt6-qt5compat ;;
+        debian:qt5compat) echo qml6-module-qt5compat-graphicaleffects ;;
+        nix:qt5compat) echo qt6.qt5compat ;;
+        arch:python3) echo python ;;
+        arch:bluez-utils) echo bluez-utils ;;
+        *:bluez-utils) echo bluez ;;
+        fedora:imagemagick) echo ImageMagick ;;
+        arch:matugen | nix:matugen) echo matugen ;;
+        *:matugen) echo "@matugen: see https://github.com/InioX/matugen" ;;
+        *:brightness) echo brightnessctl ;;
+        *:notifications) echo "@do not disturb needs SwayNC, dunst or mako" ;;
+        arch:hyprsunset | nix:hyprsunset) echo hyprsunset ;;
+        *:hyprsunset) echo "@hyprsunset: see https://github.com/hyprwm/hyprsunset" ;;
+        arch:pipewire-audio) echo pipewire-audio ;;
+        fedora:pipewire-audio) echo pipewire-utils ;;
+        debian:pipewire-audio) echo pipewire-bin ;;
+        nix:pipewire-audio) echo pipewire ;;
+        *:systemd) ;;
+        arch:inter) echo inter-font ;;
+        fedora:inter) echo rsms-inter-fonts ;;
+        debian:inter) echo fonts-inter ;;
+        arch:noto-cjk) echo noto-fonts-cjk ;;
+        fedora:noto-cjk) echo google-noto-sans-cjk-fonts ;;
+        debian:noto-cjk) echo fonts-noto-cjk ;;
+        nix:noto-cjk) echo noto-fonts-cjk-sans ;;
+        *) echo "$1" ;;
+    esac
+}
+
+# suggest HEADING KEY…: the command that installs them, and what has no package.
+suggest() {
+    local heading=$1 key name packages=() notes=()
+    shift
+    while IFS= read -r key; do
+        name=$(package "$key")
+        case $name in
+            "") ;;
+            @*) notes+=("${name#@}") ;;
+            *) packages+=("$name") ;;
+        esac
+    done < <(printf '%s\n' "$@" | sort -u)
+    (( ${#packages[@]} + ${#notes[@]} )) || return 0
+    printf '\n%s\n' "$heading"
+    (( ${#packages[@]} )) && printf '  %s\n' "${install:+$install }${packages[*]}"
+    (( ${#notes[@]} )) && printf '  %s\n' "${notes[@]}"
+    return 0
+}
+
+(( ${#absent[@]} )) && suggest "To get everything:" "${absent[@]}"
+if (( ${#missing[@]} )); then
+    suggest "${red}The island cannot run yet.${plain} Install:" "${missing[@]}"
     exit 1
 fi
-exit 0
+printf '\n%sReady.%s\n' "$green" "$plain"

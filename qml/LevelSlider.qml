@@ -17,7 +17,11 @@ Item {
     readonly property color fillColor: shell.tideTheme ? "white" : shell.themePrimary
     readonly property color iconColor: shell.tideTheme ? "#2c2c2e" : shell.themeSurfaceLow
 
-    readonly property real position: Math.max(0, Math.min(1, mouse.pressed ? dragValue : value))
+    // Let go, it stays where it was left until the system says the same.
+    readonly property bool held: mouse.pressed || landing.running
+    readonly property real position: Math.max(0, Math.min(1, held ? dragValue : value))
+    onValueChanged: if (landing.running && Math.abs(value - dragValue) < 0.015) landing.stop()
+    Timer { id: landing; interval: 500 }
 
     signal moved(real value)
     signal iconClicked()
@@ -44,8 +48,8 @@ Item {
         antialiasing: true
         color: slider.fillColor
         opacity: slider.dimmed ? 0.45 : 0.94
-        Behavior on width { enabled: !mouse.pressed; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: 160 } }
+        Behavior on width { enabled: !mouse.pressed; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
     }
 
     IslandIcon {
@@ -61,9 +65,10 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
-        text: Math.round(slider.position * 100) + " %"
+        text: slider.shell.tr("%1%", Math.round(slider.position * 100))
         // Flips once the fill reaches the label.
         color: slider.position > 0.9 ? slider.iconColor : slider.foreground
+        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
         font.family: slider.shell.uiFont
         font.pixelSize: Tokens.text.label
         font.weight: Font.DemiBold
@@ -99,7 +104,12 @@ Item {
             onIcon = false
             update(event.x)
         }
-        onReleased: if (onIcon) slider.iconClicked()
+        onReleased: {
+            if (onIcon)
+                slider.iconClicked()
+            else
+                landing.restart()
+        }
         onWheel: (wheel) => {
             if (wheel.angleDelta.y === 0)
                 return

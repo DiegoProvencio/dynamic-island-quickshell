@@ -2,7 +2,7 @@
 set -u -o pipefail
 
 art_url="${1:-}"
-colors_css="${HOME:-}/.config/waybar/colors.css"
+colors_css="${ISLAND_COLORS_CSS:-${HOME:-}/.config/waybar/colors.css}"
 fallback=$(sed -nE 's/^[[:space:]]*@define-color primary (#[[:xdigit:]]{6});.*/\1/p' "$colors_css" 2>/dev/null | head -n 1)
 [[ "$fallback" =~ ^#[0-9a-fA-F]{6}$ ]] || fallback="#756b88"
 # Exit status when the theme colour is printed instead of the cover's: 0 by

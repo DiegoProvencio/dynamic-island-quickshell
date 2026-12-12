@@ -2,7 +2,9 @@ import QtQuick
 import "tokens.js" as Tokens
 
 // A row in the control centre's lists: something to pick (`selected` marks the
-// one in use) with, on the right, a button, a padlock or the tick.
+// one in use) with, on the right, a button, a padlock or the tick. `prominent`
+// makes it the card that heads a page with what is in use; what is put in it
+// goes below, `extra` tall.
 Rectangle {
     id: option
 
@@ -17,16 +19,22 @@ Rectangle {
     property string action: ""
     // Connecting or the like: the row pulses and takes no clicks.
     property bool busy: false
+    property bool prominent: false
+    property real extra: 0
+    default property alias content: below.data
+    // Nothing happens on a click.
+    property bool inert: false
     readonly property color ink: shell.themeOnSurface
     readonly property color accent: shell.toneFor(Tokens.tone.blue)
 
     signal clicked()
     signal actionClicked()
 
-    implicitHeight: 48
-    radius: 16
+    readonly property real rowHeight: prominent ? 62 : 48
+    implicitHeight: rowHeight + extra
+    radius: prominent ? Tokens.radius.tile : 16
     antialiasing: true
-    color: Qt.rgba(ink.r, ink.g, ink.b, mouse.pressed ? 0.15 : mouse.containsMouse ? 0.1 : selected ? 0.07 : 0)
+    color: Qt.rgba(ink.r, ink.g, ink.b, (mouse.pressed ? 0.15 : mouse.containsMouse ? 0.1 : prominent ? 0.08 : 0))
     Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
 
     Accessible.role: Accessible.Button
@@ -37,40 +45,42 @@ Rectangle {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
-        enabled: !option.busy
+        enabled: !option.busy && !option.inert
         cursorShape: Qt.PointingHandCursor
         onClicked: option.clicked()
     }
 
     Item {
-        id: content
-        anchors.fill: parent
+        id: row
+        width: parent.width
+        height: option.rowHeight
         SequentialAnimation on opacity {
             running: option.busy
             loops: Animation.Infinite
-            onRunningChanged: if (!running) content.opacity = 1
+            onRunningChanged: if (!running) row.opacity = 1
             NumberAnimation { to: 0.45; duration: 600; easing.type: Easing.InOutSine }
             NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutSine }
         }
 
         Rectangle {
             id: chip
-            x: 8
+            // In one column with the card's, whatever their size.
+            x: 30 - width / 2
             anchors.verticalCenter: parent.verticalCenter
-            width: 32; height: 32; radius: 16
+            width: option.prominent ? 38 : 32; height: width; radius: width / 2
             antialiasing: true
             color: option.selected ? option.accent : Qt.rgba(option.ink.r, option.ink.g, option.ink.b, 0.1)
             Behavior on color { ColorAnimation { duration: Tokens.time.base } }
             IslandIcon {
                 anchors.centerIn: parent
                 name: option.icon
-                size: 17
+                size: option.prominent ? 19 : 17
                 color: option.selected ? (option.shell.tideTheme ? "white" : option.shell.themeSurfaceLow) : option.ink
             }
         }
         Column {
-            anchors.left: chip.right
-            anchors.leftMargin: 11
+            anchors.left: parent.left
+            anchors.leftMargin: 60
             anchors.right: trailing.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
@@ -100,7 +110,7 @@ Rectangle {
         Row {
             id: trailing
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             IslandIcon {
@@ -127,5 +137,13 @@ Rectangle {
                 color: option.accent
             }
         }
+    }
+
+    Item {
+        id: below
+        x: 11
+        anchors.top: row.bottom
+        width: parent.width - 2 * x
+        height: option.extra
     }
 }

@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 
-// Waybar's "hyprland/workspaces#kanji" look: kanji labels in the outline
+// The look of Waybar's workspaces: their labels (`workspaceLabels`) in the outline
 // colour, the focused one on a primary_fixed pill. Unlike Waybar the pill is a
 // single highlight that flows between workspaces like a drop: the edge that
 // leads runs ahead and the other catches up. Sizes are Waybar's (33 px active,
@@ -139,7 +139,7 @@ Item {
                 color: slot.current ? (row.special ? row.shell.specialAccentText : row.shell.waybarActiveText)
                     : slotHover.containsMouse ? row.shell.waybarPrimary : row.shell.waybarOutline
                 Behavior on color { ColorAnimation { duration: 200 } }
-                font.family: "Noto Sans CJK JP"
+                font.family: row.shell.labelFont
                 font.pixelSize: Math.round(13 * row.unit)
                 font.weight: Font.Bold
             }

@@ -32,8 +32,9 @@ Rectangle {
         radius: 10
         antialiasing: true
         color: "white"
+        // Together: held at the far end, it stretches without leaving it.
         Behavior on x { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
-        Behavior on width { NumberAnimation { duration: Tokens.time.quick } }
+        Behavior on width { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
     }
     MouseArea {
         id: mouse

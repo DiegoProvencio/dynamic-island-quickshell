@@ -3,9 +3,11 @@ import Quickshell.Io
 import QtQuick
 import "config.js" as ConfigLogic
 
-// config.json (hot-reloaded) plus the settings toggled at run time. Overrides
-// live in memory: they survive reloads of the file and of the shell, not a
-// restart. Editing an overridden key in config.json drops its override.
+// The settings: the repository's config.json, the user's own on top
+// (~/.config/island-shell/config.json, with only the keys it changes) and what
+// is toggled at run time. Both files are hot-reloaded. Overrides live in
+// memory: they survive reloads of the files and of the shell, not a restart.
+// Editing an overridden key in either file drops its override.
 Scope {
     id: store
 
@@ -13,9 +15,15 @@ Scope {
     reloadableId: "islandConfig"
 
     readonly property var values: ConfigLogic.merge(fileValues, JSON.parse(state.overridesJson))
-    // Last valid content of config.json.
+    // Last valid content of the files, one over the other.
     property var fileValues: ConfigLogic.sanitize({})
-    property bool fileRead: false
+    property var shared: ({})
+    property var own: ({})
+    property bool sharedRead: false
+    property bool ownRead: false
+    readonly property bool fileRead: sharedRead && ownRead
+    readonly property string ownPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config")
+        + "/island-shell/config.json"
     property bool stateReady: false
 
     function setOverride(key, value) {
@@ -55,22 +63,54 @@ Scope {
         }
     }
 
+    // Once both have been read (or are not there), so start-up applies them in
+    // one go.
+    function adopt() {
+        if (!sharedRead || !ownRead)
+            return
+        fileValues = ConfigLogic.sanitize(ConfigLogic.layer(shared, own))
+        reconcile()
+    }
+    // The file's object, or `previous` if it is not valid JSON.
+    function parse(text, path, previous) {
+        try {
+            return JSON.parse(text)
+        } catch (error) {
+            console.warn("island: " + path + " is not valid JSON; keeping the last valid settings")
+            return previous
+        }
+    }
+
     FileView {
         path: Quickshell.shellDir + "/config.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            let parsed
-            try {
-                parsed = JSON.parse(text())
-            } catch (error) {
-                console.warn("island: config.json is not valid JSON; keeping the last valid settings")
-                return
-            }
-            store.fileValues = ConfigLogic.sanitize(parsed)
-            store.fileRead = true
-            store.reconcile()
+            store.shared = store.parse(text(), path, store.shared)
+            store.sharedRead = true
+            store.adopt()
+        }
+        onLoadFailed: {
+            store.sharedRead = true
+            store.adopt()
+        }
+    }
+    // Not there for most people. If its folder exists, creating it is noticed.
+    FileView {
+        path: store.ownPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            store.own = store.parse(text(), path, store.own)
+            store.ownRead = true
+            store.adopt()
+        }
+        onLoadFailed: {
+            store.own = {}
+            store.ownRead = true
+            store.adopt()
         }
     }
 }

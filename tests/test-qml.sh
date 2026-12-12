@@ -3,9 +3,8 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-runner=/usr/lib/qt6/bin/qmltestrunner
-if [[ ! -x "$runner" ]]; then
-    printf 'QML tests: SKIP (%s not found)\n' "$runner"
+if ! runner=$("$root/tests/qt-tool.sh" qmltestrunner); then
+    printf 'QML tests: SKIP (Qt 6 qmltestrunner not found)\n'
     exit 0
 fi
 

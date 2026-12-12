@@ -4,19 +4,24 @@ import QtQuick
 import "tokens.js" as Tokens
 import "logic.js" as Logic
 
-// Month calendar, Monday first, with only the weeks the month has (the panel
-// grows and shrinks with them). Scroll or use the arrows to change month.
+// Month calendar with only the weeks the month has (the panel grows and
+// shrinks with them). Its months are pages hung from their top edge, the
+// earlier one over the later one: going on lifts the page off the next month,
+// going back lays it down again. Scroll or use the arrows.
 Item {
     id: calendar
 
     required property var shell
 
-    property int monthOffset: 0
-    // The month sliding out and the side the new one comes from (1: right).
-    property int previousOffset: 0
-    property int direction: 1
-    property real slide: 1
-    readonly property date month: monthAt(monthOffset)
+    // The two months on the pages, as offsets from this one, and where the
+    // upper page is heading (see Logic.turnPage).
+    property var pages: ({ upper: 0, lower: 0, to: 0 })
+    // How far the upper page is turned up: 0 covers the lower one, 1 is gone.
+    property real lift: 0
+    readonly property bool turning: lift > 0 && lift < 1
+    onTurningChanged: shell.pageTurning = turning
+    Component.onDestruction: shell.pageTurning = false
+    readonly property int monthOffset: pages.to === 1 ? pages.lower : pages.upper
 
     function monthAt(offset) {
         return new Date(shell.now.getFullYear(), shell.now.getMonth() + offset, 1)
@@ -24,18 +29,28 @@ Item {
     function go(offset) {
         if (offset === monthOffset)
             return
-        previousOffset = monthOffset
-        direction = offset > monthOffset ? 1 : -1
-        monthOffset = offset
-        slideAnimation.restart()
+        turn.stop()
+        const next = Logic.turnPage(Object.assign({}, pages, { lift: lift }), offset)
+        lift = next.lift
+        pages = next
+        turn.to = next.to
+        // A page caught midway has less way to go.
+        turn.duration = Tokens.time.page * Math.max(0.5, Math.abs(next.to - next.lift))
+        turn.start()
     }
-    NumberAnimation { id: slideAnimation; target: calendar; property: "slide"; from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
+    NumberAnimation { id: turn; target: calendar; property: "lift"; easing.type: Easing.InOutSine }
 
-    function reportRows() {
-        shell.calendarRows = Logic.monthGrid(month.getFullYear(), month.getMonth()).rows
+    // Weeks the panel makes room for. It grows before the page turns, and only
+    // shrinks once nothing of the longer month is left where it will end: the
+    // page has come up past it, or down over it.
+    readonly property bool clear: turning
+        && (pages.to === 1 ? hinge.edge <= lower.height : hinge.edge >= lower.height)
+    readonly property int rows: {
+        const stays = pages.to === 1 ? lower.layout.rows : upper.layout.rows
+        return turn.running && !clear ? Math.max(upper.layout.rows, lower.layout.rows) : stays
     }
-    onMonthChanged: reportRows()
-    Component.onCompleted: reportRows()
+    onRowsChanged: shell.calendarRows = rows
+    Component.onCompleted: shell.calendarRows = rows
 
     MouseArea {
         anchors.fill: parent
@@ -50,106 +65,107 @@ Item {
     }
 
     Item {
-        id: header
+        id: hinge
         x: Tokens.space.panel
         y: 18
         width: parent.width - 2 * x
-        height: 32
+        height: parent.height - y
+        transform: Rise { shell: calendar.shell; step: 1 }
 
-        Text {
-            textFormat: Text.PlainText
-            anchors.verticalCenter: parent.verticalCenter
-            x: 6
-            text: {
-                const name = calendar.shell.formatDate(calendar.month, "MMMM yyyy")
-                return name.charAt(0).toUpperCase() + name.slice(1)
-            }
-            color: calendar.shell.themeOnSurface
-            font.family: calendar.shell.uiFont
-            font.pixelSize: Tokens.text.heading
-            font.weight: Font.DemiBold
-        }
-        Row {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-            Chip {
+        readonly property real angle: 90 * calendar.lift
+        // Both months fit on the page that turns, whatever their weeks.
+        readonly property real sheet: Math.max(upper.height, lower.height)
+        readonly property real edge: calendar.turning ? Logic.pageEdge(sheet, angle) : 0
+
+        // The later month, uncovered from below as the page lifts, and in its
+        // shade until then.
+        Item {
+            y: hinge.edge
+            width: parent.width
+            height: parent.height - y
+            clip: calendar.turning
+            visible: calendar.lift > 0
+            opacity: 0.25 + 0.75 * calendar.lift
+
+            MonthGrid {
+                id: lower
                 shell: calendar.shell
-                anchors.verticalCenter: parent.verticalCenter
-                height: 26
-                text: "Hoy"
-                label: "Volver al mes actual"
-                opacity: calendar.monthOffset !== 0 ? 1 : 0
-                enabled: calendar.monthOffset !== 0
-                visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
-                onClicked: calendar.go(0)
+                y: -hinge.edge
+                width: parent.width
+                first: calendar.monthAt(calendar.pages.lower)
             }
-            IslandButton {
-                icon: "chevronLeft"; label: "Mes anterior"
-                foreground: calendar.shell.themeOnSurface
-                onClicked: calendar.go(calendar.monthOffset - 1)
+        }
+
+        // The earlier month, on the page that turns.
+        Item {
+            width: parent.width
+            height: hinge.sheet
+            visible: calendar.lift < 1
+            transform: Rotation {
+                axis { x: 1; y: 0; z: 0 }
+                origin.x: hinge.width / 2
+                angle: hinge.angle
             }
-            IslandButton {
-                icon: "chevronRight"; label: "Mes siguiente"
-                foreground: calendar.shell.themeOnSurface
-                onClicked: calendar.go(calendar.monthOffset + 1)
+
+            // The sheet itself: it only shows while it catches the light.
+            Rectangle {
+                visible: calendar.turning
+                anchors.fill: parent
+                anchors.leftMargin: -8
+                anchors.rightMargin: -8
+                radius: Tokens.radius.tile
+                antialiasing: true
+                readonly property real light: Math.sin(hinge.angle * Math.PI / 180)
+                gradient: Gradient {
+                    GradientStop { position: 0.2; color: "transparent" }
+                    GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0.16) }
+                }
+                opacity: light
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.14)
             }
-            IslandButton {
-                icon: "sliders"; iconSize: 18
-                label: "Centro de control"
-                foreground: calendar.shell.themeOnSurface
-                onClicked: calendar.shell.openPanel("control")
+            MonthGrid {
+                id: upper
+                shell: calendar.shell
+                width: parent.width
+                first: calendar.monthAt(calendar.pages.upper)
             }
         }
     }
 
     Row {
-        id: weekdays
-        x: Tokens.space.panel
-        anchors.top: header.bottom
-        anchors.topMargin: 10
-        width: parent.width - 2 * x
-        height: 20
-        Repeater {
-            model: ["L", "M", "X", "J", "V", "S", "D"]
-            delegate: Text {
-                textFormat: Text.PlainText
-                required property string modelData
-                width: weekdays.width / 7
-                horizontalAlignment: Text.AlignHCenter
-                text: modelData
-                color: calendar.shell.themeOnSurfaceVariant
-                font.family: calendar.shell.uiFont
-                font.pixelSize: Tokens.text.caption
-                font.weight: Font.DemiBold
-            }
-        }
-    }
-
-    Item {
-        x: Tokens.space.panel
-        anchors.top: weekdays.bottom
-        anchors.topMargin: 2
-        width: weekdays.width
-        height: 6 * 36
-        clip: calendar.slide < 1
-        transform: Rise { shell: calendar.shell; step: 1 }
-
-        MonthGrid {
+        anchors.right: parent.right
+        anchors.rightMargin: Tokens.space.panel
+        y: 18
+        height: 32
+        spacing: 2
+        Chip {
             shell: calendar.shell
-            width: parent.width
-            first: calendar.month
-            x: calendar.direction * width * (1 - calendar.slide)
-            opacity: calendar.slide
+            anchors.verticalCenter: parent.verticalCenter
+            height: 26
+            text: calendar.shell.tr("Today")
+            label: calendar.shell.tr("Back to this month")
+            opacity: calendar.monthOffset !== 0 ? 1 : 0
+            enabled: calendar.monthOffset !== 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+            onClicked: calendar.go(0)
         }
-        MonthGrid {
-            shell: calendar.shell
-            width: parent.width
-            first: calendar.monthAt(calendar.previousOffset)
-            visible: calendar.slide < 1
-            x: -calendar.direction * width * calendar.slide
-            opacity: 1 - calendar.slide
+        IslandButton {
+            icon: "chevronLeft"; label: calendar.shell.tr("Previous month")
+            foreground: calendar.shell.themeOnSurface
+            onClicked: calendar.go(calendar.monthOffset - 1)
+        }
+        IslandButton {
+            icon: "chevronRight"; label: calendar.shell.tr("Next month")
+            foreground: calendar.shell.themeOnSurface
+            onClicked: calendar.go(calendar.monthOffset + 1)
+        }
+        IslandButton {
+            icon: "sliders"; iconSize: 18
+            label: calendar.shell.tr("Control centre")
+            foreground: calendar.shell.themeOnSurface
+            onClicked: calendar.shell.openPanel("control")
         }
     }
 }

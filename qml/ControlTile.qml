@@ -21,7 +21,9 @@ Rectangle {
     radius: Tokens.radius.tile
     antialiasing: true
     color: Qt.rgba(ink.r, ink.g, ink.b, body.pressed ? 0.16 : body.containsMouse ? 0.12 : 0.08)
+    scale: body.pressed ? 0.975 : 1
     Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
+    Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
     Accessible.role: Accessible.Button
     Accessible.name: title + ": " + subtitle
@@ -41,7 +43,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: 38; height: 38; radius: 19
         antialiasing: true
-        color: tile.active ? tile.shell.toneFor(Tokens.tone.blue)
+        color: tile.active ? Qt.lighter(tile.shell.toneFor(Tokens.tone.blue), chipMouse.containsMouse ? 1.1 : 1)
             : Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b, chipMouse.containsMouse ? 0.2 : 0.12)
         scale: chipMouse.pressed ? 0.9 : chipMouse.containsMouse ? 1.06 : 1
         Behavior on color { ColorAnimation { duration: Tokens.time.base } }
@@ -107,5 +109,6 @@ Rectangle {
         size: 15
         color: tile.shell.themeOnSurfaceVariant
         opacity: body.containsMouse ? 1 : 0.6
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
     }
 }

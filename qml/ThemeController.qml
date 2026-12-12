@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "config.js" as ConfigLogic
 import "logic.js" as Logic
 
 // Owns the island's colours: the theme choice ("tide" or "matugen"), the
@@ -19,9 +20,17 @@ import "logic.js" as Logic
 Scope {
     id: controller
 
-
     // The EarbudIsland configuration (config.json plus overrides).
     required property var config
+
+    // Matugen's output in GTK's format: `colorsCss` (config), or Waybar's.
+    readonly property string home: Quickshell.env("HOME") ?? ""
+    readonly property string colorsPath: ConfigLogic.expandPath(config.colorsCss, home) || home + "/.config/waybar/colors.css"
+    // The same for the scripts that work out a cover's palette.
+    readonly property var scriptEnvironment: ({
+        ISLAND_COLORS_CSS: colorsPath,
+        ISLAND_MATUGEN_CONFIG: ConfigLogic.expandPath(config.matugenConfig, home)
+    })
 
     // Emitted after a `coverAccent` change has reset the palette, so the
     // owner of the cover palette can ask for one again.
@@ -231,7 +240,7 @@ Scope {
 
     FileView {
         id: matugenSystemPalette
-        path: Quickshell.env("HOME") + "/.config/waybar/colors.css"
+        path: controller.colorsPath
         watchChanges: true
         printErrors: false
         onLoaded: controller.applySystemPalette(text())

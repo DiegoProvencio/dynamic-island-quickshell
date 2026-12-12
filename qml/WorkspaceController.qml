@@ -3,18 +3,25 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 import QtQuick
 import "logic.js" as Logic
 
 // Owns what the island knows about Hyprland's workspaces: the focused one
 // and the list the pill shows, the special workspace open on this monitor,
 // the apps on each workspace (for the overview), where Waybar's bar sits
-// (bar mode), and the dispatchers that focus a workspace or toggle a special
-// one. It shows nothing itself: EarbudIsland decides when the pill, the OSD
+// (bar mode), whether a window fills this monitor, and the dispatchers that
+// focus a workspace or toggle a special one. It shows nothing itself: EarbudIsland decides when the pill, the OSD
 // or the overview appear.
 Scope {
     id: controller
 
+    // Under another compositor there is no one to ask: no workspaces, and
+    // nothing here runs.
+    readonly property bool available: (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? "") !== ""
+
+    // "numbers", "kanji", "dots" or the labels themselves (config.json).
+    property var labels: "numbers"
 
     // Name of the island's monitor ("" while the window has no screen).
     required property string screenName
@@ -28,7 +35,6 @@ Scope {
     readonly property int workspaceId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
     readonly property var workspaceIds: Logic.workspaceIdsFor(
         Hyprland.workspaces.values.map(workspace => workspace.id), workspaceId)
-    readonly property var kanjiNumbers: ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
     // Hyprland 0.57+ with hyprland.lua takes Lua dispatchers, classic
     // configs the old syntax; Quickshell tells which one is in use.
     // Hyprland can toggle back and forth when asked for the current
@@ -43,10 +49,27 @@ Scope {
     property string specialWorkspace: ""
     readonly property bool specialOpen: specialWorkspace !== ""
 
+    // ── Full screen ─────────────────────────────────────────────────────────
+    // A window (a video, a game) fills this monitor, in its workspace or in
+    // the special one open over it. A maximised window does not count: it
+    // leaves the bar in sight, and so Hyprland's own `hasfullscreen`, true for
+    // both, is no use here.
+    readonly property bool fullscreen: {
+        if (!available)
+            return ToplevelManager.activeToplevel?.fullscreen === true
+        const monitor = Hyprland.monitors.values.find(entry => entry.name === screenName) ?? Hyprland.focusedMonitor
+        const special = specialOpen
+            ? Hyprland.workspaces.values.find(entry => entry.name === "special:" + specialWorkspace) : null
+        return [monitor?.activeWorkspace, special].some(workspace =>
+            workspace?.toplevels.values.some(window => window.wayland?.fullscreen === true) ?? false)
+    }
+
     // ── Bar mode ────────────────────────────────────────────────────────────
-    // Vertical centre of Waybar's bar in screen pixels (read from Hyprland's
-    // layer list; Waybar's margin-top 3 + height 45 until then).
+    // Vertical centre of the top bar (Waybar or another) in the compositor's
+    // pixels, read from Hyprland's layer list; a usual bar's until then.
     property real barCenterY: 25.5
+    // Looked for and not there: the island is the bar, and keeps its place.
+    property bool barMissing: false
 
     // ── Workspace overview: the apps open on each workspace ────────────────
     // Read from `hyprctl clients -j` when the overview opens and, while it is
@@ -54,9 +77,11 @@ Scope {
     property var workspaceApps: ({})
     property bool workspaceAppsReady: false
 
-    onBarModeChanged: if (barMode) barProbe.running = true
-    onOverviewOpenChanged: if (overviewOpen) clientsProbe.running = true
+    onBarModeChanged: if (barMode && available) barProbe.running = true
+    onOverviewOpenChanged: if (overviewOpen && available) clientsProbe.running = true
     Component.onCompleted: {
+        if (!available)
+            return
         specialProbe.running = true
         if (barMode)
             barProbe.running = true
@@ -65,7 +90,7 @@ Scope {
     function focusWorkspace(id) {
         // The id ends up inside Lua code for Hyprland: only plain integers.
         id = Number(id)
-        if (!Number.isInteger(id) || id <= 0)
+        if (!available || !Number.isInteger(id) || id <= 0)
             return
         const current = workspaceRequestTimer.running ? requestedWorkspace : workspaceId
         if (id === current)
@@ -75,12 +100,12 @@ Scope {
         Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.focus({ workspace = " + id + " })" : "workspace " + id)
     }
 
-    function workspaceLabel(id) { return id >= 1 && id <= 10 ? kanjiNumbers[id - 1] : String(id) }
+    function workspaceLabel(id) { return Logic.workspaceLabel(id, labels) }
 
     function toggleSpecial(name) {
         const target = Logic.specialName(name || specialWorkspace)
         // Only plain names reach the dispatcher.
-        if (!/^[A-Za-z0-9_-]+$/.test(target))
+        if (!available || !/^[A-Za-z0-9_-]+$/.test(target))
             return
         Hyprland.dispatch(Hyprland.usingLua
             ? "hl.dsp.workspace.toggle_special(\"" + target + "\")"
@@ -99,12 +124,24 @@ Scope {
             specialWorkspace = name
     }
 
-    // Finds Waybar's bar so the island is centred on it.
+    // Finds the top bar so the island is centred on it. A bar may take a
+    // moment to appear when the session starts: it is only missing for good
+    // after a second look.
+    property int barMisses: 0
     function readBarGeometry(text) {
         const center = Logic.barCenterFromLayers(text, screenName)
-        if (center !== null)
+        if (center !== null) {
+            barMisses = 0
+            barMissing = false
             barCenterY = center
+        } else if (text.trim() !== "") {
+            barMisses += 1
+            barMissing = barMisses > 1
+            if (!barMissing)
+                barRetry.restart()
+        }
     }
+    Timer { id: barRetry; interval: 4000; onTriggered: if (controller.barMode) barProbe.running = true }
 
     function readWorkspaceApps(text) {
         const apps = Logic.groupWorkspaceApps(text)
@@ -130,12 +167,12 @@ Scope {
         onExited: controller.readSpecialWorkspace(specialProbeOutput.text)
     }
 
-    // Waybar (re)opening can change its height: measure it again.
+    // A bar (re)opening can change its height: measure it again.
     Connections {
         target: Hyprland
         enabled: controller.barMode
         function onRawEvent(event) {
-            if ((event.name === "openlayer" || event.name === "closelayer") && event.data === "waybar")
+            if ((event.name === "openlayer" || event.name === "closelayer") && event.data !== "earbud-island")
                 barProbeDelay.restart()
         }
     }

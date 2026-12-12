@@ -20,6 +20,7 @@ Item {
     implicitHeight: 62
     enabled: available
     opacity: available ? 1 : 0.35
+    Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
 
     Accessible.role: Accessible.CheckBox
     Accessible.name: caption
@@ -30,8 +31,8 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: 44; height: 44; radius: 22
         antialiasing: true
-        color: toggle.active ? toggle.accent
-            : Qt.rgba(toggle.ink.r, toggle.ink.g, toggle.ink.b, mouse.containsMouse ? 0.16 : 0.09)
+        color: toggle.active ? Qt.lighter(toggle.accent, mouse.containsMouse ? 1.1 : 1)
+            : Qt.rgba(toggle.ink.r, toggle.ink.g, toggle.ink.b, mouse.pressed ? 0.2 : mouse.containsMouse ? 0.16 : 0.09)
         scale: mouse.pressed ? 0.9 : 1
         Behavior on color { ColorAnimation { duration: Tokens.time.base } }
         Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
