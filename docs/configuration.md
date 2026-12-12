@@ -58,3 +58,25 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 ## For a while only
 
 `toggleBarMode` and `toggleIdleClock` ([commands](ipc.md)) change their option until you restart the island or edit that same option in your file.
+
+## Optional programs
+
+Nothing breaks without them; `make doctor` tells which ones you have.
+
+| With | You get |
+|---|---|
+| `bluetoothctl` (BlueZ) | Earbuds and headphones |
+| `cava` | The spectrum in the player |
+| ImageMagick and `curl` | Colours from the cover, also when it comes from the web |
+| [Matugen](https://github.com/InioX/matugen) | Richer colours, from the cover and from the wallpaper |
+| NetworkManager | Wi-Fi |
+| UPower, power-profiles-daemon | Battery and power modes |
+| `brightnessctl` | The brightness slider |
+| SwayNC, dunst or mako | Do not disturb |
+| `hyprsunset` | Night light |
+| `systemd-inhibit` | Keeping the computer awake |
+| `busctl` | Lyrics in step with the player |
+| A player with MPRIS | Everything about music: Spotify, browsers, mpv… |
+| Inter, Noto Sans CJK | The intended font, and kanji for the workspaces |
+
+Lyrics come from [LRCLIB](https://lrclib.net), which receives the artist, the title, the album and the length of the song and nothing else; with [spotifast](https://github.com/crmne/spotifast), from its own cache first. `"lyrics": false` turns them off.
