@@ -151,8 +151,8 @@ Scope {
         disconnecting: root.disconnecting
         onRequested: (kind, value, muted) => root.showOsd(kind, value, muted)
         onBatteryLow: (level, critical) => {
-            root.showNotice("bolt", critical ? "Batería muy baja" : "Batería baja",
-                "Queda un " + level + " %", theme.batteryColorFor(level))
+            root.showNotice("bolt", critical ? root.tr("Battery almost empty") : root.tr("Low battery"),
+                root.tr("%1% left", level), theme.batteryColorFor(level))
         }
     }
     readonly property string backlightDevice: osd.backlightDevice
@@ -161,9 +161,10 @@ Scope {
 
     TimerController {
         id: countdown
+        tr: root.tr
         disconnecting: root.disconnecting
         onFinished: detail => {
-            root.showNotice("timer", "Tiempo cumplido", detail, theme.toneFor("#ff9f0a"), "snooze")
+            root.showNotice("timer", root.tr("Time's up"), detail, theme.toneFor("#ff9f0a"), "snooze")
             if (root.config.timerSound !== false)
                 timerSoundProcess.running = true
         }
@@ -203,6 +204,7 @@ Scope {
     readonly property SystemController system: systemState
     SystemController {
         id: systemState
+        tr: root.tr
         config: root.config
     }
 
@@ -220,8 +222,8 @@ Scope {
         onBatteryLow: (level, critical) => {
             // Their own views already say it.
             if (root.mode !== "device" && root.mode !== "details")
-                root.showNotice("earbuds", critical ? "Auriculares casi sin batería" : "Auriculares con poca batería",
-                    "Queda un " + level + " %", theme.chargeColorFor(level, false))
+                root.showNotice("earbuds", critical ? root.tr("Earbuds almost empty") : root.tr("Earbuds running low"),
+                    root.tr("%1% left", level), theme.chargeColorFor(level, false))
         }
     }
 
@@ -407,7 +409,8 @@ Scope {
     // its fold delay starts again instead of inheriting the previous panel's.
     onPanelChanged: if (autoFoldTimer.running) autoFoldTimer.restart()
     readonly property bool systemPanel: mode === "control" || mode === "calendar"
-    readonly property var uiLocale: Qt.locale("es_ES")
+    readonly property var uiLocale: Qt.locale(I18n.localeName(language, Qt.locale().name))
+    readonly property var weekdayInitials: I18n.weekdays[language]
 
     // ── Notices (timer finished, low battery, IPC messages) ────────────────
     property string noticeTitle: ""
@@ -488,7 +491,7 @@ Scope {
     // the cover plus the title when there is no line to show. Paused, the line
     // makes room for the cover, which carries the pause sign.
     readonly property bool showingLyricLine: showLyrics && currentLyric !== ""
-    readonly property string musicPillText: showingLyricLine ? currentLyric : (trackTitle || "Reproduciendo")
+    readonly property string musicPillText: showingLyricLine ? currentLyric : (trackTitle || tr("Now playing"))
     readonly property bool musicPillCover: !showingLyricLine || !displayPlaying
     readonly property real musicCoverSize: Math.round(Tokens.pill.cover * qtScale) / qtScale
     // Where the text starts beside the cover. Not `musicTextX`, which beside
@@ -611,8 +614,8 @@ Scope {
     }
 
     // What the device is called, or at least what it is.
-    readonly property string deviceLabel: deviceName || tr(earbuds.kind === "speaker" ? "Speaker"
-        : earbuds.kind === "earbuds" ? "Earbuds" : "Headphones")
+    readonly property string deviceLabel: deviceName || (earbuds.kind === "speaker" ? tr("Speaker")
+        : earbuds.kind === "earbuds" ? tr("Earbuds") : tr("Headphones"))
     // How much the ring leans so that the blade falls between its halves.
     readonly property real bladeTilt: 90 - island.disconnectEffect.lean * 180 / Math.PI
     // The ring takes a moment to get there; the blade waits for it.
@@ -2396,7 +2399,7 @@ Scope {
                                 font.features: { "tnum": 1 }
                             }
                         }
-                        TravellingText { id: travelTitle; shell: root; kind: "title"; text: root.trackTitle || "Reproduciendo" }
+                        TravellingText { id: travelTitle; shell: root; kind: "title"; text: root.trackTitle || root.tr("Now playing") }
                         TravellingText { id: travelLyric; shell: root; kind: "lyric"; text: root.currentLyric }
                         TravellingText { id: travelName; shell: root; kind: "name"; text: root.deviceLabel }
                         Repeater {

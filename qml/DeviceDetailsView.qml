@@ -183,7 +183,7 @@ Item {
                 }
                 Text {
                     textFormat: Text.PlainText
-                    text: reading.entry.level < 0 ? "—" : reading.entry.level + " %"
+                    text: reading.entry.level < 0 ? "—" : view.shell.tr("%1%", reading.entry.level)
                     color: reading.entry.level < 0 || reading.isCase && casing.ago !== "" ? view.shell.themeOnSurfaceVariant : view.shell.themeOnSurface
                     font.family: view.shell.uiFont
                     font.pixelSize: Tokens.text.title

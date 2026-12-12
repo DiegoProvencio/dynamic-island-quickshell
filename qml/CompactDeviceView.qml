@@ -130,7 +130,7 @@ ModeView {
             textFormat: Text.PlainText
             x: view.width - view.edge - Tokens.pill.text - width
             anchors.verticalCenter: parent.verticalCenter
-            text: view.buds.lowest < 0 ? "" : view.buds.lowest + " %"
+            text: view.buds.lowest < 0 ? "" : view.shell.tr("%1%", view.buds.lowest)
             color: view.buds.lowest >= 35 ? view.shell.themeOnSurface : view.shell.chargeColorFor(view.buds.lowest, false)
             font.family: view.shell.uiFont
             font.pixelSize: Tokens.text.body
