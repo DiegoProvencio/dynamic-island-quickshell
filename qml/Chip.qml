@@ -20,7 +20,7 @@ Rectangle {
     radius: height / 2
     antialiasing: true
     color: accented ? (mouse.containsMouse ? Qt.lighter(accent, 1.1) : accent)
-        : Qt.rgba(ink.r, ink.g, ink.b, mouse.containsMouse ? 0.17 : 0.09)
+        : Qt.rgba(ink.r, ink.g, ink.b, mouse.pressed ? 0.22 : mouse.containsMouse ? 0.17 : 0.09)
     scale: mouse.pressed ? 0.94 : 1
     Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
     Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }

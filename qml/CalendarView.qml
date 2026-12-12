@@ -37,15 +37,20 @@ Item {
         // A page caught midway has less way to go.
         turn.duration = Tokens.time.page * Math.max(0.5, Math.abs(next.to - next.lift))
         turn.start()
-        reportRows()
     }
     NumberAnimation { id: turn; target: calendar; property: "lift"; easing.type: Easing.InOutSine }
 
-    function reportRows() {
-        const month = monthAt(monthOffset)
-        shell.calendarRows = Logic.monthGrid(month.getFullYear(), month.getMonth(), shell.weekStart).rows
+    // Weeks the panel makes room for. It grows before the page turns, and only
+    // shrinks once nothing of the longer month is left where it will end: the
+    // page has come up past it, or down over it.
+    readonly property bool clear: turning
+        && (pages.to === 1 ? hinge.edge <= lower.height : hinge.edge >= lower.height)
+    readonly property int rows: {
+        const stays = pages.to === 1 ? lower.layout.rows : upper.layout.rows
+        return turn.running && !clear ? Math.max(upper.layout.rows, lower.layout.rows) : stays
     }
-    Component.onCompleted: reportRows()
+    onRowsChanged: shell.calendarRows = rows
+    Component.onCompleted: shell.calendarRows = rows
 
     MouseArea {
         anchors.fill: parent

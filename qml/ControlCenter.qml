@@ -20,7 +20,11 @@ Item {
     onPageChanged: if (page !== "") shownPage = page
     // 0: main page, 1: `shownPage`.
     property real depth: page !== "" ? 1 : 0
-    Behavior on depth { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on depth { NumberAnimation { duration: Tokens.time.out + Tokens.time.enter; easing.type: Easing.InOutSine } }
+    // One leaves before the other can be read, both sliding the same way
+    // and no further than the margin, where the card would cut them.
+    readonly property real gone: Math.min(1, depth / 0.46)
+    readonly property real come: Math.max(0, (depth - 0.46) / 0.54)
 
     // What a page does not scroll ends here: behind it the card would take the
     // wheel as the volume, over a list that is short or at its end.
@@ -34,8 +38,8 @@ Item {
         id: pageLoader
         width: parent.width
         height: parent.height
-        x: 70 * (1 - center.depth)
-        opacity: Math.max(0, center.depth * 1.6 - 0.6)
+        x: Tokens.space.panel * (1 - center.come)
+        opacity: center.come
         active: center.depth > 0
         // Not before it has arrived: the second click of a double one would
         // land on a row that was not there for the first.
@@ -52,8 +56,8 @@ Item {
         width: parent.width
         // Its own, also while the panel takes the height of a page.
         height: center.shell.controlHeight
-        x: -70 * center.depth
-        opacity: 1 - Math.min(1, center.depth * 1.6)
+        x: -Tokens.space.panel * center.gone
+        opacity: 1 - center.gone
         visible: opacity > 0
         enabled: center.page === ""
 

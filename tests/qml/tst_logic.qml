@@ -452,4 +452,10 @@ TestCase {
         compare(Logic.lowBatteryStep(5, 10), 0)
         compare(Logic.lowBatteryStep(-1, 100), 0)
     }
+
+    function test_keep_order() {
+        compare(Logic.keepOrder(["a", "b", "c"], ["c", "d", "a"]), ["a", "c", "d"])
+        compare(Logic.keepOrder([], ["b", "a"]), ["b", "a"])
+        compare(Logic.keepOrder(["a"], []), [])
+    }
 }
