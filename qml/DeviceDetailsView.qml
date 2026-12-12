@@ -65,6 +65,9 @@ Item {
             text: lowest < 0 || lowest >= 35 ? status
                 : lowest < 15 ? view.shell.tr("%1 · charge them soon", status) : view.shell.tr("%1 · battery low", status)
             transform: Rise { shell: view.shell; step: 1 }
+            // A bud on its way passes over it.
+            opacity: leftBud.moving || rightBud.moving ? 0.2 : 1
+            Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
         }
         Chip {
             id: release
