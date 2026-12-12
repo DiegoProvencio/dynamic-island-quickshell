@@ -208,8 +208,9 @@ Scope {
         if (clock) {
             const error = clock.position - (Number(player.position) + correction - (Date.now() - clock.at) / 1000)
             if (Math.abs(error) < 0.15) {
+                // Confirmed; a seek, a pause or a new track asks again by itself.
                 doubt = NaN
-                clockTimer.interval = 20000
+                clockTimer.interval = 60000
             } else if (Number.isNaN(doubt)) {
                 doubt = error
                 clockTimer.interval = 50

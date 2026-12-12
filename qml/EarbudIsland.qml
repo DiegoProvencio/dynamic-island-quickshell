@@ -1606,7 +1606,7 @@ Scope {
                     continue
                 }
                 root.deviceName = fields[0] || "Bluetooth audio"
-                root.battery = fields[1] || ""
+                root.battery = root.pushedBattery >= 0 ? String(root.pushedBattery) : fields[1] || ""
                 root.deviceAddress = fields[2] || ""
                 if (!initialScan && root.deviceAddress.length > 0)
                     root.announceConnection()
@@ -1661,6 +1661,14 @@ Scope {
         onTriggered: spotifastSession.reload()
     }
 
+    // BlueZ announces the level; bluetoothctl is asked only for a device that
+    // does not report it through Quickshell.
+    readonly property int pushedBattery: {
+        const device = systemState.bluetoothDevice(deviceAddress)
+        return device && device.batteryAvailable ? Math.round(device.battery * 100) : -1
+    }
+    onPushedBatteryChanged: if (pushedBattery >= 0) battery = String(pushedBattery)
+
     Process {
         id: batteryWatcher
         command: ["bluetoothctl", "info", root.deviceAddress]
@@ -1709,7 +1717,7 @@ Scope {
 
     // BlueZ signals connection changes through Quickshell.Bluetooth: the
     // watcher script runs right away and a few more times while profiles
-    // settle, then only every 15 s as a safety net. Without the service
+    // settle, then only once a minute as a safety net. Without the service
     // (no adapter) it keeps polling every 2.5 s.
     readonly property string bluetoothConnected: Bluetooth.devices.values
         .filter(device => device.connected).map(device => device.address).sort().join(",")
@@ -1728,7 +1736,7 @@ Scope {
     }
     Timer {
         id: pollTimer
-        interval: root.firstPoll || root.fastPolls > 0 || !Bluetooth.defaultAdapter ? 2500 : 15000
+        interval: root.firstPoll || root.fastPolls > 0 || !Bluetooth.defaultAdapter ? 2500 : 60000
         running: true
         repeat: false
         onTriggered: watcher.running = true
@@ -1756,7 +1764,7 @@ Scope {
     Timer {
         id: batteryTimer
         interval: 30000
-        running: root.deviceAddress.length > 0
+        running: root.deviceAddress.length > 0 && root.pushedBattery < 0
         repeat: true
         onTriggered: {
             if (!batteryWatcher.running)
@@ -2208,7 +2216,10 @@ Scope {
                 Item {
                     id: roundedContentLayer
                     anchors.fill: parent
-                    layer.enabled: true
+                    // Views keep clear of the corners once they rest. Left on,
+                    // it draws every change twice and doubles the player's cost.
+                    layer.enabled: morph.running || entranceAnimation.running || exitAnimation.running
+                        || root.swipeOffset !== 0 || katanaCut.active
                     layer.effect: OpacityMask {
                         maskSource: roundedViewportMask
                     }

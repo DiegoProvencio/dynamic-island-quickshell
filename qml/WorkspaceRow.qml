@@ -64,9 +64,11 @@ Item {
         visible: highlight.visible && (row.special || opacity > 0)
         opacity: row.special ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        // Breathes when the special workspace opens, then rests: it can stay
+        // open for hours, and breathing redraws the island at the screen's rate.
         SequentialAnimation on border.color {
-            running: row.special
-            loops: Animation.Infinite
+            running: row.special && specialHalo.visible
+            loops: 3
             ColorAnimation { to: Qt.rgba(row.shell.specialAccent.r, row.shell.specialAccent.g, row.shell.specialAccent.b, 0.35); duration: 900; easing.type: Easing.InOutSine }
             ColorAnimation { to: row.shell.specialAccent; duration: 900; easing.type: Easing.InOutSine }
         }
