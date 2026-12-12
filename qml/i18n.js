@@ -33,8 +33,6 @@ var es = {
     "Normal": "Normal",
     "Ambient": "Ambiente",
     "Left %1% · right %2%": "Izquierdo %1 % · derecho %2 %",
-    "Earbuds almost empty": "Auriculares casi sin batería",
-    "Earbuds running low": "Auriculares con poca batería",
     "Earbuds": "Auriculares",
 
     // ── Control centre and its pages ────────────────────────────────────────

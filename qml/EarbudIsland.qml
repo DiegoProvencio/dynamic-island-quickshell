@@ -222,8 +222,8 @@ Scope {
         onBatteryLow: (level, critical) => {
             // Their own views already say it.
             if (root.mode !== "device" && root.mode !== "details")
-                root.showNotice("earbuds", critical ? root.tr("Earbuds almost empty") : root.tr("Earbuds running low"),
-                    root.tr("%1% left", level), theme.chargeColorFor(level, false))
+                root.showNotice(earbuds.kind, critical ? root.tr("Battery almost empty") : root.tr("Low battery"),
+                    root.deviceLabel + " · " + root.tr("%1%", level), theme.chargeColorFor(level, false))
         }
     }
 

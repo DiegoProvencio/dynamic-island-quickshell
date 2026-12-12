@@ -76,7 +76,7 @@ ModeView {
         width: view.shell.musicCoverSize
         anchors.verticalCenter: parent.verticalCenter
         x: view.parting ? (view.width - width) / 2 : Tokens.pill.art + view.edge
-        split: view.buds.detailed || view.buds.kind === "earbuds"
+        split: view.buds.detailed
         first: view.buds.left
         second: view.buds.right
         filled: view.visible ? view.arrival : 0
