@@ -1,6 +1,8 @@
 .pragma library
 
-// Settings of the island: defaults and validation of config.json.
+// Settings of the island: defaults and validation of config.json. The file in
+// the repository holds these same defaults; the user's own goes in
+// ~/.config/island-shell/config.json and only needs the keys it changes.
 
 var defaults = {
     language: "auto",
@@ -20,7 +22,13 @@ var defaults = {
     timerSound: true,
     nightTemperature: 4500,
     barScale: 1.15,
-    barMode: false,
+    barMode: true,
+    monitor: "",
+    workspaceLabels: "numbers",
+    firstDayOfWeek: "auto",
+    font: "",
+    colorsCss: "",
+    matugenConfig: "",
     autoFold: true,
     foldDelayMs: 1500,
     foldUntouchedMs: 3000
@@ -37,6 +45,8 @@ var ranges = {
 
 var themes = ["tide", "matugen"]
 var languages = ["auto", "en", "es"]
+var labelStyles = ["numbers", "kanji", "dots"]
+var weekdays = ["auto", "monday", "sunday"]
 
 function isObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -44,6 +54,18 @@ function isObject(value) {
 
 function booleanOr(value, fallback) {
     return value === true || value === false ? value : fallback
+}
+
+function oneOf(list, value, fallback) {
+    return list.indexOf(value) >= 0 ? value : fallback
+}
+
+// A style by name, or the labels themselves: up to 20 short texts.
+function labelsOr(value, fallback) {
+    if (!Array.isArray(value))
+        return oneOf(labelStyles, value, fallback)
+    const labels = value.slice(0, 20).map(label => String(label ?? "").slice(0, 3))
+    return labels.length > 0 ? labels : fallback
 }
 
 // A complete, valid configuration from anything: unknown keys are dropped,
@@ -60,15 +82,35 @@ function sanitize(raw) {
             const number = Number.isFinite(value)
                 ? Math.max(ranges[key][0], Math.min(ranges[key][1], value)) : fallback
             result[key] = key === "nightTemperature" ? Math.round(number) : number
+        } else if (typeof fallback === "string") {
+            result[key] = typeof value === "string" ? value.trim() : fallback
         }
     }
-    result.theme = themes.indexOf(source.theme) >= 0 ? source.theme : defaults.theme
-    result.language = languages.indexOf(source.language) >= 0 ? source.language : defaults.language
+    result.theme = oneOf(themes, source.theme, defaults.theme)
+    result.language = oneOf(languages, source.language, defaults.language)
+    result.firstDayOfWeek = oneOf(weekdays, source.firstDayOfWeek, defaults.firstDayOfWeek)
+    result.workspaceLabels = labelsOr(source.workspaceLabels, defaults.workspaceLabels)
     const osd = isObject(source.osd) ? source.osd : {}
     result.osd = {}
     for (const kind in defaults.osd)
         result.osd[kind] = booleanOr(osd[kind], defaults.osd[kind])
     return result
+}
+
+// The repository's file with the user's own on top, key by key; also inside
+// `osd`, so the user's can name a single one.
+function layer(base, user) {
+    const below = isObject(base) ? base : {}
+    const above = isObject(user) ? user : {}
+    const result = Object.assign({}, below, above)
+    if (isObject(below.osd) && isObject(above.osd))
+        result.osd = Object.assign({}, below.osd, above.osd)
+    return result
+}
+
+// "~/x" and "$HOME/x" as a full path; "" stays empty.
+function expandPath(path, home) {
+    return String(path || "").replace(/^(~|\$HOME)(?=\/|$)/, home)
 }
 
 // The values of the file with the runtime overrides on top.

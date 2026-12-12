@@ -125,8 +125,26 @@ function groupWorkspaceApps(text) {
     return apps
 }
 
-// `hyprctl layers -j` → vertical centre of Waybar's bar, looking at this
-// monitor first; null if invalid or there is no bar.
+// How a workspace is named: "numbers", "kanji", "dots" or a list of labels.
+// Past the end of a list, its number.
+var kanjiNumbers = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+function workspaceLabel(id, style) {
+    if (style === "dots")
+        return "•"
+    const labels = Array.isArray(style) ? style : style === "kanji" ? kanjiNumbers : []
+    return labels[id - 1] || String(id)
+}
+
+// The first of `wanted` that is installed; the first one, left to the system's
+// substitution, if none is.
+function pickFont(wanted, installed) {
+    const names = wanted.filter(name => name !== "")
+    return names.find(name => installed.indexOf(name) >= 0) || names[0] || ""
+}
+
+// `hyprctl layers -j` → vertical centre of the top bar: Waybar's, or else that
+// of anything as wide and flat as a bar. Looks at this monitor first; null if
+// invalid or there is no bar.
 function barCenterFromLayers(json, ownScreen) {
     let monitors
     try {
@@ -136,13 +154,19 @@ function barCenterFromLayers(json, ownScreen) {
     }
     if (!monitors)
         return null
+    const tests = [layer => layer.namespace === "waybar" && layer.y < 200 && layer.h < 200,
+        // `y` counts from the corner of the whole desktop: monitors below
+        // another one only find Waybar.
+        layer => layer.namespace !== "earbud-island" && layer.y < 60 && layer.h >= 16 && layer.h <= 100
+            && layer.w >= 600]
     const names = Object.keys(monitors).sort((a, b) => (b === ownScreen) - (a === ownScreen))
-    for (const name of names) {
-        const levels = monitors[name].levels || {}
-        for (const level in levels) {
-            for (const layer of levels[level]) {
-                if (layer.namespace === "waybar" && layer.y < 200 && layer.h > 0 && layer.h < 200)
-                    return layer.y + layer.h / 2
+    for (const isBar of tests) {
+        for (const name of names) {
+            const levels = monitors[name].levels || {}
+            for (const level in levels) {
+                const bar = levels[level].find(layer => layer.h > 0 && isBar(layer))
+                if (bar)
+                    return bar.y + bar.h / 2
             }
         }
     }
@@ -342,8 +366,9 @@ function sortNetworks(networks) {
 }
 
 // Days before the 1st and rows the month needs, weeks starting on Monday.
-function monthGrid(year, month) {
-    const leading = (new Date(year, month, 1).getDay() + 6) % 7
+// `weekStart` is the day weeks begin on, as Date.getDay() counts them.
+function monthGrid(year, month, weekStart) {
+    const leading = (new Date(year, month, 1).getDay() - (weekStart ?? 1) + 7) % 7
     const days = new Date(year, month + 1, 0).getDate()
     return { leading: leading, rows: Math.ceil((leading + days) / 7) }
 }

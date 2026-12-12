@@ -34,7 +34,7 @@ Traveller {
             : tile.shell.blendTint(tile.shell.waybarOutline, tile.ink, tile.grown)
         opacity: tile.current ? 1 : 1 - tile.grown * (1 - tile.shell.workspaceInkAlpha(tile.workspace))
         scale: tile.size / Tokens.text.heading
-        font.family: "Noto Sans CJK JP"
+        font.family: tile.shell.labelFont
         font.pixelSize: Tokens.text.heading
         font.weight: Font.Bold
     }

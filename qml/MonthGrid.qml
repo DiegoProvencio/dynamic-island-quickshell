@@ -5,12 +5,12 @@ import "tokens.js" as Tokens
 import "logic.js" as Logic
 
 // A page of the calendar: the month starting on `first` with its name and its
-// days, Monday first, and today marked.
+// days, from the first one of the week (shell.weekStart), and today marked.
 Item {
     id: sheet
     required property var shell
     required property date first
-    readonly property var layout: Logic.monthGrid(first.getFullYear(), first.getMonth())
+    readonly property var layout: Logic.monthGrid(first.getFullYear(), first.getMonth(), shell.weekStart)
     // Compared as text, so the cells only look again when the day changes.
     readonly property string today: shell.now.toDateString()
     // Above the first week.
@@ -32,16 +32,15 @@ Item {
         font.weight: Font.DemiBold
     }
     Repeater {
-        model: ["L", "M", "X", "J", "V", "S", "D"]
+        model: 7
         delegate: Text {
             textFormat: Text.PlainText
             required property int index
-            required property string modelData
             x: index * width
             y: 42
             width: sheet.width / 7
             horizontalAlignment: Text.AlignHCenter
-            text: modelData
+            text: Qt.locale(sheet.shell.language).dayName((index + sheet.shell.weekStart) % 7, Locale.NarrowFormat)
             color: sheet.shell.themeOnSurfaceVariant
             font.family: sheet.shell.uiFont
             font.pixelSize: Tokens.text.caption
@@ -76,7 +75,7 @@ Item {
                 text: cell.day.getDate()
                 color: cell.today
                     ? (sheet.shell.tideTheme ? "white" : sheet.shell.themeSurfaceLow)
-                    : cell.index % 7 >= 5 ? sheet.shell.themeOnSurfaceVariant : sheet.shell.themeOnSurface
+                    : cell.day.getDay() % 6 === 0 ? sheet.shell.themeOnSurfaceVariant : sheet.shell.themeOnSurface
                 opacity: cell.inMonth || cell.today ? 1 : 0.28
                 font.family: sheet.shell.uiFont
                 font.pixelSize: Tokens.text.body

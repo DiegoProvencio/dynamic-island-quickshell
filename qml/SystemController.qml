@@ -18,6 +18,19 @@ Scope {
 
     required property var config
 
+    // ── Optional programs ───────────────────────────────────────────────────
+    // What is not installed is not offered, nor tried again and again.
+    property var absent: []
+    function has(program) { return !absent.includes(program) }
+    Process {
+        running: true
+        command: ["sh", "-c", "for name in \"$@\"; do command -v \"$name\" >/dev/null 2>&1 || echo \"$name\"; done",
+            "sh", "cava", "brightnessctl", "busctl", "systemd-inhibit"]
+        stdout: StdioCollector {
+            onStreamFinished: controller.absent = text.trim().split("\n").filter(name => name !== "")
+        }
+    }
+
     // ── Wi-Fi ───────────────────────────────────────────────────────────────
     readonly property WifiDevice wifiDevice: Networking.devices.values.find(device =>
         device.type === DeviceType.Wifi) ?? null
@@ -236,8 +249,9 @@ Scope {
     Process {
         running: controller.caffeine
         stdinEnabled: true
-        // If the inhibitor dies on its own, the toggle must not stay lit.
-        onExited: if (controller.caffeine) controller.caffeine = false
+        // If the inhibitor dies on its own, or is not installed, the toggle
+        // must not stay lit.
+        onRunningChanged: if (!running && controller.caffeine) controller.caffeine = false
         command: ["systemd-inhibit", "--what=idle", "--who=island-shell", "--why=Cafeína", "cat"]
     }
 }

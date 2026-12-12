@@ -70,7 +70,7 @@ Item {
                     color: tile.ink
                     visible: !tile.flying
                     opacity: tile.current ? 1 : overview.shell.workspaceInkAlpha(tile.workspace)
-                    font.family: "Noto Sans CJK JP"
+                    font.family: overview.shell.labelFont
                     font.pixelSize: Tokens.text.heading
                     font.weight: Font.Bold
                 }

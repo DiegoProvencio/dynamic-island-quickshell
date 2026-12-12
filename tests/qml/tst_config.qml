@@ -75,6 +75,41 @@ TestCase {
         compare(values.osd.volume, false)
         compare(file.barMode, true)
         compare(ConfigLogic.merge(file, {}).barMode, true)
-        compare(ConfigLogic.merge(file, { barMode: "yes" }).barMode, false)
+        compare(ConfigLogic.merge(file, { barMode: "yes" }).barMode, ConfigLogic.defaults.barMode)
+    }
+
+    function test_choices() {
+        const values = ConfigLogic.sanitize({ language: "es", firstDayOfWeek: "sunday", monitor: " DP-1 ", font: 4 })
+        compare(values.language, "es")
+        compare(values.firstDayOfWeek, "sunday")
+        compare(values.monitor, "DP-1")
+        compare(values.font, "")
+        compare(ConfigLogic.sanitize({ language: "xx", firstDayOfWeek: 1 }).language, "auto")
+        compare(ConfigLogic.sanitize({ firstDayOfWeek: 1 }).firstDayOfWeek, "auto")
+    }
+
+    function test_workspace_labels() {
+        compare(ConfigLogic.sanitize({ workspaceLabels: "kanji" }).workspaceLabels, "kanji")
+        compare(ConfigLogic.sanitize({ workspaceLabels: "roman" }).workspaceLabels, "numbers")
+        compare(ConfigLogic.sanitize({ workspaceLabels: [] }).workspaceLabels, "numbers")
+        compare(JSON.stringify(ConfigLogic.sanitize({ workspaceLabels: ["web", 2, "mail!"] }).workspaceLabels),
+            JSON.stringify(["web", "2", "mai"]))
+    }
+
+    function test_layer() {
+        const file = ConfigLogic.layer({ barMode: true, barScale: 1.2, osd: { volume: true, power: false } },
+            { barMode: false, osd: { volume: false } })
+        compare(file.barMode, false)
+        compare(file.barScale, 1.2)
+        compare(JSON.stringify(file.osd), JSON.stringify({ volume: false, power: false }))
+        compare(JSON.stringify(ConfigLogic.layer(null, [1])), "{}")
+        compare(ConfigLogic.layer({ theme: "tide" }, undefined).theme, "tide")
+    }
+
+    function test_expand_path() {
+        compare(ConfigLogic.expandPath("~/a.css", "/home/x"), "/home/x/a.css")
+        compare(ConfigLogic.expandPath("$HOME/a.css", "/home/x"), "/home/x/a.css")
+        compare(ConfigLogic.expandPath("/a/~b", "/home/x"), "/a/~b")
+        compare(ConfigLogic.expandPath("", "/home/x"), "")
     }
 }

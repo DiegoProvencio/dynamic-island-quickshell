@@ -9,6 +9,40 @@ TestCase {
         compare(JSON.stringify(actual), JSON.stringify(expected))
     }
 
+    function test_workspace_label() {
+        compare(Logic.workspaceLabel(3, "numbers"), "3")
+        compare(Logic.workspaceLabel(3, "kanji"), "三")
+        compare(Logic.workspaceLabel(11, "kanji"), "11")
+        compare(Logic.workspaceLabel(3, "dots"), "•")
+        compare(Logic.workspaceLabel(1, ["web"]), "web")
+        compare(Logic.workspaceLabel(2, ["web"]), "2")
+    }
+
+    function test_pick_font() {
+        compare(Logic.pickFont(["", "Inter", "Roboto"], ["Arial", "Roboto"]), "Roboto")
+        compare(Logic.pickFont(["Mine", "Inter"], ["Inter", "Mine"]), "Mine")
+        compare(Logic.pickFont(["", "Inter"], []), "Inter")
+    }
+
+    function test_any_top_bar() {
+        const other = { "DP-1": { levels: {
+            "2": [{ namespace: "earbud-island", x: 640, y: 0, w: 640, h: 50 },
+                { namespace: "wallpaper", x: 0, y: 0, w: 1920, h: 1080 },
+                { namespace: "ags-bar", x: 0, y: 4, w: 1900, h: 40 }]
+        } } }
+        compare(Logic.barCenterFromLayers(JSON.stringify(other), "DP-1"), 24)
+        other["DP-1"].levels["2"].pop()
+        compare(Logic.barCenterFromLayers(JSON.stringify(other), "DP-1"), null)
+    }
+
+    function test_month_grid_week_start() {
+        // January 2027 begins on a Friday.
+        compare(Logic.monthGrid(2027, 0).leading, 4)
+        compare(Logic.monthGrid(2027, 0, 1).leading, 4)
+        compare(Logic.monthGrid(2027, 0, 0).leading, 5)
+        compare(Logic.monthGrid(2027, 0, 0).rows, 6)
+    }
+
     function test_parse_lyrics() {
         const result = Logic.parseLyricsText(
             "SYNCED\r\n[ar:Someone]\n[01:02.50]second\r\n\n[00:05]first\n[00:10.00][02:00.00]chorus\n[00:20:50]colon\n[00:30.00]\n")

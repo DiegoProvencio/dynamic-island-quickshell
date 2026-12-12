@@ -57,7 +57,10 @@ Scope {
     property bool expanded: false
     property bool waitingForTrackMetadata: false
     property bool disconnecting: false
-    readonly property string uiFont: "Inter"
+    readonly property string uiFont: Logic.pickFont([config.font, "Inter", "Inter Variable", "Adwaita Sans",
+        "Cantarell", "Noto Sans", "Roboto", "Open Sans"], Qt.fontFamilies())
+    // The workspaces' labels: kanji need a font that draws them all alike.
+    readonly property string labelFont: config.workspaceLabels === "kanji" ? "Noto Sans CJK JP" : uiFont
 
     // ── User configuration (config.json, hot-reloaded) ─────────────────────
     Config { id: settings }
@@ -69,6 +72,9 @@ Scope {
     // `language` in here makes the bindings that use it follow the setting.
     readonly property string language: I18n.resolve(config.language, Qt.locale().name)
     function tr(text, ...args) { return I18n.translate(language, text, args) }
+    // The day weeks begin on, as Date.getDay() counts them (0 is Sunday).
+    readonly property int weekStart: config.firstDayOfWeek === "sunday" ? 0
+        : config.firstDayOfWeek === "monday" ? 1 : Qt.locale().firstDayOfWeek % 7
 
     // ── Controllers ─────────────────────────────────────────────────────────
     // The non-visual logic lives in seven controllers, each owning one area
@@ -131,6 +137,7 @@ Scope {
     WorkspaceController {
         id: workspaces
         screenName: island.screen ? island.screen.name : ""
+        labels: root.config.workspaceLabels
         barMode: root.barMode
         overviewOpen: root.mode === "overview"
     }
@@ -141,6 +148,7 @@ Scope {
     readonly property var workspaceApps: workspaces.workspaceApps
     readonly property bool workspaceAppsReady: workspaces.workspaceAppsReady
     readonly property real barCenterY: workspaces.barCenterY
+    readonly property bool hasWorkspaces: workspaces.available
     function focusWorkspace(id) { workspaces.focusWorkspace(id) }
     function toggleSpecial(name) { workspaces.toggleSpecial(name) }
     function workspaceLabel(id) { return workspaces.workspaceLabel(id) }
@@ -229,14 +237,14 @@ Scope {
     // The colours are the ThemeController's; the glass is the card's.
     readonly property bool glassBlur: tideTheme && config.blur !== false
     readonly property real glassOpacity: glassBlur ? config.glassOpacity : 0.94
-    // Waybar's sizes are physical pixels; Qt scales this shell by
-    // QT_SCALE_FACTOR (1.2 here), so convert them to logical pixels.
-    // `barScale` (config) enlarges the collapsed bar relative to Waybar.
+    // The collapsed island: 34 px tall times `barScale` (config), and `wb` the
+    // unit of its workspaces. The same for everyone, whatever the scale: the
+    // texts in it do not change either. Only the rounding looks at it, so the
+    // edges fall on whole screen pixels.
     readonly property real barScale: config.barScale
     readonly property real qtScale: Number(Quickshell.env("QT_SCALE_FACTOR")) || 1
-    readonly property real wb: barScale / qtScale
-    // Collapsed height = Waybar's workspace pill (41 px on screen).
-    readonly property real compactHeight: Math.round(41 * barScale) / qtScale
+    readonly property real wb: barScale / 1.2
+    readonly property real compactHeight: Math.round(41 * wb * qtScale) / qtScale
     // The card is centred: an even number of screen pixels keeps its content,
     // drawn through a layer, on whole pixels (sharp text).
     function snap(size) {
@@ -244,10 +252,12 @@ Scope {
     }
 
     // ── Bar mode ────────────────────────────────────────────────────────────
-    // The island becomes the centre of the top bar: it sits on Waybar's bar,
-    // rests as Waybar's workspace pill and morphs into music, OSD, notices and
-    // panels from there. Waybar's own workspaces module is then left out.
+    // The island becomes the centre of the top bar: it sits on Waybar's (or
+    // any other), rests as a workspace pill and morphs into music, OSD, notices
+    // and panels from there. Without a bar it keeps a strip for itself, so no
+    // window ends up under it.
     readonly property bool barMode: config.barMode === true
+    readonly property real ownStrip: barMode && workspaces.barMissing ? Math.ceil(compactHeight + 2 * restY) : 0
     // Never closer than 4 screen pixels to the top edge, even when the pill
     // is taller than Waybar's bar (barCenterY: see WorkspaceController).
     readonly property real restY: barMode
@@ -277,7 +287,7 @@ Scope {
         ? viewChoice : autoView
     readonly property string autoView: musicEngaged ? "music"
         : (manualRequested || pinnedOpen) && hasDevice ? "device"
-        : timerActive ? "timer" : barMode ? "workspaces" : "clock"
+        : timerActive ? "timer" : barMode && hasWorkspaces ? "workspaces" : "clock"
 
     // ── Collapsed views ─────────────────────────────────────────────────────
     // A three-finger horizontal swipe steps through the views available right
@@ -295,7 +305,7 @@ Scope {
         views.push("clock")
         if (hasDevice)
             views.push("device")
-        if (barMode)
+        if (barMode && hasWorkspaces)
             views.push("workspaces")
         return views
     }
@@ -1239,7 +1249,7 @@ Scope {
 
     // The player panel is the only place with a spectrum: CAVA runs just
     // while it is open.
-    readonly property bool cavaWanted: musicPlaying && mode === "player"
+    readonly property bool cavaWanted: musicPlaying && mode === "player" && systemState.has("cava")
     onCavaWantedChanged: {
         if (cavaWanted) {
             if (!cavaProcess.running)
@@ -1742,6 +1752,7 @@ Scope {
 
     Process {
         id: trackPaletteProcess
+        environment: theme.scriptEnvironment
         command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", root.paletteProcessUrl]
         stdout: StdioCollector { id: trackPaletteOutput }
         onExited: exitCode => {
@@ -1761,6 +1772,7 @@ Scope {
 
     Process {
         id: nextPaletteProcess
+        environment: theme.scriptEnvironment
         property string url: ""
         command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", url]
         stdout: StdioCollector { id: nextPaletteOutput }
@@ -1808,7 +1820,7 @@ Scope {
 
     Process {
         id: timerSoundProcess
-        command: ["pw-play", "/usr/share/sounds/freedesktop/stereo/complete.oga"]
+        command: [Quickshell.shellDir + "/scripts/play-sound.sh"]
     }
     Timer {
         id: noticeTimer
@@ -1860,7 +1872,7 @@ Scope {
     }
     Timer {
         id: pollTimer
-        interval: root.firstPoll || root.fastPolls > 0 || !Bluetooth.defaultAdapter ? 2500 : 60000
+        interval: Bluetooth.defaultAdapter && (root.firstPoll || root.fastPolls > 0) ? 2500 : 60000
         running: true
         repeat: false
         onTriggered: watcher.running = true
@@ -2120,7 +2132,25 @@ Scope {
             || island.disconnectEffect.active || card.opacity > 0
         mask: Region { item: card; radius: card.radius }
         // Normal: below Waybar's reserved space. Bar mode: on top of the bar.
-        exclusionMode: root.barMode ? ExclusionMode.Ignore : ExclusionMode.Normal
+        // With no bar there is nothing to sit on: it reserves its own strip.
+        exclusionMode: root.barMode && strip === 0 ? ExclusionMode.Ignore : ExclusionMode.Normal
+        readonly property real strip: root.ownStrip
+        onStripChanged: {
+            // Setting the zone also sets the mode, so the binding goes again.
+            exclusiveZone = strip
+            exclusionMode = Qt.binding(() => root.barMode && strip === 0 ? ExclusionMode.Ignore : ExclusionMode.Normal)
+        }
+        // `monitor` (config) by name; the compositor's choice without one, or
+        // while that one is not plugged in.
+        readonly property ShellScreen wantedScreen: root.config.monitor === "" ? null
+            : Quickshell.screens.find(entry => entry.name === root.config.monitor) ?? null
+        Binding {
+            target: island
+            property: "screen"
+            value: island.wantedScreen
+            when: island.wantedScreen !== null
+            restoreMode: Binding.RestoreNone
+        }
 
         // Compositor blur behind the glass, kept one pixel inside the outline
         // and following the hover scale. It is dropped while the card is off

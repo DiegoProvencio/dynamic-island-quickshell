@@ -43,7 +43,7 @@ Item {
 
     function reportRows() {
         const month = monthAt(monthOffset)
-        shell.calendarRows = Logic.monthGrid(month.getFullYear(), month.getMonth()).rows
+        shell.calendarRows = Logic.monthGrid(month.getFullYear(), month.getMonth(), shell.weekStart).rows
     }
     Component.onCompleted: reportRows()
 
