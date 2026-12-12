@@ -57,7 +57,7 @@ Item {
             anchors.left: parent.left
             anchors.right: spectrum.left
             anchors.rightMargin: 14
-            text: player.shell.trackTitle || "Reproduciendo"
+            text: player.shell.trackTitle || player.shell.tr("Now playing")
             opacity: player.shell.titleFlying ? 0 : 1
             color: player.shell.themeOnSurface
             font.family: player.shell.uiFont
@@ -71,7 +71,7 @@ Item {
             anchors.right: title.right
             anchors.top: title.bottom
             anchors.topMargin: 1
-            text: player.shell.trackArtist || "Artista desconocido"
+            text: player.shell.trackArtist || player.shell.tr("Unknown artist")
             color: player.shell.themeOnSurfaceVariant
             font.family: player.shell.uiFont
             font.pixelSize: Tokens.text.label
@@ -101,7 +101,7 @@ Item {
             y: 44
             width: parent.width
             enabled: player.shell.trackLength > 0 && player.shell.canSeek
-            label: "Posición"
+            label: player.shell.tr("Position")
             value: player.progress
             color: player.shell.tideTheme ? player.shell.themeOnSurface : player.shell.trackPrimary
             onReleased: (fraction) => player.shell.seekToFraction(fraction)
@@ -132,7 +132,7 @@ Item {
                 opacity: player.shell.shuffleMode !== "" ? 1 : 0
                 enabled: opacity > 0
                 icon: "shuffle"; iconSize: 17
-                label: "Reproducción aleatoria"
+                label: player.shell.tr("Shuffle")
                 active: player.shell.shuffleMode === "On"
                 foreground: player.shell.themeOnSurfaceVariant
                 onClicked: player.shell.toggleShuffle()
@@ -140,7 +140,7 @@ Item {
             PlayerButton {
                 shell: player.shell
                 icon: "previous"; iconSize: 20
-                label: "Canción anterior"
+                label: player.shell.tr("Previous track")
                 onClicked: player.shell.queueTrackChange(-1)
             }
             PlayerButton {
@@ -149,7 +149,7 @@ Item {
                 icon: player.shell.displayPlaying ? "pause" : "play"
                 iconSize: 19
                 filled: true
-                label: player.shell.displayPlaying ? "Pausar" : "Reproducir"
+                label: player.shell.displayPlaying ? player.shell.tr("Pause") : player.shell.tr("Play")
                 accent: player.shell.themeOnSurface
                 contrastColor: player.shell.themeSurfaceLow
                 onClicked: player.shell.togglePlayback()
@@ -157,7 +157,7 @@ Item {
             PlayerButton {
                 shell: player.shell
                 icon: "next"; iconSize: 20
-                label: "Canción siguiente"
+                label: player.shell.tr("Next track")
                 onClicked: player.shell.queueTrackChange(1)
             }
             PlayerButton {
@@ -165,7 +165,7 @@ Item {
                 opacity: player.shell.loopMode !== "" ? 1 : 0
                 enabled: opacity > 0
                 icon: player.shell.loopMode === "Track" ? "repeatOne" : "repeat"; iconSize: 17
-                label: "Repetir"
+                label: player.shell.tr("Repeat")
                 active: player.shell.loopMode === "Track" || player.shell.loopMode === "Playlist"
                 foreground: player.shell.themeOnSurfaceVariant
                 onClicked: player.shell.cycleLoop()
@@ -195,7 +195,7 @@ Item {
             color: Qt.rgba(ink.r, ink.g, ink.b, !usable ? 0 : stripMouse.containsMouse ? 0.13 : 0.07)
             Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
             Accessible.role: Accessible.Button
-            Accessible.name: "Ver letra completa"
+            Accessible.name: player.shell.tr("Show the whole lyrics")
 
             IslandIcon {
                 id: stripIcon
@@ -238,7 +238,7 @@ Item {
             width: 28; height: 28
             icon: player.shell.system.volumeIcon
             iconSize: 17
-            label: player.shell.system.volumeMuted ? "Activar el sonido" : "Silenciar"
+            label: player.shell.system.volumeMuted ? player.shell.tr("Unmute") : player.shell.tr("Mute")
             foreground: player.shell.themeOnSurfaceVariant
             onClicked: player.shell.system.toggleMute()
         }
@@ -248,7 +248,7 @@ Item {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             width: 92
-            label: "Volumen"
+            label: player.shell.tr("Volume")
             value: player.shell.system.volumeMuted ? 0 : player.shell.system.volume
             color: player.shell.themeOnSurface
             onMoved: (level) => player.shell.system.setVolume(level)
@@ -259,7 +259,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 30; height: 30
             icon: "sliders"; iconSize: 18
-            label: "Centro de control"
+            label: player.shell.tr("Control centre")
             foreground: player.shell.themeOnSurfaceVariant
             onClicked: player.shell.openPanel("control")
         }

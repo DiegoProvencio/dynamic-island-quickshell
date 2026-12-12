@@ -8,8 +8,8 @@ import "tokens.js" as Tokens
 ControlPage {
     id: page
 
-    title: "Salida de sonido"
-    emptyText: shell.system.sinks.length === 0 ? "No hay salidas de sonido" : ""
+    title: page.shell.tr("Sound output")
+    emptyText: shell.system.sinks.length === 0 ? page.shell.tr("No sound outputs") : ""
     emptyIcon: "speaker"
 
     readonly property var others: shell.system.sinks.filter(sink => sink !== shell.system.sink)
@@ -24,14 +24,14 @@ ControlPage {
         inert: true
         icon: system.sinkIcon(system.sink)
         title: system.sinkName(system.sink)
-        caption: system.volumeMuted ? "En silencio" : "En uso"
+        caption: system.volumeMuted ? page.shell.tr("On mute") : page.shell.tr("In use")
         selected: true
         extra: 51
 
         LevelSlider {
             shell: page.shell
             width: parent.width
-            label: "Volumen"
+            label: page.shell.tr("Volume")
             value: card.system.volume
             dimmed: card.system.volumeMuted
             icon: dimmed || position <= 0.001 ? "volumeMute" : position < 0.5 ? "volumeLow" : "volumeHigh"
@@ -44,7 +44,7 @@ ControlPage {
         shell: page.shell
         y: card.height
         visible: page.others.length > 0
-        text: "Otras salidas"
+        text: page.shell.tr("Other outputs")
     }
     ListView {
         id: list

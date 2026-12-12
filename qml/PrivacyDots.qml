@@ -20,8 +20,8 @@ Column {
 
     Repeater {
         model: [
-            { name: "Micrófono en uso", tone: Tokens.tone.orange },
-            { name: "Pantalla compartida", tone: Tokens.tone.indigo }
+            { name: dots.shell.tr("Microphone in use"), tone: Tokens.tone.orange },
+            { name: dots.shell.tr("Screen being shared"), tone: Tokens.tone.indigo }
         ]
         delegate: Item {
             id: dot

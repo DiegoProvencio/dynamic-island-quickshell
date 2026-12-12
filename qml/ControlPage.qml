@@ -38,7 +38,7 @@ Item {
         y: 16
         icon: "chevronLeft"
         iconSize: 19
-        label: "Volver al centro de control"
+        label: page.shell.tr("Back to the control centre")
         foreground: page.shell.themeOnSurface
         onClicked: page.shell.controlPage = ""
     }

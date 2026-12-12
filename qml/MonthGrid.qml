@@ -32,7 +32,7 @@ Item {
         font.weight: Font.DemiBold
     }
     Repeater {
-        model: ["L", "M", "X", "J", "V", "S", "D"]
+        model: sheet.shell.weekdayInitials
         delegate: Text {
             textFormat: Text.PlainText
             required property int index

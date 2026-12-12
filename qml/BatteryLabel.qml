@@ -13,7 +13,7 @@ Row {
     Text {
         textFormat: Text.PlainText
         anchors.verticalCenter: parent.verticalCenter
-        text: label.level < 0 ? "—" : Math.round(label.level) + " %"
+        text: label.level < 0 ? "—" : label.shell.tr("%1%", Math.round(label.level))
         color: label.shell.themeOnSurface
         font.family: label.shell.uiFont
         font.pixelSize: Tokens.text.label
