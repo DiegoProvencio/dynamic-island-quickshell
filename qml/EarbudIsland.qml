@@ -386,8 +386,16 @@ Scope {
     // Page of the control centre: "" (main), "wifi", "bluetooth", "audio" or
     // "power". Set when it opens, so a page does not slide back as it closes.
     property string controlPage: ""
+    // As tall as its main page, and as what the page on screen holds.
+    readonly property real controlHeight: backlightDevice !== "" ? 394 : 340
+    // 0 until the page open says its own: the panel waits as it is instead of
+    // starting towards the height of the last one.
+    property real controlPageHeight: 0
+    onControlPageChanged: if (controlPage === "") controlPageHeight = 0
     // Weeks of the month the calendar shows (4 to 6).
     property int calendarRows: 5
+    // One of its pages is turning: seen closer, it is wider than the card.
+    property bool pageTurning: false
     // Switching panel (a shortcut, or a button inside one) is a new request:
     // its fold delay starts again instead of inheriting the previous panel's.
     onPanelChanged: if (autoFoldTimer.running) autoFoldTimer.restart()
@@ -475,8 +483,12 @@ Scope {
     readonly property bool showingLyricLine: showLyrics && currentLyric !== ""
     readonly property string musicPillText: showingLyricLine ? currentLyric : (trackTitle || "Reproduciendo")
     readonly property bool musicPillCover: !showingLyricLine || !displayPlaying
-    readonly property real musicCoverSize: Math.round((compactHeight - 8) * qtScale) / qtScale
-    readonly property real musicCoverInset: (compactHeight - musicCoverSize) / 2
+    readonly property real musicCoverSize: Math.round(Tokens.pill.cover * qtScale) / qtScale
+    // Where the text starts beside the cover. Not `musicTextX`, which beside
+    // no cover depends on the pill's width: that would go round in circles.
+    readonly property real musicCoverEnd: Tokens.pill.art + musicCoverSize + Tokens.pill.gap
+    // The artist, after the title if there is room to read it.
+    readonly property string musicPillArtist: musicPillCover && !showingLyricLine && musicArtistRoom >= 48 ? trackArtist : ""
     TextMetrics {
         id: musicTextMetrics
         font.family: root.uiFont
@@ -484,12 +496,26 @@ Scope {
         font.weight: Font.DemiBold
         text: root.musicPillText
     }
-    // Rounded to 8 px so near-equal lines do not make the island twitch.
+    TextMetrics {
+        id: musicArtistMetrics
+        font.family: root.uiFont
+        font.pixelSize: Tokens.text.body
+        font.weight: Font.Medium
+        text: root.trackArtist
+    }
+    // Room left for it at the widest: a line of lyrics may take more.
+    readonly property real musicArtistRoom: 360 - musicCoverEnd - Tokens.pill.text - Tokens.pill.gap
+        - Math.ceil(musicTextMetrics.advanceWidth)
+    // Lyrics are rounded to 8 px so near-equal lines do not make the island
+    // twitch; a title stays, and gets the same margin on both sides.
     readonly property real musicPillWidth: {
         const text = Math.ceil(musicTextMetrics.advanceWidth) + 2
-        const cover = musicPillCover ? musicCoverInset + musicCoverSize + 10 : 18
-        const width = Math.max(120, Math.min(420, cover + text + 18)) + (timerActive ? 32 : 0)
-        return Math.ceil(width / 8) * 8
+        const artist = musicPillArtist !== "" ? Math.min(musicArtistRoom, Math.ceil(musicArtistMetrics.advanceWidth) + 2) + Tokens.pill.gap : 0
+        const start = musicPillCover ? musicCoverEnd : Tokens.pill.text
+        const width = start + text + artist + Tokens.pill.text
+        const timer = timerActive ? 32 : 0
+        return musicPillCover ? Math.max(96, Math.min(360, width)) + timer
+            : Math.ceil((Math.max(120, Math.min(420, width)) + timer) / 8) * 8
     }
 
     // ── Clock pill ──────────────────────────────────────────────────────────
@@ -500,12 +526,16 @@ Scope {
     // pointer comes to it. If it was already there, it has just pressed
     // something else, and a second click would land on them.
     property bool timerPillOpen: false
+    // The earbuds', to say more of them; it also opens as they connect.
+    property bool devicePillOpen: false
     function updateHoverPills(arrived) {
         const open = hovered && config.hoverEffects !== false
         if (mode === "clock")
             clockPillOpen = open
         if (mode === "timer")
             timerPillOpen = open && arrived
+        if (mode === "device")
+            devicePillOpen = open || connectionNotice
     }
     readonly property string clockPillDate: formatDate(now, "ddd d MMM").replace(/\./g, "")
     TextMetrics {
@@ -729,11 +759,12 @@ Scope {
     readonly property bool clockFlying: travelClock.flying
     readonly property bool titleFlying: travelTitle.flying
     readonly property bool lyricFlying: travelLyric.flying
-    readonly property bool budsFlying: travelLeft.flying
+    readonly property bool budsFlying: travelLeft.flying || travelRight.flying
+    function budFlying(part) { return (part === "left" ? travelLeft : travelRight).flying }
     // 0 in the pill, 1 in the panel. The text around them waits for them to
     // be past it.
     readonly property real budsTravel: !budsFlying ? (mode === "details" ? 1 : 0)
-        : Math.max(0, Math.min(1, (travelLeft.size - 42) / 62))
+        : Math.max(0, Math.min(1, ((travelLeft.flying ? travelLeft : travelRight).size - Tokens.pill.bud) / (Tokens.earbuds.bud - Tokens.pill.bud)))
     readonly property bool workspacesFlying: travelTiles.count > 0 && (travelTiles.itemAt(0) as Traveller)?.flying === true
     function travellers() {
         const all = [travelCover, travelClock, travelTitle, travelLyric, travelLeft, travelRight]
@@ -782,15 +813,15 @@ Scope {
             timer: pill(timerPillOpen ? 252 : 128, compactHeight),
             music: pill(musicPillWidth, compactHeight),
             osd: pill(osdWidth(), compactHeight),
-            device: pill(312, 64),
+            device: pill(deviceView.contentWidth, compactHeight),
             notice: pill(noticeAction !== "" ? 344 : 316, 60),
-            control: panel(420, backlightDevice !== "" ? 394 : 340),
+            control: panel(420, controlPage === "" || controlPageHeight === 0 ? controlHeight : Math.min(controlHeight, controlPageHeight)),
             calendar: panel(380, 96 + 36 * calendarRows),
             overview: panel(overviewColumns * 92 + 28, overviewRows * 92 + 28),
             player: panel(480, 190),
             // Just the header and a note when there are no lyrics to read.
             lyrics: panel(460, lyricsSynced ? 340 : 120),
-            details: panel(420, earbuds.noiseSupported ? 296 : 244)
+            details: panel(420, earbuds.noiseSupported ? 308 : 250)
         }
         for (const name in sizes)
             sizes[name].width = Math.min(sizes[name].width, available)
@@ -810,7 +841,7 @@ Scope {
         const width = viewSizes[view]?.width ?? 0
         const slots = {
             cover: {
-                music: musicPillCover ? { x: musicCoverInset, y: compactHeight / 2, size: musicCoverSize, corner: musicCoverSize / 2 } : null,
+                music: musicPillCover ? { x: Tokens.pill.art, y: compactHeight / 2, size: musicCoverSize, corner: Tokens.radius.cover } : null,
                 player: { x: Tokens.space.panel + 56 * (1 - playerCoverScale), y: Tokens.space.panel + 56,
                     size: 112 * playerCoverScale, corner: 18 * playerCoverScale },
                 lyrics: { x: Tokens.space.panel, y: 38, size: 40, corner: 10 }
@@ -828,8 +859,9 @@ Scope {
                 music: showingLyricLine ? { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom } : null,
                 player: { x: 55, y: 159, size: Tokens.text.label, width: width - 259 }
             },
-            left: { device: earbudPlace("left", "device"), details: earbudPlace("left", "details") },
-            right: { device: earbudPlace("right", "device"), details: earbudPlace("right", "details") }
+            // One that is in the case does not leave it to travel.
+            left: { device: earbudPlace("left", "device"), details: earbuds.left.place === "case" ? null : earbudPlace("left", "details") },
+            right: { device: earbudPlace("right", "device"), details: earbuds.right.place === "case" ? null : earbudPlace("right", "details") }
         }
         const slot = kind.startsWith("workspace") ? workspaceSlot(Number(kind.slice(9)), view) : slots[kind][view]
         if (!slot)
@@ -837,9 +869,10 @@ Scope {
         return Object.assign({}, slot, { x: slot.x - width / 2 })
     }
     // Where the pill's text starts, and the room it has.
-    readonly property real musicTextX: musicPillCover ? musicCoverInset + musicCoverSize + 10
-        : 18 + Math.max(0, (viewSizes.music.width - 36 - (timerActive ? 32 : 0) - musicTextMetrics.advanceWidth) / 2)
-    readonly property real musicTextRoom: viewSizes.music.width - musicTextX - 16 - (timerActive ? 32 : 0)
+    readonly property real musicTextX: musicPillCover ? musicCoverEnd
+        : Tokens.pill.text + Math.max(0, (viewSizes.music.width - 2 * Tokens.pill.text - (timerActive ? 32 : 0) - musicTextMetrics.advanceWidth) / 2)
+    readonly property real musicTextRoom: musicPillArtist !== "" ? Math.ceil(musicTextMetrics.advanceWidth) + 2
+        : viewSizes.music.width - musicTextX - Tokens.pill.text + 2 - (timerActive ? 32 : 0)
 
     // Left edge, vertical centre and height of an earbud or the case in their
     // views. While the katana falls the buds stand on either side of it.
@@ -847,12 +880,17 @@ Scope {
         const ratio = part === "case" ? 104 / 80 : 66 / 104
         const centred = (centre, y, size) => ({ x: centre - size * ratio / 2, y: y, size: size })
         const side = part === "left" ? -1 : 1
-        if (view === "device")
-            return centred(disconnecting ? viewSizes.device.width / 2 + 31 * side : 45 + 16 * side, 32, 42)
+        if (view === "device") {
+            const width = Tokens.pill.bud * ratio
+            return centred(disconnecting ? viewSizes.device.width / 2 + 22 * side : Tokens.pill.art + 3 + width + (width / 2 + 1) * side,
+                compactHeight / 2, Tokens.pill.bud)
+        }
+        // The case in the middle and a bud on each side, over the three noise
+        // modes; with a single reading there is no case and they stand close.
         const middle = viewSizes.details.width / 2
         if (part === "case")
-            return centred(middle + 112, 136, 84)
-        return centred((earbuds.detailed ? middle - 80 : middle) + 44 * side, 126, 104)
+            return centred(middle, 134, Tokens.earbuds.box)
+        return centred(middle + (earbuds.detailed ? 125 : 36) * side, 138, Tokens.earbuds.bud)
     }
 
     // A workspace in the pill (its kanji) and in the overview (its tile).
@@ -1476,6 +1514,9 @@ Scope {
         updateHoverPills(false)
         applyCardGeometry()
     }
+
+    // Once the mode has followed: a pill that is leaving keeps its width.
+    onConnectionNoticeChanged: Qt.callLater(updateHoverPills, false)
 
     onSystemPanelChanged: if (systemPanel) systemState.refreshToggles()
 
@@ -2315,7 +2356,7 @@ Scope {
                     // Views keep clear of the corners once they rest. Left on,
                     // it draws every change twice and doubles the player's cost.
                     layer.enabled: morph.running || entranceAnimation.running || exitAnimation.running
-                        || root.swipeOffset !== 0 || katanaCut.holding
+                        || root.swipeOffset !== 0 || root.pageTurning || katanaCut.holding
                     layer.effect: OpacityMask {
                         maskSource: roundedViewportMask
                     }
@@ -2333,7 +2374,7 @@ Scope {
                         CompactOsdView { shell: root }
                         CompactTimerView { shell: root }
                         CompactNoticeView { shell: root }
-                        CompactDeviceView { shell: root }
+                        CompactDeviceView { id: deviceView; shell: root }
                         CompactMusicView { shell: root }
 
                         PanelView { shell: root; modeName: "player"; content: Component { PlayerView { shell: root } } }

@@ -18,6 +18,10 @@ Item {
     // After a view swipe the views slide a little the way the fingers went.
     readonly property real drift: (1 - presence) * 20 * shell.viewTravel * (activeContent ? 1 : -1)
 
+    // Where the card's left edge is, from this view's: not 0 while it morphs.
+    // What rests by that edge follows it instead of waiting outside.
+    readonly property real edge: parent ? (width - parent.width) / 2 : 0
+
     x: ((parent ? parent.width : width) - width) / 2 + drift
     width: shell.viewSizes[modeName].width
     height: shell.viewSizes[modeName].height

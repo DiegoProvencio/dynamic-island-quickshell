@@ -302,11 +302,45 @@ TestCase {
         same(Logic.monthGrid(2026, 7), { leading: 5, rows: 6 })
     }
 
+    function test_turn_page() {
+        const still = { upper: 0, lower: 0, lift: 0, to: 0 }
+        const forward = Logic.turnPage(still, 1)
+        same(forward, { upper: 0, lower: 1, lift: 0, to: 1 })
+        same(Logic.turnPage(still, -1), { upper: -1, lower: 0, lift: 1, to: 0 })
+        same(Logic.turnPage(still, 0), still)
+        // At rest after a turn, the next one starts from the page in sight.
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 1, to: 1 }, 2), { upper: 1, lower: 2, lift: 0, to: 1 })
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 1, to: 1 }, 0), { upper: 0, lower: 1, lift: 1, to: 0 })
+        // Again before half way: the month still covered is replaced.
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 0.3, to: 1 }, 2), { upper: 0, lower: 2, lift: 0.3, to: 1 })
+        // Past half way the next page starts to turn.
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 0.7, to: 1 }, 2), { upper: 1, lower: 2, lift: 0, to: 1 })
+        // Changing one's mind brings the same page back, without a jump.
+        same(Logic.turnPage({ upper: 0, lower: 1, lift: 0.3, to: 1 }, 0), { upper: 0, lower: 1, lift: 0.3, to: 0 })
+        same(Logic.turnPage({ upper: -1, lower: 0, lift: 0.6, to: 0 }, -2), { upper: -2, lower: 0, lift: 0.6, to: 0 })
+        // Whatever the presses, it heads to the month asked for and the
+        // earlier month stays on top.
+        let pages = still
+        for (const [target, lift] of [[1, 0.2], [2, 0.8], [3, 0.4], [1, 0.1], [0, 0.6], [-4, 0.5], [0, 0.9], [2, 0.3]]) {
+            pages = Logic.turnPage(pages, target)
+            compare(pages.to === 1 ? pages.lower : pages.upper, target)
+            verify(pages.upper < pages.lower)
+            pages = Object.assign({}, pages, { lift: lift })
+        }
+    }
+
+    function test_page_edge() {
+        compare(Logic.pageEdge(240, 0), 240)
+        fuzzyCompare(Logic.pageEdge(240, 90), 0, 0.001)
+        verify(Logic.pageEdge(240, 30) < 240)
+    }
+
     function test_parse_earbuds() {
         const report = Logic.parseEarbuds('{"left":{"level":80,"charging":false,"place":"ear"},"right":{"level":140},"case":{"level":60,"charging":true,"at":1700000000},"noise":"ambient"}')
-        same(report.left, { level: 80, charging: false, place: "ear", at: 0 })
-        same(report.right, { level: 100, charging: false, place: "", at: 0 })
-        same(report["case"], { level: 60, charging: true, place: "", at: 1700000000 })
+        same(report.left, { level: 80, charging: false, place: "ear", at: 0, open: false })
+        same(report.right, { level: 100, charging: false, place: "", at: 0, open: false })
+        same(report["case"], { level: 60, charging: true, place: "", at: 1700000000, open: false })
+        compare(Logic.parseEarbuds('{"left":{"level":5},"case":{"level":60,"open":true}}')["case"].open, true)
         compare(report.noise, "ambient")
         compare(Logic.parseEarbuds('{"left":{"level":5},"noise":"x"}')["case"].level, -1)
         for (const bad of ["", "null", "[]", "{}", "{\"left\":", '{"noise":"off"}'])
@@ -322,6 +356,16 @@ TestCase {
         compare(Logic.earbudsStatus(at("case"), at("case")), "En la caja")
         compare(Logic.earbudsStatus(at("out"), at("case")), "Sin poner")
         compare(Logic.earbudsStatus(at(""), at("")), "Conectados")
+    }
+
+    function test_dock_path() {
+        same(Logic.dockPath(0), { raised: 0, across: 0, down: 0 })
+        same(Logic.dockPath(1), { raised: 1, across: 1, down: 1 })
+        // It only goes down once it is right over its well.
+        for (let progress = 0; progress <= 1; progress += 0.05) {
+            const path = Logic.dockPath(progress)
+            verify(path.down === 0 || path.across === 1 && path.raised === 1, progress)
+        }
     }
 
     function test_format_ago() {

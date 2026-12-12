@@ -348,6 +348,35 @@ function monthGrid(year, month) {
     return { leading: leading, rows: Math.ceil((leading + days) / 7) }
 }
 
+// The calendar's pages hang from their top edge, the earlier month over the
+// later one. `pages` is { upper, lower, lift, to }: two months, how far the
+// upper page is turned up (0 covers the lower one, 1 is gone) and where it is
+// heading. Returns the pages that lead to `target` from there, even midway:
+// the page most in sight stays and only the other one changes month.
+function turnPage(pages, target) {
+    const { upper, lower, lift, to } = pages
+    const current = to === 1 ? lower : upper
+    if (target === current)
+        return pages
+    const turning = lift !== to
+    if (target > current) {
+        if (turning && (lift < 0.5 || lower >= target))
+            return { upper: upper, lower: target, lift: lift, to: 1 }
+        return { upper: current, lower: target, lift: 0, to: 1 }
+    }
+    if (turning && (lift >= 0.5 || upper <= target))
+        return { upper: target, lower: lower, lift: lift, to: 0 }
+    return { upper: target, lower: current, lift: 1, to: 0 }
+}
+
+// How far below its hinge the free edge of a page `height` tall is seen when
+// it is turned `degrees` towards the eye (QtQuick's Rotation looks at it from
+// 1024 px away).
+function pageEdge(height, degrees) {
+    const angle = degrees * Math.PI / 180
+    return height * Math.cos(angle) / (1 - height * Math.sin(angle) / 1024)
+}
+
 // Milliseconds a notice stays: what it takes to read, more if it offers
 // something to press.
 function noticeDuration(text, offers) {
@@ -357,8 +386,8 @@ function noticeDuration(text, offers) {
 // ── Earbuds ────────────────────────────────────────────────────────────────
 
 // A line of earbuds.py → { left, right, case, noise }, each part
-// { level, charging, place, at } with -1, false, "" and 0 for the unknown;
-// null if the line is no such report.
+// { level, charging, place, at, open } with -1, false, "", 0 and false for the
+// unknown; null if the line is no such report. Only the case can be `open`.
 function parseEarbuds(line) {
     let report
     try {
@@ -372,7 +401,8 @@ function parseEarbuds(line) {
         level: Number.isFinite(value?.level) ? Math.max(0, Math.min(100, value.level)) : -1,
         charging: value?.charging === true,
         place: ["ear", "out", "case"].includes(value?.place) ? value.place : "",
-        at: Number.isFinite(value?.at) ? value.at : 0
+        at: Number.isFinite(value?.at) ? value.at : 0,
+        open: value?.open === true
     })
     return { left: part(report.left), right: part(report.right), "case": part(report["case"]),
         noise: ["cancel", "off", "ambient"].includes(report.noise) ? report.noise : "" }
@@ -388,6 +418,17 @@ function earbudsStatus(left, right) {
     if (left.place === "case" && right.place === "case")
         return left.charging || right.charging ? "Cargando en la caja" : "En la caja"
     return left.place !== "" && right.place !== "" ? "Sin poner" : "Conectados"
+}
+
+// The way of a bud into its case, `progress` 0 (outside) to 1 (seated): how
+// far it has been raised over the case, how far across and how far down into
+// its well, each 0 to 1. Up first, so it never crosses the case's side.
+function dockPath(progress) {
+    const part = (from, to) => {
+        const t = Math.max(0, Math.min(1, (progress - from) / (to - from)))
+        return t * t * (3 - 2 * t)
+    }
+    return { raised: part(0, 0.4), across: part(0.08, 0.6), down: part(0.6, 1) }
 }
 
 // "hace 5 min", "hace 2 h", "hace 3 d"; "" for less than two minutes.

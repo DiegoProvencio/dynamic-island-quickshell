@@ -9,8 +9,8 @@ by the Gadgetbridge project. Prints one JSON line per change until its stdin
 closes or the link drops; "noise cancel|off|ambient" on stdin changes the mode.
 Exits quietly (status 1) with any other earbuds.
 
-The case only reports while its lid is open, so its last reading is kept in
-$XDG_CACHE_HOME/island-shell/earbuds.
+The case only reports while its lid is open: that tells whether it is (`open`),
+and its last reading is kept in $XDG_CACHE_HOME/island-shell/earbuds.
 """
 import json
 import os
@@ -71,10 +71,12 @@ def apply(state, command, payload):
             part = {1: "left", 2: "right", 3: "case"}.get(index)
             level = value & 0x7F
             # A closed case says 0: not empty, just out of reach.
-            if part and level <= 100 and not (part == "case" and level == 0):
+            if part == "case" and level == 0:
+                state[part] = dict(state.get(part) or {}, open=False, charging=False)
+            elif part and level <= 100:
                 state[part] = dict(state.get(part) or {}, level=level, charging=bool(value & 0x80))
                 if part == "case":
-                    state[part]["at"] = int(time.time())
+                    state[part].update(at=int(time.time()), open=True)
         return True
     if kind == WEAR | REPLY and len(payload) >= 2:
         for index, value in pairs(payload):

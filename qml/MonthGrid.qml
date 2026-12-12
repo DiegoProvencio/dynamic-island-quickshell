@@ -4,14 +4,50 @@ import QtQuick
 import "tokens.js" as Tokens
 import "logic.js" as Logic
 
-// The days of the month starting on `first`, Monday first, with today marked.
+// A page of the calendar: the month starting on `first` with its name and its
+// days, Monday first, and today marked.
 Item {
     id: sheet
     required property var shell
     required property date first
     readonly property var layout: Logic.monthGrid(first.getFullYear(), first.getMonth())
-    height: 6 * 36
+    // Compared as text, so the cells only look again when the day changes.
+    readonly property string today: shell.now.toDateString()
+    // Above the first week.
+    readonly property int headed: 64
+    height: headed + layout.rows * 36
 
+    Text {
+        textFormat: Text.PlainText
+        x: 6
+        height: 32
+        verticalAlignment: Text.AlignVCenter
+        text: {
+            const name = sheet.shell.formatDate(sheet.first, "MMMM yyyy")
+            return name.charAt(0).toUpperCase() + name.slice(1)
+        }
+        color: sheet.shell.themeOnSurface
+        font.family: sheet.shell.uiFont
+        font.pixelSize: Tokens.text.heading
+        font.weight: Font.DemiBold
+    }
+    Repeater {
+        model: ["L", "M", "X", "J", "V", "S", "D"]
+        delegate: Text {
+            textFormat: Text.PlainText
+            required property int index
+            required property string modelData
+            x: index * width
+            y: 42
+            width: sheet.width / 7
+            horizontalAlignment: Text.AlignHCenter
+            text: modelData
+            color: sheet.shell.themeOnSurfaceVariant
+            font.family: sheet.shell.uiFont
+            font.pixelSize: Tokens.text.caption
+            font.weight: Font.DemiBold
+        }
+    }
     Repeater {
         model: 42
         delegate: Item {
@@ -20,9 +56,9 @@ Item {
             readonly property date day: new Date(sheet.first.getFullYear(), sheet.first.getMonth(),
                 1 - sheet.layout.leading + index)
             readonly property bool inMonth: day.getMonth() === sheet.first.getMonth()
-            readonly property bool today: day.toDateString() === sheet.shell.now.toDateString()
+            readonly property bool today: day.toDateString() === sheet.today
             x: (index % 7) * width
-            y: Math.floor(index / 7) * height
+            y: sheet.headed + Math.floor(index / 7) * height
             width: sheet.width / 7
             height: 36
             visible: index < sheet.layout.rows * 7

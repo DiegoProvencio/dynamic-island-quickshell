@@ -2,21 +2,61 @@ pragma ComponentBehavior: Bound
 
 import Quickshell
 import QtQuick
+import "tokens.js" as Tokens
 
-// Where the sound goes.
+// Where the sound goes, with its volume, and where else it could go.
 ControlPage {
     id: page
 
     title: "Salida de sonido"
     emptyText: shell.system.sinks.length === 0 ? "No hay salidas de sonido" : ""
+    emptyIcon: "speaker"
 
+    readonly property var others: shell.system.sinks.filter(sink => sink !== shell.system.sink)
+    contentHeight: card.height + (others.length > 0 ? heading.height + 50 * others.length - 2 : 0)
+
+    OptionRow {
+        id: card
+        readonly property var system: page.shell.system
+        width: parent.width
+        shell: page.shell
+        prominent: true
+        inert: true
+        icon: system.sinkIcon(system.sink)
+        title: system.sinkName(system.sink)
+        caption: system.volumeMuted ? "En silencio" : "En uso"
+        selected: true
+        extra: 51
+
+        LevelSlider {
+            shell: page.shell
+            width: parent.width
+            label: "Volumen"
+            value: card.system.volume
+            dimmed: card.system.volumeMuted
+            icon: dimmed || position <= 0.001 ? "volumeMute" : position < 0.5 ? "volumeLow" : "volumeHigh"
+            onMoved: (target) => card.system.setVolume(target)
+            onIconClicked: card.system.toggleMute()
+        }
+    }
+    SectionLabel {
+        id: heading
+        shell: page.shell
+        y: card.height
+        visible: page.others.length > 0
+        text: "Otras salidas"
+    }
     ListView {
         id: list
-        anchors.fill: parent
+        anchors.top: heading.bottom
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        bottomMargin: Tokens.space.panel - 8
+        width: parent.width
         clip: true
         spacing: 2
         boundsBehavior: Flickable.StopAtBounds
-        model: ScriptModel { values: page.shell.system.sinks }
+        model: ScriptModel { values: page.others }
         delegate: OptionRow {
             id: entry
             required property var modelData
@@ -24,7 +64,6 @@ ControlPage {
             shell: page.shell
             icon: page.shell.system.sinkIcon(modelData)
             title: page.shell.system.sinkName(modelData)
-            selected: page.shell.system.sink === modelData
             onClicked: page.shell.system.chooseSink(entry.modelData)
         }
     }

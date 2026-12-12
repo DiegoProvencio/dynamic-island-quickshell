@@ -2,7 +2,9 @@ import QtQuick
 import "tokens.js" as Tokens
 
 // A page of the control centre: a way back, its title and, if the service can
-// be turned off, its switch. The content goes below.
+// be turned off, its switch. The content goes below: first a card with what is
+// in use, then the rest. The panel is as tall as `contentHeight` asks, up to
+// the main page's height.
 Item {
     id: page
 
@@ -12,6 +14,20 @@ Item {
     property bool checked: false
     // Shown instead of the content when there is none.
     property string emptyText: ""
+    property string emptyIcon: ""
+    property real contentHeight: 0
+    readonly property real wanted: emptyText !== "" ? 176 : body.y + contentHeight + Tokens.space.panel
+    onWantedChanged: report()
+    Component.onCompleted: report()
+    // Not while it slides out; and again if it is called back before it is gone.
+    function report() {
+        if (shell.controlPage !== "")
+            shell.controlPageHeight = wanted
+    }
+    Connections {
+        target: page.shell
+        function onControlPageChanged() { page.report() }
+    }
     default property alias content: body.data
 
     signal toggled()
@@ -55,22 +71,33 @@ Item {
 
     Item {
         id: body
-        x: 12
-        anchors.top: back.bottom
-        anchors.topMargin: 10
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
+        x: Tokens.space.panel
+        y: 60
+        height: parent.height - y
         width: parent.width - 2 * x
         visible: page.emptyText === ""
     }
-    Text {
-        textFormat: Text.PlainText
-        anchors.centerIn: parent
+    Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 74
+        spacing: 10
         visible: page.emptyText !== ""
-        text: page.emptyText
-        color: page.shell.themeOnSurfaceVariant
-        font.family: page.shell.uiFont
-        font.pixelSize: Tokens.text.body
-        font.weight: Font.Medium
+        IslandIcon {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: page.emptyIcon !== ""
+            name: page.emptyIcon
+            size: 28
+            color: page.shell.themeOnSurfaceVariant
+            opacity: 0.7
+        }
+        Text {
+            textFormat: Text.PlainText
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: page.emptyText
+            color: page.shell.themeOnSurfaceVariant
+            font.family: page.shell.uiFont
+            font.pixelSize: Tokens.text.body
+            font.weight: Font.Medium
+        }
     }
 }

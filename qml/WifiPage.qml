@@ -5,8 +5,8 @@ import Quickshell.Networking
 import QtQuick
 import "tokens.js" as Tokens
 
-// Wi-Fi networks in range. A saved or open one connects with a click; a new
-// one with a password asks for it in its own row.
+// The Wi-Fi network in use and the others in range. A saved or open one
+// connects with a click; a new one with a password asks for it in its own row.
 ControlPage {
     id: page
 
@@ -17,6 +17,14 @@ ControlPage {
     emptyText: shell.system.wifiBlocked ? "El Wi-Fi está bloqueado"
         : !shell.system.wifiEnabled ? "El Wi-Fi está desactivado"
         : shell.system.wifiNetworks.length === 0 ? "Buscando redes…" : ""
+    emptyIcon: "wifi"
+
+    readonly property var current: shell.system.wifiNetworks.find(network => network.connected) ?? null
+    readonly property var others: shell.system.wifiNetworks.filter(network => !network.connected)
+    // Networks come and go with every scan: the panel only grows with them.
+    property int seen: 0
+    onOthersChanged: seen = Math.max(seen, others.length)
+    contentHeight: (current ? card.height : 0) + (seen > 0 ? heading.height + 50 * seen - 2 : 0)
 
     // Network whose password is being typed, and the last one that failed.
     property string asking: ""
@@ -29,6 +37,9 @@ ControlPage {
     }
     Component.onCompleted: shell.system.wifiScanning = true
 
+    function signalName(network) {
+        return ["Señal débil", "Señal media", "Buena señal"][shell.system.wifiLevel(network)]
+    }
     function needsPassword(network) {
         return ![WifiSecurityType.Open, WifiSecurityType.Owe].includes(network.security)
     }
@@ -38,14 +49,41 @@ ControlPage {
             WifiSecurityType.DynamicWep, WifiSecurityType.Leap].includes(network.security)
     }
 
+    OptionRow {
+        id: card
+        readonly property var network: page.current
+        width: parent.width
+        visible: network !== null
+        shell: page.shell
+        prominent: true
+        inert: true
+        icon: "wifi"
+        title: network?.name ?? ""
+        selected: true
+        busy: network?.stateChanging ?? false
+        action: "Desconectar"
+        caption: busy ? "Desconectando…" : network ? "Conectada · " + page.signalName(network).toLowerCase() : ""
+        onActionClicked: network.disconnect()
+    }
+    SectionLabel {
+        id: heading
+        shell: page.shell
+        y: card.visible ? card.height : 0
+        visible: page.others.length > 0
+        text: card.visible ? "Otras redes" : "Redes disponibles"
+    }
     ListView {
         id: list
-        anchors.fill: parent
+        anchors.top: heading.bottom
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 8
+        bottomMargin: Tokens.space.panel - 8
+        width: parent.width
         clip: true
         spacing: 2
         boundsBehavior: Flickable.StopAtBounds
         // Keeps the rows, and the text being typed, when the order changes.
-        model: ScriptModel { values: page.shell.system.wifiNetworks }
+        model: ScriptModel { values: page.others }
         delegate: Item {
             id: entry
             required property int index
@@ -79,21 +117,15 @@ ControlPage {
                 shell: page.shell
                 icon: "wifi"
                 title: entry.network.name
-                selected: entry.network.connected
                 locked: page.needsPassword(entry.network)
                 busy: entry.network.stateChanging
-                action: entry.network.connected ? "Desconectar" : ""
                 captionColor: page.failed === entry.network.name ? page.shell.toneFor(Tokens.tone.red) : page.shell.themeOnSurfaceVariant
-                caption: entry.network.stateChanging ? (entry.network.connected ? "Desconectando…" : "Conectando…")
+                caption: entry.network.stateChanging ? "Conectando…"
                     : page.failed === entry.network.name ? "No se pudo conectar"
-                    : entry.network.connected ? "Conectada"
                     : page.isEnterprise(entry.network) && !entry.network.known ? "Requiere usuario: configúrala en los ajustes"
                     : entry.network.known ? "Guardada"
-                    : ["Señal débil", "Señal media", "Buena señal"][page.shell.system.wifiLevel(entry.network)]
-                onActionClicked: entry.network.disconnect()
+                    : page.signalName(entry.network)
                 onClicked: {
-                    if (entry.network.connected)
-                        return
                     if (entry.network.known && page.failed !== entry.network.name || !page.needsPassword(entry.network))
                         entry.network.connect()
                     else if (!page.isEnterprise(entry.network))
@@ -103,10 +135,10 @@ ControlPage {
 
             Item {
                 visible: entry.asked
-                x: 8
+                x: 11
                 anchors.top: row.bottom
                 anchors.topMargin: 4
-                width: parent.width - 18
+                width: parent.width - 22
                 height: 36
 
                 Rectangle {

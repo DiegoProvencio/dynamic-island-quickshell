@@ -5,13 +5,14 @@ import "tokens.js" as Tokens
 import "logic.js" as Logic
 
 // The earbuds: each one and their case as glass pieces filled up to their
-// charge, what they are doing, and how they treat the noise around.
+// charge, what they are doing, and how they treat the noise around. The case
+// stands between them, and what happens to it is seen: its lid opens, and a
+// bud that is put away goes in through it.
 Item {
     id: view
 
     required property var shell
     readonly property var buds: shell.buds
-    readonly property bool flying: shell.budsFlying
 
     // ── Name and state ──────────────────────────────────────────────────────
     Item {
@@ -70,78 +71,79 @@ Item {
     }
 
     // ── The pieces ──────────────────────────────────────────────────────────
+    CaseArt {
+        id: casing
+        readonly property var place: view.shell.earbudPlace("case", "details")
+        // The lid is known to be open while the case reports, and a bud does
+        // not go through a closed one.
+        readonly property bool open: view.buds.lidOpen || leftBud.moving || rightBud.moving
+        // It only speaks with its lid open: this is what it last said.
+        readonly property string ago: view.buds.box.at > 0 && !view.buds.lidOpen
+            ? Logic.formatAgo(view.shell.now.getTime() / 1000 - view.buds.box.at) : ""
+
+        shell: view.shell
+        level: view.buds.box.level
+        charging: view.buds.box.charging
+        x: place.x
+        y: place.y - height / 2
+        height: place.size
+        presence: !view.buds.detailed ? 0 : ago !== "" ? 0.6 : 1
+        lid: open ? 1 : 0
+        Behavior on lid {
+            enabled: view.buds.live
+            NumberAnimation { duration: 340; easing.type: Easing.InOutSine }
+        }
+        Behavior on presence { NumberAnimation { duration: Tokens.time.enter } }
+        transform: Rise { shell: view.shell }
+
+        DockingBud { id: leftBud; shell: view.shell; part: "left"; box: casing }
+        // Both at once: the right one follows the left one in.
+        DockingBud { id: rightBud; shell: view.shell; part: "right"; box: casing; wait: leftBud.moving ? 110 : 0 }
+    }
+
+    // ── What each one says ──────────────────────────────────────────────────
     Repeater {
-        model: ["left", "right", "case"]
-        delegate: Item {
-            id: piece
+        model: ["left", "case", "right"]
+        delegate: Column {
+            id: reading
             required property string modelData
             readonly property bool isCase: modelData === "case"
-            readonly property var entry: modelData === "left" ? view.buds.left : isCase ? view.buds.box : view.buds.right
+            readonly property var entry: isCase ? view.buds.box : modelData === "left" ? view.buds.left : view.buds.right
             readonly property var place: view.shell.earbudPlace(modelData, "details")
-            // The case only speaks with its lid open: this is what it said.
-            readonly property string ago: isCase && entry.at > 0 ? Logic.formatAgo(view.shell.now.getTime() / 1000 - entry.at) : ""
-            // Not in the ear: laid down, or put away.
-            readonly property real resting: view.flying || isCase ? 0 : entry.place === "out" ? 1 : entry.place === "case" ? 0.4 : 0
-
-            visible: !isCase || view.buds.detailed
-            x: place.x
-            width: art.width
-            height: parent.height
-
-            EarbudArt {
-                id: art
-                shell: view.shell
-                part: piece.modelData
-                level: piece.entry.level
-                charging: piece.entry.charging
-                height: piece.place.size
-                y: piece.place.y - height / 2 + 5 * piece.resting
-                visible: piece.isCase || !view.flying
-                transformOrigin: Item.Bottom
-                rotation: (piece.modelData === "left" ? -11 : 11) * piece.resting
-                opacity: (piece.isCase ? (piece.ago !== "" ? 0.6 : 1) : 1 - 0.45 * piece.resting)
-                transform: Rise { shell: view.shell; step: piece.isCase ? 2 : 0 }
-                Behavior on rotation { NumberAnimation { duration: 420; easing.type: Easing.OutBack } }
-                Behavior on y { NumberAnimation { duration: 420; easing.type: Easing.OutBack } }
-                Behavior on opacity { NumberAnimation { duration: Tokens.time.enter } }
-            }
 
             // One reading for both when they do not report on their own.
-            Column {
-                visible: view.buds.detailed || piece.modelData === "left"
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: view.buds.detailed ? 0 : 44
-                y: 187
-                spacing: 1
-                transform: Rise { shell: view.shell; step: 2 }
+            visible: view.buds.detailed || modelData === "left"
+            x: (view.buds.detailed ? place.x + place.size * (isCase ? 104 / 80 : 66 / 104) / 2 : view.width / 2) - width / 2
+            y: 191
+            spacing: 1
+            transform: Rise { shell: view.shell; step: 2 }
 
-                Row {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 2
-                    IslandIcon {
-                        visible: piece.entry.charging
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "bolt"
-                        size: 13
-                        color: view.shell.toneFor(Tokens.tone.green)
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        text: piece.entry.level < 0 ? "—" : piece.entry.level + " %"
-                        color: piece.entry.level < 0 || piece.ago !== "" ? view.shell.themeOnSurfaceVariant : view.shell.themeOnSurface
-                        font.family: view.shell.uiFont
-                        font.pixelSize: Tokens.text.title
-                        font.weight: Font.DemiBold
-                        font.features: { "tnum": 1 }
-                    }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 2
+                IslandIcon {
+                    visible: reading.entry.charging
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "bolt"
+                    size: 13
+                    color: view.shell.toneFor(Tokens.tone.green)
                 }
-                NoteText {
-                    shell: view.shell
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    font.pixelSize: Tokens.text.caption
-                    text: !view.buds.detailed ? "Batería" : piece.modelData === "left" ? "Izquierdo" : piece.modelData === "right" ? "Derecho"
-                        : piece.entry.level < 0 ? "Caja · ábrela para verla" : "Caja" + (piece.ago !== "" ? " · " + piece.ago : "")
+                Text {
+                    textFormat: Text.PlainText
+                    text: reading.entry.level < 0 ? "—" : reading.entry.level + " %"
+                    color: reading.entry.level < 0 || reading.isCase && casing.ago !== "" ? view.shell.themeOnSurfaceVariant : view.shell.themeOnSurface
+                    font.family: view.shell.uiFont
+                    font.pixelSize: Tokens.text.title
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
                 }
+            }
+            NoteText {
+                shell: view.shell
+                anchors.horizontalCenter: parent.horizontalCenter
+                font.pixelSize: Tokens.text.caption
+                text: !view.buds.detailed ? "Batería" : reading.modelData === "left" ? "Izquierdo" : reading.modelData === "right" ? "Derecho"
+                    : reading.entry.level < 0 ? "Caja · ábrela para verla" : "Caja" + (casing.ago !== "" ? " · " + casing.ago : "")
             }
         }
     }

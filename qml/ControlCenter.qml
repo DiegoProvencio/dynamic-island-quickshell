@@ -50,7 +50,8 @@ Item {
     Item {
         id: main
         width: parent.width
-        height: parent.height
+        // Its own, also while the panel takes the height of a page.
+        height: center.shell.controlHeight
         x: -70 * center.depth
         opacity: 1 - Math.min(1, center.depth * 1.6)
         visible: opacity > 0
@@ -149,7 +150,8 @@ Item {
                 visible: center.shell.mediaAvailable
                 anchors.right: battery.visible ? battery.left : parent.right
                 anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
+                // In line with the charge beside it.
+                y: battery.y + charge.y + (charge.height - height) / 2
                 width: 36; height: 36
                 icon: "music"
                 iconSize: 19

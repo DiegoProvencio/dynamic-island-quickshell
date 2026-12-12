@@ -29,11 +29,16 @@ Scope {
     property bool unanswered: false
 
     property var report: null
+    // `report` comes from the link open now. Until its first one arrives the
+    // last known is shown, and what changed meanwhile was not seen happening.
+    property bool live: false
     readonly property var unknownPart: ({ level: -1, charging: false, place: "", at: 0 })
     readonly property var plainPart: ({ level: level, charging: false, place: "", at: 0 })
     readonly property var left: report?.left ?? plainPart
     readonly property var right: report?.right ?? plainPart
     readonly property var box: report?.["case"] ?? unknownPart
+    // Only as told by the link open now: an old report says nothing of the lid.
+    readonly property bool lidOpen: live && box.open
     readonly property int lowest: {
         const levels = [left.level, right.level].filter(value => value >= 0)
         // With the link closed the report ages and only BlueZ's level moves.
@@ -85,12 +90,14 @@ Scope {
         id: link
         command: [Quickshell.shellDir + "/scripts/earbuds.py", controller.address, controller.name]
         stdinEnabled: true
+        onRunningChanged: controller.live = false
         stdout: SplitParser {
             onRead: line => {
                 const report = Logic.parseEarbuds(line)
                 if (!report)
                     return
                 controller.report = report
+                controller.live = true
                 if (report.noise === controller.noiseAsked)
                     controller.noiseAsked = ""
             }

@@ -7,16 +7,24 @@
 // (names, the clock), heading (panel titles, counters), display (big clock).
 var text = { caption: 11, label: 12, body: 13, title: 16, heading: 20, display: 28 }
 
-// Corner radii of tiles, and of expanded cards.
-var radius = { tile: 20, panel: 32 }
+// Corner radii of tiles, of expanded cards and of the cover in a pill.
+var radius = { tile: 20, panel: 32, cover: 7 }
 
 // Margin between a panel's content and its edge, and between its rows.
 var space = { panel: 20, row: 14 }
 
+// Collapsed views. From the end of the pill to a drawing (`art`: what leaves a
+// cover as far from the curve as from the straight edges) and to a text
+// (`text`), between what is in it (`gap`), and the size of the drawings.
+var pill = { art: 11, text: 18, gap: 9, cover: 24, bud: 27 }
+
+// The earbuds in their panel: each one and their case, to scale.
+var earbuds = { bud: 78, box: 94 }
+
 // `out` old content leaves, `handover` the new one waits before entering,
 // `enter` it fades in and `unfold` its rows settle; `quick` hover and colour
-// feedback, `base` state changes.
-var time = { out: 110, handover: 70, enter: 220, unfold: 520, quick: 140, base: 200 }
+// feedback, `base` state changes; `page` a page of the calendar turning.
+var time = { out: 110, handover: 70, enter: 220, unfold: 520, quick: 140, base: 200, page: 400 }
 
 // Springs for the card and what travels with it (see SpringMorph). Opening a
 // panel overshoots by under 2 %, folding it not at all; `adjust` is for one
