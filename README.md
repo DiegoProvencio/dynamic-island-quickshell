@@ -100,6 +100,7 @@ Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island
 - **Cover accent.** The spectrum, active buttons and a soft glow take their colour from the cover's Matugen palette; `"coverAccent": false` restores the fixed violet.
 - **System OSD.** Volume (PipeWire default sink), screen brightness (`/sys/class/backlight`, watched through inotify) and plugging/unplugging the charger (UPower) briefly turn the island into a slim indicator: a bar and its percentage for the levels (amber above 100 %), the battery for the charger. It never interrupts the expanded panel. If your volume/brightness scripts also send notifications, you can drop those `notify-send` calls to avoid duplicates.
 - **Idle clock (optional).** With `"idleClock": true` the island never fully hides: it rests as a small clock pill that widens to show the date on hover. `hide` still dismisses it until the next event. A manual `show` with no earbuds connected also shows the clock instead of an empty device card.
+- **Full screen.** While a window fills the island's monitor (a video, a game) the island leaves, in bar mode too, and comes back when that ends or you switch workspace. Notices, the volume and brightness OSD and the earbuds connecting still come out over it and leave when done, and a shortcut or gesture still opens it. A maximised window does not count.
 - **Pointer interaction.** Hovering grows the island slightly and keeps a summoned island open. Left click expands it, right click folds it, middle click toggles playback, and the scroll wheel changes the volume.
 - **Optimistic play/pause.** The play button flips immediately and reconciles once the player confirms.
 
@@ -146,6 +147,7 @@ With `"barMode": true` the island becomes the centre of the top bar instead of a
 - When idle it rests as the workspace pill (Waybar's `hyprland/workspaces#kanji` look, with a highlight that slides between workspaces) and morphs from there into the music pill, the OSD, notices, the timer and the panels, then folds back to the workspaces.
 - Switching workspace while it rests on the pill animates the pill itself; while it shows something else the change appears as the workspace OSD.
 - `hide` (and the long upward gesture) fold it back to the workspace pill instead of hiding it.
+- Only a full-screen window makes it leave the bar.
 - Left click on a kanji switches workspace; on the rest of the pill it opens the control centre.
 
 Leave Waybar's workspaces module out of `modules-center` (`"modules-center": []`), otherwise it is drawn twice. `ipc call island toggleBarMode` switches the mode at runtime (see the overrides note above).

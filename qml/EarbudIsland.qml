@@ -130,6 +130,7 @@ Scope {
     readonly property int workspaceId: workspaces.workspaceId
     readonly property var workspaceIds: workspaces.workspaceIds
     readonly property bool specialOpen: workspaces.specialOpen
+    readonly property bool fullscreenApp: workspaces.fullscreen
     readonly property var workspaceApps: workspaces.workspaceApps
     readonly property bool workspaceAppsReady: workspaces.workspaceAppsReady
     readonly property real barCenterY: workspaces.barCenterY
@@ -160,7 +161,7 @@ Scope {
                 timerSoundProcess.running = true
         }
         onRestored: {
-            if (root.timerActive && !root.shown)
+            if (root.timerActive && !root.shown && !root.fullscreenApp)
                 root.shown = true
         }
     }
@@ -323,7 +324,9 @@ Scope {
         if (hovered && expanded)
             pointerVisited = true
         if (noticeTitle !== "" && !expanded) {
-            if (hovered)
+            // Coming out over a full-screen window it may land on a pointer
+            // that was left there: its time runs all the same.
+            if (hovered && !fullscreenApp)
                 noticeTimer.stop()
             else
                 noticeTimer.restart()
@@ -407,7 +410,37 @@ Scope {
     // ── Timer ───────────────────────────────────────────────────────────────
     // The countdown is the TimerController's (see Controllers above).
     // The island rests as a pill instead of hiding while this is true.
-    readonly property bool restingVisible: (idleClockEnabled || timerActive || barMode) && !idleSuppressed
+    readonly property bool restingVisible: (idleClockEnabled || timerActive || barMode) && !idleSuppressed && !fullscreenApp
+
+    // ── Full screen ─────────────────────────────────────────────────────────
+    // Like any system bar, the island leaves while a window fills the screen:
+    // neither the resting pill nor the music keeps it there. What has something
+    // to say (a notice, the OSD, the earbuds connecting) or was asked for (a
+    // shortcut, a gesture) still comes out, and leaves when it is done.
+    readonly property bool musicStays: musicEngaged && !fullscreenApp
+    // Later: `restingVisible` may not have followed yet inside the handler.
+    onFullscreenAppChanged: Qt.callLater(followFullscreen)
+    function followFullscreen() {
+        if (!fullscreenApp) {
+            if (!shown && !disconnecting && (restingVisible || musicEngaged))
+                shown = true
+            return
+        }
+        // Arriving at the window's workspace needs no announcement.
+        if (osdKind === "workspace") {
+            osdTimer.stop()
+            osdKind = ""
+            osdSummoned = false
+        }
+        if (disconnecting)
+            return
+        if (expanded)
+            closePanel()
+        else if (manualRequested || connectionNotice)
+            hideTimer.restart()   // the music may have stopped it
+        else if (osdKind === "")
+            releaseIsland()
+    }
 
     property bool hovered: false
     property bool pressed: false
@@ -888,7 +921,7 @@ Scope {
             return
         pinnedOpen = false
         expanded = false
-        if (!musicEngaged && !connectionNotice && noticeTitle === "")
+        if (!musicStays && !connectionNotice && noticeTitle === "")
             releaseIsland()
     }
     // Escape: first out of a control centre page, then out of the panel.
@@ -935,7 +968,7 @@ Scope {
             showNotice(...next)
             return
         }
-        if (!musicEngaged && !manualRequested && !connectionNotice && !pinnedOpen)
+        if (!musicStays && !manualRequested && !connectionNotice && !pinnedOpen)
             releaseIsland()
     }
 
@@ -944,7 +977,7 @@ Scope {
         if (!countdown.start(seconds))
             return
         idleSuppressed = false
-        if (!shown)
+        if (!shown && !fullscreenApp)
             shown = true
     }
 
@@ -968,7 +1001,7 @@ Scope {
 
     function cancelTimer() {
         countdown.cancel()
-        if (shown && !expanded && !musicEngaged && !manualRequested && !connectionNotice && noticeTitle === "")
+        if (shown && !expanded && !musicStays && !manualRequested && !connectionNotice && noticeTitle === "")
             releaseIsland()
     }
 
@@ -1009,6 +1042,8 @@ Scope {
         if (!osd.armed || disconnecting || expanded)
             return
         if (!config.osd || config.osd[kind] === false)
+            return
+        if (kind === "workspace" && fullscreenApp)
             return
         osdKind = kind
         osdShownKind = kind
@@ -1178,7 +1213,7 @@ Scope {
         if (expanded) {
             pinnedOpen = false
             expanded = false
-            if (!musicEngaged) {
+            if (!musicStays) {
                 // Nothing else keeps the compact island open: let it time out.
                 manualRequested = true
                 hideTimer.restart()
@@ -1445,7 +1480,7 @@ Scope {
     onSystemPanelChanged: if (systemPanel) systemState.refreshToggles()
 
     onIdleClockEnabledChanged: {
-        if (idleClockEnabled && !shown)
+        if (idleClockEnabled && !shown && !fullscreenApp)
             shown = true
         else if (!idleClockEnabled && shown && mode === "clock" && !manualRequested)
             shown = false
@@ -1463,17 +1498,17 @@ Scope {
 
     Component.onCompleted: {
         setClickOutsideBind(false)
-        if (idleClockEnabled || barMode)
+        if ((idleClockEnabled || barMode) && !fullscreenApp)
             shown = true
     }
     // Waybar's bar is measured again by the WorkspaceController.
     onBarModeChanged: {
         if (barMode) {
-            if (!shown)
-                shown = true
-            else
+            if (shown)
                 applyCardGeometry()
-        } else if (!musicEngaged && !manualRequested && !connectionNotice && !pinnedOpen && !expanded) {
+            else if (!fullscreenApp)
+                shown = true
+        } else if (!musicStays && !manualRequested && !connectionNotice && !pinnedOpen && !expanded) {
             releaseIsland()
         } else {
             applyCardGeometry()
@@ -1503,7 +1538,7 @@ Scope {
     onMusicEngagedChanged: {
         if (disconnecting)
             return
-        if (musicEngaged) {
+        if (musicStays) {
             hideTimer.stop()
             if (!shown)
                 shown = true
@@ -1792,7 +1827,8 @@ Scope {
             }
             root.manualRequested = false
             root.connectionNotice = false
-            if (!root.musicEngaged && !root.pinnedOpen && !root.hovered)
+            // Over a full-screen window a pointer left there does not hold it.
+            if (!root.musicStays && !root.pinnedOpen && (!root.hovered || root.fullscreenApp))
                 root.releaseIsland()
         }
     }
@@ -1942,15 +1978,16 @@ Scope {
         onTriggered: {
             // Never swap the OSD (e.g. the clickable workspaces) away from
             // under the pointer; leaving the island restarts this timer.
-            if (root.hovered) {
+            // Over a full-screen window that pointer was just left there.
+            if (root.hovered && !root.fullscreenApp) {
                 restart()
                 return
             }
             root.osdKind = ""
-            if (root.osdSummoned) {
+            if (root.osdSummoned || root.fullscreenApp) {
                 root.osdSummoned = false
-                if (!root.musicEngaged && !root.manualRequested && !root.connectionNotice
-                        && !root.pinnedOpen && !root.hovered)
+                if (!root.musicStays && !root.manualRequested && !root.connectionNotice
+                        && !root.pinnedOpen)
                     root.releaseIsland()
             }
         }
@@ -2148,8 +2185,10 @@ Scope {
                 onHoveredChanged: {
                     root.hovered = hovered
                     // Keep a summoned island open while the pointer rests on it.
-                    if (hovered)
-                        hideTimer.stop()
+                    if (hovered) {
+                        if (!root.connectionNotice || !root.fullscreenApp)
+                            hideTimer.stop()
+                    }
                     else if (root.manualRequested || root.connectionNotice)
                         hideTimer.restart()
                     else if ((root.osdSummoned || root.osdKind !== "") && !osdTimer.running)

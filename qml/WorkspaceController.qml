@@ -9,8 +9,8 @@ import "logic.js" as Logic
 // Owns what the island knows about Hyprland's workspaces: the focused one
 // and the list the pill shows, the special workspace open on this monitor,
 // the apps on each workspace (for the overview), where Waybar's bar sits
-// (bar mode), and the dispatchers that focus a workspace or toggle a special
-// one. It shows nothing itself: EarbudIsland decides when the pill, the OSD
+// (bar mode), whether a window fills this monitor, and the dispatchers that
+// focus a workspace or toggle a special one. It shows nothing itself: EarbudIsland decides when the pill, the OSD
 // or the overview appear.
 Scope {
     id: controller
@@ -42,6 +42,19 @@ Scope {
     // underneath (the one Super+A returns to), and clicking that closes it.
     property string specialWorkspace: ""
     readonly property bool specialOpen: specialWorkspace !== ""
+
+    // ── Full screen ─────────────────────────────────────────────────────────
+    // A window (a video, a game) fills this monitor, in its workspace or in
+    // the special one open over it. A maximised window does not count: it
+    // leaves the bar in sight, and so Hyprland's own `hasfullscreen`, true for
+    // both, is no use here.
+    readonly property bool fullscreen: {
+        const monitor = Hyprland.monitors.values.find(entry => entry.name === screenName) ?? Hyprland.focusedMonitor
+        const special = specialOpen
+            ? Hyprland.workspaces.values.find(entry => entry.name === "special:" + specialWorkspace) : null
+        return [monitor?.activeWorkspace, special].some(workspace =>
+            workspace?.toplevels.values.some(window => window.wayland?.fullscreen === true) ?? false)
+    }
 
     // ── Bar mode ────────────────────────────────────────────────────────────
     // Vertical centre of Waybar's bar in screen pixels (read from Hyprland's
