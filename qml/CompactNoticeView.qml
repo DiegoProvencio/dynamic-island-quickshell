@@ -48,7 +48,7 @@ ModeView {
         anchors.rightMargin: 15
         anchors.verticalCenter: parent.verticalCenter
         text: "+5 min"
-        label: "Cinco minutos más"
+        label: view.shell.tr("Five more minutes")
         onClicked: view.shell.runNoticeAction()
     }
     Column {

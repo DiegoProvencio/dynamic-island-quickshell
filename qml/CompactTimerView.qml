@@ -30,7 +30,7 @@ ModeView {
             anchors.verticalCenter: parent.verticalCenter
             height: 26
             text: "+5"
-            label: "Añadir cinco minutos"
+            label: view.shell.tr("Add five minutes")
             onClicked: view.shell.extendTimer(300)
         }
         IslandButton {
@@ -38,7 +38,7 @@ ModeView {
             width: 30; height: 30
             icon: view.shell.timerPaused ? "play" : "pause"
             iconSize: 17
-            label: view.shell.timerPaused ? "Reanudar el temporizador" : "Pausar el temporizador"
+            label: view.shell.timerPaused ? view.shell.tr("Resume the timer") : view.shell.tr("Pause the timer")
             foreground: view.shell.themeOnSurface
             onClicked: view.shell.toggleTimer()
         }
@@ -47,7 +47,7 @@ ModeView {
             width: 30; height: 30
             icon: "close"
             iconSize: 16
-            label: "Cancelar el temporizador"
+            label: view.shell.tr("Cancel the timer")
             foreground: view.shell.themeOnSurface
             onClicked: view.shell.cancelTimer()
         }

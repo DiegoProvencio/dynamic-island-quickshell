@@ -14,9 +14,9 @@ ControlPage {
     switchable: !shell.system.wifiBlocked
     checked: shell.system.wifiEnabled
     onToggled: shell.system.setWifiEnabled(!checked)
-    emptyText: shell.system.wifiBlocked ? "El Wi-Fi está bloqueado"
-        : !shell.system.wifiEnabled ? "El Wi-Fi está desactivado"
-        : shell.system.wifiNetworks.length === 0 ? "Buscando redes…" : ""
+    emptyText: shell.system.wifiBlocked ? page.shell.tr("Wi-Fi is blocked")
+        : !shell.system.wifiEnabled ? page.shell.tr("Wi-Fi is off")
+        : shell.system.wifiNetworks.length === 0 ? page.shell.tr("Looking for networks…") : ""
     emptyIcon: "wifi"
 
     readonly property var current: shell.system.wifiNetworks.find(network => network.connected) ?? null
@@ -38,7 +38,7 @@ ControlPage {
     Component.onCompleted: shell.system.wifiScanning = true
 
     function signalName(network) {
-        return ["Señal débil", "Señal media", "Buena señal"][shell.system.wifiLevel(network)]
+        return [page.shell.tr("Weak signal"), page.shell.tr("Fair signal"), page.shell.tr("Good signal")][shell.system.wifiLevel(network)]
     }
     function needsPassword(network) {
         return ![WifiSecurityType.Open, WifiSecurityType.Owe].includes(network.security)
@@ -61,8 +61,8 @@ ControlPage {
         title: network?.name ?? ""
         selected: true
         busy: network?.stateChanging ?? false
-        action: "Desconectar"
-        caption: busy ? "Desconectando…" : network ? "Conectada · " + page.signalName(network).toLowerCase() : ""
+        action: page.shell.tr("Disconnect")
+        caption: busy ? page.shell.tr("Disconnecting…") : network ? page.shell.tr("Connected · %1", page.signalName(network).toLowerCase()) : ""
         onActionClicked: network.disconnect()
     }
     SectionLabel {
@@ -70,7 +70,7 @@ ControlPage {
         shell: page.shell
         y: card.visible ? card.height : 0
         visible: page.others.length > 0
-        text: card.visible ? "Otras redes" : "Redes disponibles"
+        text: card.visible ? page.shell.tr("Other networks") : page.shell.tr("Available networks")
     }
     OptionList {
         id: list
@@ -114,10 +114,10 @@ ControlPage {
                 locked: page.needsPassword(entry.network)
                 busy: entry.network.stateChanging
                 captionColor: page.failed === entry.network.name ? page.shell.toneFor(Tokens.tone.red) : page.shell.themeOnSurfaceVariant
-                caption: entry.network.stateChanging ? "Conectando…"
-                    : page.failed === entry.network.name ? "No se pudo conectar"
-                    : page.isEnterprise(entry.network) && !entry.network.known ? "Requiere usuario: configúrala en los ajustes"
-                    : entry.network.known ? "Guardada"
+                caption: entry.network.stateChanging ? page.shell.tr("Connecting…")
+                    : page.failed === entry.network.name ? page.shell.tr("Could not connect")
+                    : page.isEnterprise(entry.network) && !entry.network.known ? page.shell.tr("Needs a login: set it up in settings")
+                    : entry.network.known ? page.shell.tr("Saved")
                     : page.signalName(entry.network)
                 onClicked: {
                     if (entry.network.known && page.failed !== entry.network.name || !page.needsPassword(entry.network))
@@ -159,7 +159,7 @@ ControlPage {
                         selectionColor: page.shell.toneFor(Tokens.tone.blue)
                         font.family: page.shell.uiFont
                         font.pixelSize: Tokens.text.body
-                        Accessible.name: "Contraseña de " + entry.network.name
+                        Accessible.name: page.shell.tr("Password for %1", entry.network.name)
                         onAccepted: entry.submit()
                         Keys.onEscapePressed: page.asking = ""
                         onVisibleChanged: {
@@ -173,7 +173,7 @@ ControlPage {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             visible: field.text === ""
-                            text: "Contraseña"
+                            text: page.shell.tr("Password")
                             color: page.shell.themeOnSurfaceVariant
                             font: field.font
                         }
@@ -184,7 +184,7 @@ ControlPage {
                     shell: page.shell
                     anchors.right: parent.right
                     height: parent.height
-                    text: "Conectar"
+                    text: page.shell.tr("Connect")
                     accented: field.text.length >= 8
                     opacity: accented ? 1 : 0.6
                     onClicked: entry.submit()

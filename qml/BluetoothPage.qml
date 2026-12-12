@@ -14,9 +14,9 @@ ControlPage {
     switchable: shell.system.adapter !== null
     checked: shell.system.bluetoothEnabled
     onToggled: shell.system.setBluetoothEnabled(!checked)
-    emptyText: shell.system.adapter === null ? "Este equipo no tiene Bluetooth"
-        : !shell.system.bluetoothEnabled ? "El Bluetooth está desactivado"
-        : shell.system.bluetoothDevices.length === 0 ? "No hay dispositivos emparejados" : ""
+    emptyText: shell.system.adapter === null ? page.shell.tr("This computer has no Bluetooth")
+        : !shell.system.bluetoothEnabled ? page.shell.tr("Bluetooth is off")
+        : shell.system.bluetoothDevices.length === 0 ? page.shell.tr("No paired devices") : ""
     emptyIcon: "bluetooth"
 
     readonly property var inUse: shell.system.bluetoothDevices.filter(device => device.connected)
@@ -48,10 +48,10 @@ ControlPage {
                 title: device.name
                 selected: true
                 busy: device.state === BluetoothDeviceState.Disconnecting
-                action: "Desconectar"
-                caption: busy ? "Desconectando…"
-                    : followed && buds.report ? "Izquierdo " + buds.left.level + " % · derecho " + buds.right.level + " %"
-                    : device.batteryAvailable ? "Conectado · " + Math.round(device.battery * 100) + " % de batería" : "Conectado"
+                action: page.shell.tr("Disconnect")
+                caption: busy ? page.shell.tr("Disconnecting…")
+                    : followed && buds.report ? page.shell.tr("Left %1% · right %2%", buds.left.level, buds.right.level)
+                    : device.batteryAvailable ? page.shell.tr("Connected · %1% battery", Math.round(device.battery * 100)) : page.shell.tr("Connected")
                 onActionClicked: card.device.disconnect()
                 onClicked: page.shell.openPanel("details")
             }
@@ -62,7 +62,7 @@ ControlPage {
         shell: page.shell
         y: cards.height
         visible: page.others.length > 0
-        text: page.inUse.length > 0 ? "Otros dispositivos" : "Dispositivos emparejados"
+        text: page.inUse.length > 0 ? page.shell.tr("Other devices") : page.shell.tr("Paired devices")
     }
     OptionList {
         id: list
@@ -78,7 +78,7 @@ ControlPage {
             icon: page.iconOf(modelData)
             title: modelData.name
             busy: modelData.state === BluetoothDeviceState.Connecting
-            caption: busy ? "Conectando…" : "Sin conectar"
+            caption: busy ? page.shell.tr("Connecting…") : page.shell.tr("Not connected")
             onClicked: entry.modelData.connect()
         }
     }

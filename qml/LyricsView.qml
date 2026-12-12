@@ -66,14 +66,14 @@ Item {
             IslandButton {
                 icon: lyrics.shell.displayPlaying ? "pause" : "play"
                 iconSize: 18
-                label: lyrics.shell.displayPlaying ? "Pausar" : "Reproducir"
+                label: lyrics.shell.displayPlaying ? lyrics.shell.tr("Pause") : lyrics.shell.tr("Play")
                 foreground: lyrics.shell.themeOnSurface
                 onClicked: lyrics.shell.togglePlayback()
             }
             IslandButton {
                 icon: "music"
                 iconSize: 18
-                label: "Volver al reproductor"
+                label: lyrics.shell.tr("Back to the player")
                 foreground: lyrics.shell.themeOnSurface
                 onClicked: lyrics.shell.openPanel("player")
             }
@@ -87,7 +87,7 @@ Item {
         anchors.top: cover.bottom
         anchors.topMargin: 20
         visible: !lyrics.shell.lyricsSynced
-        text: lyrics.shell.lyricsPending ? "Buscando la letra…" : "No hay letra sincronizada para esta canción"
+        text: lyrics.shell.lyricsPending ? lyrics.shell.tr("Looking for the lyrics…") : lyrics.shell.tr("No synced lyrics for this song")
         color: lyrics.shell.themeOnSurfaceVariant
         font.family: lyrics.shell.uiFont
         font.pixelSize: Tokens.text.body

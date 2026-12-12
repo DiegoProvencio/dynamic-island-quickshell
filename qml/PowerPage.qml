@@ -9,7 +9,7 @@ import "tokens.js" as Tokens
 ControlPage {
     id: page
 
-    title: "Energía"
+    title: page.shell.tr("Power")
     contentHeight: (battery.visible ? battery.height : 0) + heading.height + modes.height
 
     readonly property color ink: shell.themeOnSurface
@@ -45,7 +45,7 @@ ControlPage {
                 spacing: 6
                 Text {
                     textFormat: Text.PlainText
-                    text: Math.round(battery.system.batteryLevel) + " %"
+                    text: page.shell.tr("%1%", Math.round(battery.system.batteryLevel))
                     color: page.ink
                     font.family: page.shell.uiFont
                     font.pixelSize: Tokens.text.display
@@ -76,7 +76,7 @@ ControlPage {
         id: heading
         shell: page.shell
         y: battery.visible ? battery.height : 0
-        text: "Modo de energía"
+        text: page.shell.tr("Power mode")
     }
     Row {
         id: modes
@@ -87,9 +87,9 @@ ControlPage {
 
         Repeater {
             model: [
-                { profile: PowerProfile.PowerSaver, icon: "leaf", title: "Ahorro", caption: "Alarga la batería", tone: Tokens.tone.green },
-                { profile: PowerProfile.Balanced, icon: "gauge", title: "Equilibrado", caption: "Para el día a día", tone: Tokens.tone.blue },
-                { profile: PowerProfile.Performance, icon: "bolt", title: "Rendimiento", caption: "Gasta más batería", tone: Tokens.tone.blue }
+                { profile: PowerProfile.PowerSaver, icon: "leaf", title: page.shell.tr("Power saver"), caption: page.shell.tr("Lasts longer"), tone: Tokens.tone.green },
+                { profile: PowerProfile.Balanced, icon: "gauge", title: page.shell.tr("Balanced"), caption: page.shell.tr("For every day"), tone: Tokens.tone.blue },
+                { profile: PowerProfile.Performance, icon: "bolt", title: page.shell.tr("Performance"), caption: page.shell.tr("Uses more power"), tone: Tokens.tone.blue }
             ]
             delegate: Rectangle {
                 id: mode

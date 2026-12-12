@@ -84,7 +84,7 @@ ModeView {
         anchors.left: osdIcon.right
         anchors.leftMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        text: UPower.onBattery ? "Con batería" : "Cargando"
+        text: UPower.onBattery ? osdView.shell.tr("On battery") : osdView.shell.tr("Charging")
         color: osdView.shell.themeOnSurface
         font.family: osdView.shell.uiFont
         font.pixelSize: Tokens.text.body

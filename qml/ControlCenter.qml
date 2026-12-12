@@ -76,7 +76,7 @@ Item {
                 y: -3
                 width: Math.max(clock.width, date.width) + 16
                 height: parent.height + 6
-                label: "Abrir el calendario"
+                label: center.shell.tr("Open the calendar")
                 onClicked: center.shell.openPanel("calendar")
             }
             Text {
@@ -96,7 +96,7 @@ Item {
                 id: date
                 anchors.bottom: parent.bottom
                 spacing: 3
-                NoteText { shell: center.shell; text: center.shell.formatDate(center.shell.now, "dddd, d 'de' MMMM") }
+                NoteText { shell: center.shell; text: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM")) }
                 IslandIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     name: "chevronRight"
@@ -114,7 +114,7 @@ Item {
                 y: -3
                 width: Math.max(charge.width, detail.width) + 16
                 height: parent.height + 6
-                label: "Batería y energía"
+                label: center.shell.tr("Battery and power")
                 onClicked: center.shell.controlPage = "power"
 
                 BatteryLabel {
@@ -159,7 +159,7 @@ Item {
                 width: 36; height: 36
                 icon: "music"
                 iconSize: 19
-                label: "Abrir el reproductor"
+                label: center.shell.tr("Open the player")
                 foreground: center.shell.themeOnSurface
                 onClicked: center.shell.openPanel("player")
             }
@@ -184,7 +184,7 @@ Item {
                     icon: "wifi"
                     title: "Wi-Fi"
                     active: center.system.wifiEnabled && !center.system.wifiBlocked
-                    subtitle: center.system.wifiBlocked ? "Bloqueado" : !active ? "Desactivado" : center.system.wifiName || "Sin conexión"
+                    subtitle: center.system.wifiBlocked ? center.shell.tr("Blocked") : !active ? center.shell.tr("Off") : center.system.wifiName || center.shell.tr("No network")
                     onToggled: center.system.setWifiEnabled(!active)
                     onOpened: center.shell.controlPage = "wifi"
                 }
@@ -194,7 +194,7 @@ Item {
                     icon: "bluetooth"
                     title: "Bluetooth"
                     active: center.system.bluetoothEnabled
-                    subtitle: center.system.adapter === null ? "No disponible" : !active ? "Desactivado" : center.system.bluetoothName || "Sin conectar"
+                    subtitle: center.system.adapter === null ? center.shell.tr("Unavailable") : !active ? center.shell.tr("Off") : center.system.bluetoothName || center.shell.tr("Not connected")
                     onToggled: center.system.setBluetoothEnabled(!active)
                     onOpened: center.shell.controlPage = "bluetooth"
                 }
@@ -211,7 +211,7 @@ Item {
                     shell: center.shell
                     width: toggles.cell
                     icon: "moon"
-                    caption: "No molestar"
+                    caption: center.shell.tr("Do not disturb")
                     active: center.system.dndState === "on"
                     available: center.system.dndState !== "na"
                     accent: center.shell.toneFor(Tokens.tone.indigo)
@@ -221,7 +221,7 @@ Item {
                     shell: center.shell
                     width: toggles.cell
                     icon: "sunset"
-                    caption: "Luz nocturna"
+                    caption: center.shell.tr("Night light")
                     active: center.system.nightState === "on"
                     available: center.system.nightState !== "na"
                     accent: center.shell.toneFor(Tokens.tone.orange)
@@ -231,7 +231,7 @@ Item {
                     shell: center.shell
                     width: toggles.cell
                     icon: "coffee"
-                    caption: "Cafeína"
+                    caption: center.shell.tr("Caffeine")
                     active: center.system.caffeine
                     accent: center.shell.toneFor(Tokens.tone.brown)
                     onClicked: center.system.caffeine = !center.system.caffeine
@@ -241,8 +241,8 @@ Item {
                     width: toggles.cell
                     // In use, it says who is listening; a click mutes it.
                     icon: center.system.micMuted ? "micOff" : "mic"
-                    caption: center.system.micMuted ? "Silenciado"
-                        : center.system.micHeard ? center.system.micApps.join(", ") : "Micrófono"
+                    caption: center.system.micMuted ? center.shell.tr("Muted")
+                        : center.system.micHeard ? center.system.micApps.join(", ") : center.shell.tr("Microphone")
                     active: center.system.micMuted || center.system.micHeard
                     available: center.system.source !== null
                     accent: center.shell.toneFor(center.system.micMuted ? Tokens.tone.red : Tokens.tone.orange)
@@ -252,7 +252,7 @@ Item {
                     shell: center.shell
                     width: toggles.cell
                     icon: center.system.powerSaver ? "leaf" : center.system.performance ? "bolt" : "gauge"
-                    caption: center.system.powerSaver ? "Ahorro" : center.system.performance ? "Rendimiento" : "Equilibrado"
+                    caption: center.system.powerSaver ? center.shell.tr("Power saver") : center.system.performance ? center.shell.tr("Performance") : center.shell.tr("Balanced")
                     active: center.system.powerSaver || center.system.performance
                     accent: center.shell.toneFor(center.system.powerSaver ? Tokens.tone.green : Tokens.tone.blue)
                     onClicked: center.system.cyclePowerProfile()
@@ -270,7 +270,7 @@ Item {
                     anchors.left: parent.left
                     anchors.right: output.left
                     anchors.rightMargin: 8
-                    label: "Volumen"
+                    label: center.shell.tr("Volume")
                     value: center.system.volume
                     dimmed: center.system.volumeMuted
                     icon: dimmed || position <= 0.001 ? "volumeMute" : position < 0.5 ? "volumeLow" : "volumeHigh"
@@ -287,7 +287,7 @@ Item {
                         anchors.fill: parent
                         icon: center.system.sinkIcon(center.system.sink)
                         iconSize: 19
-                        label: "Elegir la salida de sonido"
+                        label: center.shell.tr("Choose the sound output")
                         foreground: center.shell.themeOnSurface
                         onClicked: center.shell.controlPage = "audio"
                     }
@@ -298,7 +298,7 @@ Item {
                 shell: center.shell
                 width: parent.width
                 visible: center.shell.backlightDevice !== ""
-                label: "Brillo"
+                label: center.shell.tr("Brightness")
                 icon: "brightness"
                 value: Math.max(0, center.shell.lastBrightness)
                 onMoved: (target) => center.shell.setBrightness(target)
@@ -330,7 +330,7 @@ Item {
                     anchors.left: timerIcon.right
                     anchors.leftMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Temporizador"
+                    text: center.shell.tr("Timer")
                 }
                 Row {
                     anchors.right: parent.right
@@ -344,7 +344,7 @@ Item {
                             shell: center.shell
                             width: modelData === 5 ? 54 : 46
                             text: modelData === 5 ? "5 min" : modelData
-                            label: "Temporizador de " + modelData + " minutos"
+                            label: center.shell.tr("%1 minute timer", modelData)
                             onClicked: center.shell.startTimer(preset.modelData * 60)
                         }
                     }
@@ -366,20 +366,20 @@ Item {
                     shell: center.shell
                     anchors.verticalCenter: parent.verticalCenter
                     text: "+5 min"
-                    label: "Añadir cinco minutos"
+                    label: center.shell.tr("Add five minutes")
                     onClicked: center.shell.extendTimer(300)
                 }
                 IslandButton {
                     icon: center.shell.timerPaused ? "play" : "pause"
                     iconSize: 18
-                    label: center.shell.timerPaused ? "Reanudar el temporizador" : "Pausar el temporizador"
+                    label: center.shell.timerPaused ? center.shell.tr("Resume the timer") : center.shell.tr("Pause the timer")
                     foreground: center.shell.themeOnSurface
                     onClicked: center.shell.toggleTimer()
                 }
                 IslandButton {
                     icon: "close"
                     iconSize: 17
-                    label: "Cancelar el temporizador"
+                    label: center.shell.tr("Cancel the timer")
                     foreground: center.shell.themeOnSurface
                     onClicked: center.shell.cancelTimer()
                 }

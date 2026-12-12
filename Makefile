@@ -16,6 +16,7 @@ test: check
 	tests/test-player-position.sh
 	tests/test-quick-toggles.sh
 	tests/test-shaders.sh
+	tests/test-i18n.sh
 	tests/test-qml.sh
 
 # The compiled shaders are committed: only changing one needs qsb

@@ -143,8 +143,8 @@ Item {
             shell: calendar.shell
             anchors.verticalCenter: parent.verticalCenter
             height: 26
-            text: "Hoy"
-            label: "Volver al mes actual"
+            text: calendar.shell.tr("Today")
+            label: calendar.shell.tr("Back to this month")
             opacity: calendar.monthOffset !== 0 ? 1 : 0
             enabled: calendar.monthOffset !== 0
             visible: opacity > 0
@@ -152,18 +152,18 @@ Item {
             onClicked: calendar.go(0)
         }
         IslandButton {
-            icon: "chevronLeft"; label: "Mes anterior"
+            icon: "chevronLeft"; label: calendar.shell.tr("Previous month")
             foreground: calendar.shell.themeOnSurface
             onClicked: calendar.go(calendar.monthOffset - 1)
         }
         IslandButton {
-            icon: "chevronRight"; label: "Mes siguiente"
+            icon: "chevronRight"; label: calendar.shell.tr("Next month")
             foreground: calendar.shell.themeOnSurface
             onClicked: calendar.go(calendar.monthOffset + 1)
         }
         IslandButton {
             icon: "sliders"; iconSize: 18
-            label: "Centro de control"
+            label: calendar.shell.tr("Control centre")
             foreground: calendar.shell.themeOnSurface
             onClicked: calendar.shell.openPanel("control")
         }
