@@ -1,4 +1,5 @@
 import QtQuick
+import "tokens.js" as Tokens
 
 // Host for one large panel. The content only exists while it can be seen.
 ModeView {
@@ -6,9 +7,27 @@ ModeView {
 
     property Component content
 
-    // Comes forward as it enters, and simply fades on the way out.
-    scale: activeContent ? 0.97 + 0.03 * presence : 1
+    // Grows and shrinks with the card, as one surface: at its full size it
+    // would be seen cut at the sides until the card reached it.
+    scale: parent ? Math.min(1, parent.width / width) : 1
     transformOrigin: Item.Top
+
+    // The content's rows follow shell.unfold into place (see Rise).
+    onActiveContentChanged: {
+        if (activeContent)
+            unfold.restart()
+        else if (!shell.expanded)
+            unfold.stop()
+    }
+    SequentialAnimation {
+        id: unfold
+        ScriptAction { script: view.shell.unfold = 0 }
+        PauseAnimation { duration: Tokens.time.handover }
+        NumberAnimation {
+            target: view.shell; property: "unfold"
+            to: 1; duration: Tokens.time.unfold; easing.type: Easing.OutQuint
+        }
+    }
 
     Loader {
         anchors.fill: parent

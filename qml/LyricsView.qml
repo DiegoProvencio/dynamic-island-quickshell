@@ -37,6 +37,7 @@ Item {
                 textFormat: Text.PlainText
                 width: parent.width
                 text: lyrics.shell.trackTitle
+                opacity: lyrics.shell.titleFlying ? 0 : 1
                 color: lyrics.shell.themeOnSurface
                 font.family: lyrics.shell.uiFont
                 font.pixelSize: Tokens.text.body
@@ -47,6 +48,9 @@ Item {
                 textFormat: Text.PlainText
                 width: parent.width
                 text: lyrics.shell.trackArtist
+                // The cover passes over it on its way in.
+                opacity: lyrics.shell.coverFlying ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
                 color: lyrics.shell.themeOnSurfaceVariant
                 font.family: lyrics.shell.uiFont
                 font.pixelSize: Tokens.text.caption

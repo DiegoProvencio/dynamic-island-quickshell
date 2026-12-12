@@ -36,7 +36,8 @@ Item {
                 readonly property bool current: workspace === overview.shell.workspaceId
                 readonly property bool special: current && overview.shell.specialOpen
                 readonly property var apps: overview.shell.workspaceApps[workspace] || []
-                readonly property bool empty: overview.shell.workspaceAppsReady && apps.length === 0
+                readonly property bool empty: overview.shell.workspaceEmpty(workspace)
+                readonly property bool flying: overview.shell.workspacesFlying
                 // More than three apps: two icons and "+N".
                 readonly property int listed: apps.length > 3 ? 2 : apps.length
                 readonly property color surfaceInk: overview.shell.themeOnSurface
@@ -47,12 +48,15 @@ Item {
                 height: 84
                 radius: Tokens.radius.tile
                 antialiasing: true
-                color: special ? overview.shell.specialAccent
+                color: flying ? "transparent" : special ? overview.shell.specialAccent
                     : current ? overview.shell.waybarActive
                     : Qt.rgba(surfaceInk.r, surfaceInk.g, surfaceInk.b,
-                        mouse.pressed ? 0.17 : mouse.containsMouse ? 0.13 : empty ? 0.035 : 0.08)
+                        mouse.pressed ? 0.17 : mouse.containsMouse ? 0.13 : overview.shell.workspaceTileAlpha(workspace))
                 scale: mouse.pressed ? 0.96 : 1
-                Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
+                // Only for the pointer: landing from the pill must not fade.
+                Behavior on color { enabled: mouse.containsMouse || tile.leaving; ColorAnimation { duration: Tokens.time.quick } }
+                property bool leaving: false
+                Timer { id: leavingTimer; interval: Tokens.time.quick; onTriggered: tile.leaving = false }
                 Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
                 Accessible.role: Accessible.Button
@@ -64,7 +68,8 @@ Item {
                     textFormat: Text.PlainText
                     text: overview.shell.workspaceLabel(tile.workspace)
                     color: tile.ink
-                    opacity: tile.empty && !tile.current ? 0.45 : 1
+                    visible: !tile.flying
+                    opacity: tile.current ? 1 : overview.shell.workspaceInkAlpha(tile.workspace)
                     font.family: "Noto Sans CJK JP"
                     font.pixelSize: Tokens.text.heading
                     font.weight: Font.Bold
@@ -75,6 +80,7 @@ Item {
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 11
                     spacing: 2
+                    transform: Rise { shell: overview.shell; step: 1 }
 
                     Repeater {
                         model: tile.listed
@@ -129,6 +135,10 @@ Item {
                     id: mouse
                     anchors.fill: parent
                     hoverEnabled: true
+                    onExited: {
+                        tile.leaving = true
+                        leavingTimer.restart()
+                    }
                     cursorShape: Qt.PointingHandCursor
                     onClicked: overview.shell.overviewPick(tile.workspace)
                 }

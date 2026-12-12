@@ -10,7 +10,15 @@ qs -p /path/to/island-shell
 
 Replace `/path/to/island-shell` with this repository's location. Bluetooth state uses `bluetoothctl` plus Bash and standard core utilities (`timeout` caps each query when installed); media uses Quickshell's MPRIS service, both to follow the player and to command it; the spectrum uses CAVA with PipeWire. Matugen, ImageMagick, Python 3 and `curl` create a per-track palette from local or remote cover art. The Matugen command uses `--dry-run`, and remote artwork is limited to HTTP(S), bounded by a timeout and size limit, and processed with ImageMagick resource limits.
 
-The island turns into the device's card when an audio device connects, then goes back to what it was showing (with a panel open, the card waits until the panel folds). On Bluetooth link loss (for example, when the earbuds go into their case), it enters, expands slightly, is struck by a diagonal katana cut with a brief flash, and splits into two halves that slide apart along the cut and fade. The watcher asks BlueZ for connected devices only. It runs as soon as Quickshell's Bluetooth service reports a connection change, a few more times every 2.5 seconds while profiles settle, and otherwise every 15 seconds as a safety net (every 2.5 seconds if no adapter is available); a temporary query failure preserves the last known state instead of fabricating a disconnect. The centered connection view shows the device name and a compact battery meter with its percentage. Battery, surface, text, borders, and accents use Matugen's generated `~/.config/waybar/colors.css`; that file is watched for theme updates. Battery fill interpolates from Matugen's error tone to a green derived from the active primary tone.
+The island turns into the device's card when an audio device connects, then goes back to what it was showing (with a panel open, the card waits until the panel folds). On Bluetooth link loss (for example, when the earbuds go into their case), it enters, expands slightly, is struck by a diagonal katana cut with a brief flash, and splits into two halves that slide apart along the cut and fade. The watcher asks BlueZ for connected devices only. It runs as soon as Quickshell's Bluetooth service reports a connection change, a few more times every 2.5 seconds while profiles settle, and otherwise every 15 seconds as a safety net (every 2.5 seconds if no adapter is available); a temporary query failure preserves the last known state instead of fabricating a disconnect. The connection view draws the earbuds themselves, each one filled to its own charge, next to the device name (see *Earbuds*). The cut goes between the two, and each half takes one away. Surface, text, borders, and accents use Matugen's generated `~/.config/waybar/colors.css`; that file is watched for theme updates.
+
+### Earbuds
+
+The left bud, the right bud and their case are three pieces of glass that hold their charge like a liquid. Colour appears only when it means something: green while charging, amber under 35 %, red under 15 %. A bud out of the ear dims and tilts, and one in the case stands in it. Expanded, the panel names where they are, gives the three percentages, and has a selector for noise cancelling, normal and ambient sound. The case reports only while its lid is open, so the last reading is kept with its age.
+
+BlueZ gives a single level for the pair. The rest comes from `scripts/earbuds.py`, which speaks the protocol that realme, OPPO and OnePlus earbuds share over RFCOMM (the facts of it are documented by [Gadgetbridge](https://gadgetbridge.org/gadgets/headphones/oppo/); the code here is its own). It finds the channel through SDP, reads on start, then listens for the changes the earbuds announce. The link is open only while the earbuds are on the screen, plus two seconds. It changes nothing on the earbuds unless you pick a noise mode, which only realme ones offer. With any other brand, or if they do not answer, both buds show BlueZ's level; `"earbudDetails": false` turns the link off.
+
+### Music
 
 While music is playing, the compact island is minimal and sized to its content: only the current synced lyric line, or the cover and the track title when there is no line to show (no synced lyrics, or an instrumental gap), plus the timer ring while a timer runs. The island morphs to fit each line. The cover and the CAVA spectrum live in the expanded player, and CAVA only runs while it is open.
 
@@ -33,7 +41,7 @@ Check this machine from the repository with `make doctor`, which runs a read-onl
 | `cava` | required | Spectrum in the expanded player | `cava` |
 | `matugen` | required | Palettes from the wallpaper and cover art | AUR: `matugen-bin` (or `matugen`) |
 | `magick` or `convert` | required | Decoding cover art (ImageMagick) | `imagemagick` |
-| `python3` | required | `lyrics.py` and the URL check in `album-color.sh` | `python` |
+| `python3` | required | `lyrics.py`, `earbuds.py` and the URL check in `album-color.sh` | `python` |
 | `curl` | required | Remote cover art | `curl` |
 | `hyprctl` | required | Monitors, layers, clients, workspace dispatch | `hyprland` |
 | `bash`, `env`, `sh`, `sed`, `grep`, `head`, `tr`, `od`, `mktemp`, `mkdir`, `mv`, `rm`, `printf`, `find`, `dirname`, `id`, `cat`, `ls` | required | Helper scripts and the `sh -c` commands in QML | `bash`, `sed`, `grep`, `coreutils`, `findutils` |
@@ -74,10 +82,10 @@ Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island
 
 - **Synced lyrics.** For Spotify tracks played in [spotifast](https://github.com/crmne/spotifast), `lyrics.py` first reads Spotify's own lyrics from spotifast's local cache (`~/.cache/spotifast/lyrics`), so the island shows the same synced text as the client; nothing is sent anywhere for that. When Spotify has no synced lyrics, it looks the track up on [LRCLIB](https://lrclib.net) and caches the result (including misses, for three days) under `~/.cache/island-shell/lyrics`. Only artist, title and duration are sent there; with several artists ("A, B") the main one is tried too. A lookup still running when the track changes is stopped. The compact pill shows the current line instead of the title, and the expanded player shows it in its bottom row. Lines cross-fade as the song advances.
 - **Lyrics panel.** The lyric line in the player (or `lyrics` over IPC) opens the whole synced text, centred on the current line. Click a line to seek to it. Without synced lyrics the panel shrinks to a note.
-- **Control centre.** Click the clock, the timer or the workspace pill, or the sliders button in the player. The main page has the time and date (they open the calendar), the battery with the time left, Wi-Fi, Bluetooth, do-not-disturb (SwayNC), night light (hyprsunset), caffeine (a systemd idle inhibitor), microphone mute, power profile, volume, brightness and a timer. Unavailable services are dimmed. Four pages slide in over it: Wi-Fi (networks in range; a new one asks for its password in its row, enterprise ones have to be set up elsewhere first), Bluetooth (paired devices, connect and disconnect), sound output (the round button by the volume) and power (the battery and the three profiles). On the Wi-Fi and Bluetooth tiles the round icon switches the service and the rest opens its page. Escape goes back a page, then closes; so does a click elsewhere.
+- **Control centre.** Click the clock, the timer or the workspace pill, or the sliders button in the player. The main page has the time and date (they open the calendar), the battery with the time left, Wi-Fi, Bluetooth, do-not-disturb (SwayNC), night light (hyprsunset), caffeine (a systemd idle inhibitor), microphone mute, power profile, volume, brightness and a timer. Unavailable services are dimmed. Four pages slide in over it: Wi-Fi (networks in range; a new one asks for its password in its row, enterprise ones have to be set up elsewhere first), Bluetooth (paired devices, connect and disconnect; the earbuds in use show both levels and open their panel), sound output (the round button by the volume) and power (the battery and the three profiles). On the Wi-Fi and Bluetooth tiles the round icon switches the service and the rest opens its page. Escape goes back a page, then closes; so does a click elsewhere.
 - **Calendar.** Month view, Monday first, as tall as the weeks the month has; scroll or use the arrows to change month, and *Hoy* to come back.
-- **Timer.** Runs as a pill with a progress ring, or as a small ring in the music pill while music plays. The control centre pauses it, cancels it or adds five minutes. It survives a config reload, not a restart.
-- **Notices.** Timer completion, low laptop battery (20 % and 10 %) and your own scripts through `notice "<title>" "<detail>"`. SwayNC stays the notification daemon.
+- **Timer.** Runs as a pill with a progress ring, or as a small ring in the music pill while music plays. With the pointer on it the pill widens to pause it, cancel it or add five minutes, as the control centre does. Paused, it dims and the ring carries a pause sign; the last ten seconds beat. It survives a config reload, not a restart.
+- **Notices.** Timer completion (with a button for five more minutes), low battery of the laptop and of the earbuds (20 % and 10 %; the earbuds' while the island follows them) and your own scripts through `notice "<title>" "<detail>"`. One that arrives while another is up waits for its turn, up to four; each stays as long as it takes to read, and the pointer holds it. SwayNC stays the notification daemon.
 - **Auto fold.** An expanded island folds back when you click anywhere outside it, or once the pointer has stayed away from it for 1.5 s (`"foldDelayMs"`); opened by gesture or shortcut without the pointer ever on it, it waits 3 s (`"foldUntouchedMs"`). The player, lyrics and earbud panels never take keyboard focus, like the collapsed island, so you can keep working while they are open; for them the click outside comes from a temporary non-consuming left-click bind that the island adds to Hyprland (Lua config) only while a panel is open, so the click still reaches the window underneath. The control centre and calendar take the keyboard, close on a click elsewhere through a focus grab, and on Escape. Set `"autoFold": false` to turn the timed fold off.
 - **Collapsed views.** A three-finger horizontal swipe steps through the views available right now: music (lyrics), timer, clock, earbuds (name and battery) and, in bar mode, workspaces. Left shows the next one, right the previous one; the command is sent once, when the gesture ends, and swipes shorter than 60 units are ignored, as is any swipe while a panel is open or the island is hidden. Over a volume or workspace OSD the swipe ends the OSD so the new view shows at once. The chosen view stays even while music plays; it returns to the automatic choice when it is no longer available (music stops, earbuds disconnect) or when you swipe back to the automatic one. Over IPC: `view clock` (or `music`, `timer`, `device`, `workspaces`, `""` for automatic; an unknown name such as `?` only reports the current view), `stepView 1` / `stepView -1` and `viewSwipe <offset>`.
 - **Workspace indicator.** Switching workspace briefly shows the same pill as Waybar's `hyprland/workspaces#kanji` module: workspaces 1–5 always (plus any other open one) as kanji, the active one on a `primary_fixed` pill, sized from Waybar's pill (41 px tall, converted through `QT_SCALE_FACTOR`) times `barScale`, which also sets the height of the collapsed island (1 = Waybar's size, default 1.15, range 0.8–1.6). The focused one sits on a single highlight that slides between kanji. Click a kanji to switch to that workspace (also `ipc call island focusWorkspace <n>`; it uses the Lua or classic dispatcher depending on the Hyprland config). A special workspace (`togglespecialworkspace`, e.g. Super+A for `special:magic`) is not shown as a slot of its own: the highlight stays on the workspace underneath, the one Super+A returns to, but it turns Matugen's `tertiary` tone (pink by default) with a breathing halo, the other kanji dim, and the island's rim takes the same tone in every compact view, so it never looks like the plain workspace. Opening or closing it does not interrupt what the island is showing. Clicking that workspace while the special one is open closes it, as does `ipc call island toggleSpecial ""` (`toggleSpecial magic` toggles a named one). Set `"workspace": false` under `osd` to turn it off.
@@ -104,6 +112,7 @@ Several behaviours follow [Tide Island](https://github.com/enhaoswen/Tide-Island
     "glassOpacity": 0.85,
     "coverAccent": true,
     "batteryWarnings": true,
+    "earbudDetails": true,
     "timerSound": true,
     "nightTemperature": 4500,
     "barScale": 1.15,
@@ -134,7 +143,7 @@ Leave Waybar's workspaces module out of `modules-center` (`"modules-center": []`
 
 ### Design scale and motion
 
-`qml/tokens.js` holds the text sizes, radii, margins, times and springs the views share; add a value there before using a new one. The card moves with a spring (`SpringMorph`), which keeps its speed when it is sent elsewhere midway: opening overshoots by under 2 %, folding not at all. Every view is laid out at its own final size (`viewSizes` in `EarbudIsland.qml`), so nothing re-flows during a morph, and the old view leaves before the new one enters. The cover (pill, player, lyrics) and the clock (pill, control centre) are the same object in both views and travel between them (`Traveller`).
+`qml/tokens.js` holds the text sizes, radii, margins, times and springs the views share; add a value there before using a new one. The card moves with a spring (`SpringMorph`), which keeps its speed when it is sent elsewhere midway: opening overshoots by under 2 %, folding not at all. Every view is laid out at its own final size (`viewSizes` in `EarbudIsland.qml`), so nothing re-flows during a morph, and the old view leaves before the new one enters. What two views share is the same object in both and travels between them (`Traveller`): the cover, the title and the lyric line (pill, player, lyrics), the clock (pill, control centre), each earbud (pill, panel) and each workspace, whose kanji grows into its tile of the overview. The panels grow with the card as one surface, and their rows settle one after the other (`Rise`).
 
 ### Themes
 
@@ -178,7 +187,7 @@ Hyprland gesture integration is documented in [mejoras_externas.md](docs/mejoras
 
 ## Tests
 
-The hardware-independent watcher, artwork safety, quick toggles and lyrics cache tests use mocks or a temporary cache, so they do not change Bluetooth state or contact any server. Run them with `make test`:
+The hardware-independent watcher, earbuds protocol, artwork safety, quick toggles and lyrics cache tests use mocks, recorded answers or a temporary cache, so they do not change Bluetooth state or contact any server. Run them with `make test`:
 
 ```sh
 make test
@@ -201,6 +210,7 @@ Layout: `shell.qml` and `config.json` stay at the root; the QML and JavaScript l
 - `shell.qml` starts the QuickShell scope.
 - `EarbudIsland.qml` owns Bluetooth/media state, IPC, the choice of what the island shows (`mode`) and the card that morphs between views.
 - `ModeView.qml` is the base of every view: it fades in while `mode` names it. The collapsed views are `CompactWorkspacesView.qml`, `CompactClockView.qml`, `CompactOsdView.qml`, `CompactTimerView.qml`, `CompactNoticeView.qml`, `CompactDeviceView.qml` and `CompactMusicView.qml`; the expanded ones are `PlayerView.qml` and `DeviceDetailsView.qml`.
+- `EarbudsController.qml` runs `earbuds.py` while the earbuds are on screen and holds what they report; `EarbudArt.qml` draws a bud or the case filled to its level.
 - `ThemeController.qml` (Tide/Matugen colours, `colors.css`, the cover palette fade), `WorkspaceController.qml` (workspaces, the special workspace, Waybar's position, the apps per workspace), `OsdController.qml` (volume, brightness and power changes, low-battery warnings) and `TimerController.qml` (the countdown, kept across reloads) hold the non-visual state; `EarbudIsland.qml` reads them and keeps the same property names for the views.
 - `logic.js` holds pure helpers (lyrics, workspaces, Hyprland and CSS parsing) tested in `tests/qml`.
 - `DisconnectEffect.qml` contains the one-shot katana cut: a swell, a diagonal blade stroke with a flash, then two halves sliding apart along the cut.
@@ -213,14 +223,12 @@ Layout: `shell.qml` and `config.json` stay at the root; the QML and JavaScript l
 - `imagemagick/policy.xml` restricts ImageMagick to plain raster decoders for cover art (used by `album-color.sh`).
 - `WorkspaceRow.qml` is the Waybar-style kanji workspace row with the sliding highlight (resting pill in bar mode and workspace OSD).
 - `PanelView.qml` hosts the large panels: `ControlCenter.qml`, `CalendarView.qml`, `LyricsView.qml` and `WorkspaceOverview.qml` (the apps open on each workspace, read from `hyprctl clients -j` while it is open).
-- `ControlTile.qml`, `RoundToggle.qml`, `LevelSlider.qml` and `LevelRing.qml` are the shared controls.
+- `ControlTile.qml`, `RoundToggle.qml`, `LevelSlider.qml`, `LevelRing.qml` and `SegmentedControl.qml` are the shared controls.
+- `Traveller.qml` (with `TravellingText.qml` and `TravellingTile.qml`) carries an element from one view to another; `Rise.qml` brings in the rows of a panel.
 - `quick-toggles.sh` reads and sets do-not-disturb and night light.
 - `lyrics.py` reads Spotify's lyrics from spotifast's cache, or fetches and caches synced lyrics from LRCLIB.
 - `config.json` holds the user options; `Config.qml` loads it and `config.js` holds the defaults and validation.
 - `earbud-island-watch.sh` reports BlueZ connection transitions.
+- `earbuds.py` reads the charge of each earbud and of the case, where they are and the noise mode, and sets the last.
 - `album-color.sh` samples bounded local/remote artwork; `matugen-palette.sh` turns that source color into Matugen roles, and exits 3 when it had to use the theme colour instead (such palettes are not cached).
 - `tests/` contains mock-based watcher and artwork tests, plus `doctor.sh`, the read-only dependency check behind `make doctor`.
-
-## Next ideas
-
-- Show separate left/right earbud battery levels when BlueZ provides them.

@@ -64,9 +64,10 @@ Scope {
     readonly property bool idleClockEnabled: config.idleClock === true
 
     // ── Controllers ─────────────────────────────────────────────────────────
-    // The non-visual logic lives in six controllers, each owning one area
+    // The non-visual logic lives in seven controllers, each owning one area
     // (the header of each file says what): colours, workspaces, what the OSD
-    // reacts to, the countdown, the media player and the system's switches.
+    // reacts to, the countdown, the media player, the system's switches and
+    // the earbuds' own report.
     // This file keeps the state machine (which
     // view shows), the card's geometry and animations, the IPC and the window.
     // After each controller, its state and actions are forwarded under their
@@ -118,6 +119,7 @@ Scope {
     function toneFor(tone) { return theme.toneFor(tone) }
     function blendTint(base, accent, amount) { return theme.blendTint(base, accent, amount) }
     function batteryColorFor(level) { return theme.batteryColorFor(level) }
+    function chargeColorFor(level, charging) { return theme.chargeColorFor(level, charging) }
 
     WorkspaceController {
         id: workspaces
@@ -153,7 +155,7 @@ Scope {
         id: countdown
         disconnecting: root.disconnecting
         onFinished: detail => {
-            root.showNotice("timer", "Tiempo cumplido", detail, theme.toneFor("#ff9f0a"))
+            root.showNotice("timer", "Tiempo cumplido", detail, theme.toneFor("#ff9f0a"), "snooze")
             if (root.config.timerSound !== false)
                 timerSoundProcess.running = true
         }
@@ -191,6 +193,25 @@ Scope {
     SystemController {
         id: systemState
         config: root.config
+    }
+
+    // What the earbuds say of themselves. Their views read it as `shell.buds`.
+    readonly property EarbudsController buds: earbuds
+    EarbudsController {
+        id: earbuds
+        address: root.deviceAddress
+        name: root.deviceName
+        level: root.batteryLevel
+        linkAllowed: root.config.earbudDetails !== false
+        warnings: root.config.batteryWarnings !== false
+        watched: root.shown && !root.disconnecting && (root.mode === "device" || root.mode === "details"
+            || (root.mode === "control" && root.controlPage === "bluetooth"))
+        onBatteryLow: (level, critical) => {
+            // Their own views already say it.
+            if (root.mode !== "device" && root.mode !== "details")
+                root.showNotice("earbuds", critical ? "Auriculares casi sin batería" : "Auriculares con poca batería",
+                    "Queda un " + level + " %", theme.chargeColorFor(level, false))
+        }
     }
 
     // ── Theme ───────────────────────────────────────────────────────────────
@@ -298,7 +319,13 @@ Scope {
     onHoveredChanged: {
         if (hovered && expanded)
             pointerVisited = true
-        updateClockPill()
+        if (noticeTitle !== "" && !expanded) {
+            if (hovered)
+                noticeTimer.stop()
+            else
+                noticeTimer.restart()
+        }
+        updateHoverPills(true)
     }
 
     // ── Auto fold ───────────────────────────────────────────────────────────
@@ -367,6 +394,12 @@ Scope {
     property string noticeText: ""
     property string noticeDetail: ""
     property color noticeColor: "#ffffff"
+    // What its button offers: "snooze" (five more minutes) or nothing.
+    property string noticeAction: ""
+    // Counts the notices, so the view notices one taking over from another.
+    property int noticeSerial: 0
+    // Those that arrived meanwhile, shown one after the other.
+    property var noticeQueue: []
 
     // ── Timer ───────────────────────────────────────────────────────────────
     // The countdown is the TimerController's (see Controllers above).
@@ -427,9 +460,16 @@ Scope {
     // Follows the pointer only while the clock shows, so leaving the view does
     // not move the time it is leaving with.
     property bool clockPillOpen: false
-    function updateClockPill() {
+    // The timer's does the same, to show its buttons; but only when the
+    // pointer comes to it. If it was already there, it has just pressed
+    // something else, and a second click would land on them.
+    property bool timerPillOpen: false
+    function updateHoverPills(arrived) {
+        const open = hovered && config.hoverEffects !== false
         if (mode === "clock")
-            clockPillOpen = hovered && config.hoverEffects !== false
+            clockPillOpen = open
+        if (mode === "timer")
+            timerPillOpen = open && arrived
     }
     readonly property string clockPillDate: formatDate(now, "ddd d MMM").replace(/\./g, "")
     TextMetrics {
@@ -602,8 +642,13 @@ Scope {
         const spring = size.height > card.height + 8 ? Tokens.spring.open
             : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
         const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius]]
-        for (const traveller of [travelCover, travelClock])
+        for (const traveller of travellers()) {
+            // The lyric line only travels back to the pill: on the way in it
+            // would cross the cover and the controls.
+            if (traveller === travelLyric && mode === "player" && !traveller.flying)
+                continue
             moves.push(...traveller.depart(restingMode, mode))
+        }
         restingMode = mode
         morph.go(moves, spring)
     }
@@ -611,13 +656,29 @@ Scope {
     property string restingMode: ""
     readonly property bool coverFlying: travelCover.flying
     readonly property bool clockFlying: travelClock.flying
+    readonly property bool titleFlying: travelTitle.flying
+    readonly property bool lyricFlying: travelLyric.flying
+    readonly property bool budsFlying: travelLeft.flying
+    // 0 in the pill, 1 in the panel. The text around them waits for them to
+    // be past it.
+    readonly property real budsTravel: !budsFlying ? (mode === "details" ? 1 : 0)
+        : Math.max(0, Math.min(1, (travelLeft.size - 42) / 62))
+    readonly property bool workspacesFlying: travelTiles.count > 0 && (travelTiles.itemAt(0) as Traveller)?.flying === true
+    function travellers() {
+        const all = [travelCover, travelClock, travelTitle, travelLyric, travelLeft, travelRight]
+        for (let index = 0; index < travelTiles.count; index++)
+            all.push(travelTiles.itemAt(index) as Traveller)
+        return all
+    }
+    // How far the rows of the panel that is opening have come (see Rise).
+    property real unfold: 1
     function stopMorph() {
         morph.halt()
         landTravellers()
         restingMode = mode
     }
     function landTravellers() {
-        for (const traveller of [travelCover, travelClock])
+        for (const traveller of travellers())
             traveller.flying = false
     }
 
@@ -647,18 +708,18 @@ Scope {
         const sizes = {
             workspaces: pill(workspacePillWidth(), compactHeight),
             clock: pill(clockPillWidth, compactHeight),
-            timer: pill(128, compactHeight),
+            timer: pill(timerPillOpen ? 252 : 128, compactHeight),
             music: pill(musicPillWidth, compactHeight),
             osd: pill(osdWidth(), compactHeight),
-            device: pill(296, 64),
-            notice: pill(316, 60),
+            device: pill(312, 64),
+            notice: pill(noticeAction !== "" ? 344 : 316, 60),
             control: panel(420, backlightDevice !== "" ? 394 : 340),
             calendar: panel(380, 96 + 36 * calendarRows),
             overview: panel(overviewColumns * 92 + 28, overviewRows * 92 + 28),
             player: panel(480, 190),
             // Just the header and a note when there are no lyrics to read.
             lyrics: panel(460, lyricsSynced ? 340 : 120),
-            details: panel(390, 162)
+            details: panel(420, earbuds.noiseSupported ? 296 : 244)
         }
         for (const name in sizes)
             sizes[name].width = Math.min(sizes[name].width, available)
@@ -683,13 +744,67 @@ Scope {
             clock: {
                 clock: { x: clockPillX, y: compactHeight / 2, size: Tokens.text.title },
                 control: controlPage === "" ? { x: Tokens.space.panel, y: 35, size: Tokens.text.display } : null
-            }
+            },
+            title: {
+                music: showingLyricLine ? null : { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom },
+                player: { x: 150, y: 30, size: Tokens.text.title, width: width - 150 - 110 },
+                lyrics: { x: Tokens.space.panel + 52, y: 38 - Tokens.text.caption * 0.6, size: Tokens.text.body, width: width - Tokens.space.panel - 146 }
+            },
+            lyric: {
+                music: showingLyricLine ? { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom } : null,
+                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 259 }
+            },
+            left: { device: earbudPlace("left", "device"), details: earbudPlace("left", "details") },
+            right: { device: earbudPlace("right", "device"), details: earbudPlace("right", "details") }
         }
-        const slot = slots[kind][view]
+        const slot = kind.startsWith("workspace") ? workspaceSlot(Number(kind.slice(9)), view) : slots[kind][view]
         if (!slot)
             return null
         return Object.assign({}, slot, { x: slot.x - width / 2 })
     }
+    // Where the pill's text starts, and the room it has.
+    readonly property real musicTextX: musicPillCover ? musicCoverInset + musicCoverSize + 10
+        : 18 + Math.max(0, (viewSizes.music.width - 36 - (timerActive ? 32 : 0) - musicTextMetrics.advanceWidth) / 2)
+    readonly property real musicTextRoom: viewSizes.music.width - musicTextX - 16 - (timerActive ? 32 : 0)
+
+    // Left edge, vertical centre and height of an earbud or the case in their
+    // views. While the katana falls the buds stand on either side of it.
+    function earbudPlace(part, view) {
+        const ratio = part === "case" ? 104 / 80 : 66 / 104
+        const centred = (centre, y, size) => ({ x: centre - size * ratio / 2, y: y, size: size })
+        const side = part === "left" ? -1 : 1
+        if (view === "device")
+            return centred(disconnecting ? viewSizes.device.width / 2 + 31 * side : 45 + 16 * side, 32, 42)
+        const middle = viewSizes.details.width / 2
+        if (part === "case")
+            return centred(middle + 112, 136, 84)
+        return centred((earbuds.detailed ? middle - 80 : middle) + 44 * side, 126, 104)
+    }
+
+    // A workspace in the pill (its kanji) and in the overview (its tile).
+    function workspaceSlot(index, view) {
+        if (index >= workspaceIds.length)
+            return null
+        if (view === "overview") {
+            const column = index % overviewColumns
+            const row = Math.floor(index / overviewColumns)
+            return { x: 18 + column * 92, y: 18 + row * 92 + 42, size: Tokens.text.heading, corner: Tokens.radius.tile,
+                width: 84, height: 84, inkX: 22, inkY: 22 }
+        }
+        if (view !== "workspaces" && !(view === "osd" && osdShownKind === "workspace"))
+            return null
+        const current = workspaceIds.indexOf(workspaceId)
+        const total = 27 * workspaceIds.length + (current >= 0 ? 6 : 0)
+        const width = (index === current ? 33 : 27) * wb
+        return { x: viewSizes[view].width / 2 + (index * 27 + (current >= 0 && index > current ? 6 : 0) - total / 2) * wb,
+            y: compactHeight / 2, size: Math.round(13 * wb), corner: 9 * wb,
+            width: width, height: 25 * wb, inkX: width / 2, inkY: 12.5 * wb }
+    }
+    function workspaceEmpty(id) { return workspaceAppsReady && (workspaceApps[id] || []).length === 0 }
+    // How strong an idle tile and its kanji are: the empty ones recede.
+    function workspaceTileAlpha(id) { return workspaceEmpty(id) ? 0.035 : 0.08 }
+    function workspaceInkAlpha(id) { return workspaceEmpty(id) ? 0.45 : 1 }
+
     function formatDate(date, format) {
         return date.toLocaleDateString(uiLocale, format)
     }
@@ -745,15 +860,24 @@ Scope {
 
     // ── Notices ────────────────────────────────────────────────────────────
     // Returns whether the notice was shown (not during the katana cut).
-    function showNotice(icon, title, detail, tone) {
+    function showNotice(icon, title, detail, tone, action) {
         if (disconnecting || title === "")
             return false
+        if (noticeTitle !== "" && noticeTitle !== title) {
+            noticeQueue = noticeQueue.filter(next => next[1] !== title).concat([[icon, title, detail, tone, action]]).slice(-4)
+            return true
+        }
+        noticeSerial += 1
+        noticeAction = action ?? ""
+        noticeTimer.interval = Logic.noticeDuration(title + detail, noticeAction !== "")
         noticeIcon = icon
         noticeText = title
         noticeDetail = detail
         noticeColor = tone
         noticeTitle = title
-        // Its time starts when it can actually be seen (see onExpandedChanged).
+        // Its time starts when it can actually be seen (see onExpandedChanged),
+        // and stops when the pointer comes to it (one parked there is not
+        // reading).
         if (!expanded)
             noticeTimer.restart()
         if (!shown)
@@ -764,6 +888,12 @@ Scope {
     function dismissNotice() {
         noticeTimer.stop()
         noticeTitle = ""
+        if (noticeQueue.length > 0) {
+            const [next, ...later] = noticeQueue
+            noticeQueue = later
+            showNotice(...next)
+            return
+        }
         if (!musicEngaged && !manualRequested && !connectionNotice && !pinnedOpen)
             releaseIsland()
     }
@@ -785,6 +915,16 @@ Scope {
         countdown.extend(seconds)
     }
 
+    // From the notice that a countdown ended. The second click of a double one
+    // finds another view under the pointer: it is not for it.
+    property double noticePressedAt: 0
+    function runNoticeAction() {
+        noticePressedAt = Date.now()
+        if (noticeAction === "snooze")
+            startTimer(300)
+        dismissNotice()
+    }
+
     function cancelTimer() {
         countdown.cancel()
         if (shown && !expanded && !musicEngaged && !manualRequested && !connectionNotice && noticeTitle === "")
@@ -793,6 +933,8 @@ Scope {
 
     // Left click on the compact island.
     function primaryAction() {
+        if (Date.now() - noticePressedAt < 400)
+            return
         if (mode === "notice")
             dismissNotice()
         else if (!expanded)
@@ -1019,6 +1161,7 @@ Scope {
         hideTimer.stop()
         noticeTimer.stop()
         noticeTitle = ""
+        noticeQueue = []
         // In bar mode the island is the workspace indicator: hiding folds it
         // back to that pill. Otherwise an explicit hide also dismisses the
         // idle clock until the next event.
@@ -1037,9 +1180,6 @@ Scope {
 
     // Charge of the earbuds, -1 when unknown.
     readonly property int batteryLevel: battery === "" || !Number.isFinite(Number(battery)) ? -1 : Math.round(Number(battery))
-    function batteryColor() {
-        return batteryLevel < 0 ? themeOnSurfaceVariant : batteryColorFor(batteryLevel)
-    }
 
     function queueTrackChange(direction) {
         media.step(direction)
@@ -1255,7 +1395,7 @@ Scope {
     }
 
     onModeChanged: {
-        updateClockPill()
+        updateHoverPills(false)
         applyCardGeometry()
     }
 
@@ -1535,7 +1675,6 @@ Scope {
     }
     Timer {
         id: noticeTimer
-        interval: 6000
         onTriggered: root.dismissNotice()
     }
 
@@ -1756,7 +1895,13 @@ Scope {
     // ── Workspaces ─────────────────────────────────────────────────────────
     // While the island already rests as the workspace pill (bar mode) the
     // pill itself animates; otherwise the change shows as an OSD.
-    onWorkspaceIdChanged: if (workspaceId > 0 && mode !== "workspaces") showOsd("workspace", 0, false)
+    onWorkspaceIdChanged: {
+        if (workspaceId > 0 && mode !== "workspaces")
+            showOsd("workspace", 0, false)
+        // Landing on the one just picked: its kanji is the wide one now.
+        if (workspacesFlying)
+            applyCardGeometry()
+    }
     // The pill width only depends on how many workspaces there are.
     readonly property int workspaceSlots: workspaceIds.length
     // A tile goes to its workspace; the one under an open special workspace
@@ -2112,6 +2257,27 @@ Scope {
                                 font.weight: Font.DemiBold
                                 font.features: { "tnum": 1 }
                             }
+                        }
+                        TravellingText { id: travelTitle; shell: root; kind: "title"; text: root.trackTitle || "Reproduciendo" }
+                        TravellingText { id: travelLyric; shell: root; kind: "lyric"; text: root.currentLyric }
+                        Traveller {
+                            id: travelLeft
+                            shell: root
+                            kind: "left"
+                            height: size
+                            EarbudArt { shell: root; part: "left"; height: travelLeft.size; level: earbuds.left.level; charging: earbuds.left.charging }
+                        }
+                        Traveller {
+                            id: travelRight
+                            shell: root
+                            kind: "right"
+                            height: size
+                            EarbudArt { shell: root; part: "right"; height: travelRight.size; level: earbuds.right.level; charging: earbuds.right.charging }
+                        }
+                        Repeater {
+                            id: travelTiles
+                            model: root.workspaceSlots
+                            delegate: TravellingTile { shell: root }
                         }
                         // Covers of the neighbouring tracks, kept decoded (same
                         // sourceSize as CoverArt) for an instant swipe.

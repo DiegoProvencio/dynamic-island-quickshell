@@ -134,6 +134,7 @@ Item {
         width: weekdays.width
         height: 6 * 36
         clip: calendar.slide < 1
+        transform: Rise { shell: calendar.shell; step: 1 }
 
         MonthGrid {
             shell: calendar.shell

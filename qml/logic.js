@@ -302,3 +302,63 @@ function monthGrid(year, month) {
     const days = new Date(year, month + 1, 0).getDate()
     return { leading: leading, rows: Math.ceil((leading + days) / 7) }
 }
+
+// Milliseconds a notice stays: what it takes to read, more if it offers
+// something to press.
+function noticeDuration(text, offers) {
+    return Math.min(offers ? 12000 : 9000, (offers ? 9000 : 4000) + 60 * String(text).length)
+}
+
+// ── Earbuds ────────────────────────────────────────────────────────────────
+
+// A line of earbuds.py → { left, right, case, noise }, each part
+// { level, charging, place, at } with -1, false, "" and 0 for the unknown;
+// null if the line is no such report.
+function parseEarbuds(line) {
+    let report
+    try {
+        report = JSON.parse(line)
+    } catch (error) {
+        return null
+    }
+    if (!report || typeof report !== "object" || (!report.left && !report.right))
+        return null
+    const part = value => ({
+        level: Number.isFinite(value?.level) ? Math.max(0, Math.min(100, value.level)) : -1,
+        charging: value?.charging === true,
+        place: ["ear", "out", "case"].includes(value?.place) ? value.place : "",
+        at: Number.isFinite(value?.at) ? value.at : 0
+    })
+    return { left: part(report.left), right: part(report.right), "case": part(report["case"]),
+        noise: ["cancel", "off", "ambient"].includes(report.noise) ? report.noise : "" }
+}
+
+// What the earbuds are doing, in a couple of words.
+function earbudsStatus(left, right) {
+    const worn = [left, right].filter(bud => bud.place === "ear").length
+    if (worn === 2)
+        return "Puestos"
+    if (worn === 1)
+        return left.place === "ear" ? "Solo el izquierdo puesto" : "Solo el derecho puesto"
+    if (left.place === "case" && right.place === "case")
+        return left.charging || right.charging ? "Cargando en la caja" : "En la caja"
+    return left.place !== "" && right.place !== "" ? "Sin poner" : "Conectados"
+}
+
+// "hace 5 min", "hace 2 h", "hace 3 d"; "" for less than two minutes.
+function formatAgo(seconds) {
+    const minutes = Math.floor(seconds / 60)
+    if (!(minutes >= 2))
+        return ""
+    if (minutes < 60)
+        return "hace " + minutes + " min"
+    const hours = Math.floor(minutes / 60)
+    return hours < 24 ? "hace " + hours + " h" : "hace " + Math.floor(hours / 24) + " d"
+}
+
+// The warning threshold a falling level has just crossed (20 or 10), 0 for
+// none. `warned` is the last one announced, 100 after a charge.
+function lowBatteryStep(level, warned) {
+    const threshold = level < 0 ? 100 : level <= 10 ? 10 : level <= 20 ? 20 : 100
+    return threshold < warned ? threshold : 0
+}

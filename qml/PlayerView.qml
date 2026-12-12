@@ -45,6 +45,7 @@ Item {
         anchors.rightMargin: Tokens.space.panel
         anchors.top: cover.top
         height: cover.height
+        transform: Rise { shell: player.shell; step: 1 }
 
         Text {
             id: title
@@ -53,6 +54,7 @@ Item {
             anchors.right: spectrum.left
             anchors.rightMargin: 14
             text: player.shell.trackTitle || "Reproduciendo"
+            opacity: player.shell.titleFlying ? 0 : 1
             color: player.shell.themeOnSurface
             font.family: player.shell.uiFont
             font.pixelSize: Tokens.text.title
@@ -174,6 +176,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
         height: 30
+        transform: Rise { shell: player.shell; step: 2 }
 
         Rectangle {
             id: lyricStrip
@@ -205,6 +208,7 @@ Item {
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 height: 18
+                opacity: lyricStrip.usable && player.shell.lyricFlying ? 0 : 1
                 text: !lyricStrip.usable ? player.shell.playerName : player.shell.currentLyric || "♪"
                 color: lyricStrip.usable ? player.shell.themeOnSurface : player.shell.themeOnSurfaceVariant
                 fontFamily: player.shell.uiFont

@@ -160,6 +160,7 @@ Item {
 
             // ── Connectivity ────────────────────────────────────────────────
             Row {
+                transform: Rise { shell: center.shell; step: 1 }
                 width: parent.width
                 spacing: 10
 
@@ -188,6 +189,7 @@ Item {
             // ── Quick toggles ───────────────────────────────────────────────
             Row {
                 id: toggles
+                transform: Rise { shell: center.shell; step: 2 }
                 width: parent.width
                 readonly property real cell: width / 5
 
@@ -243,6 +245,7 @@ Item {
 
             // ── Levels ──────────────────────────────────────────────────────
             Item {
+                transform: Rise { shell: center.shell; step: 3 }
                 width: parent.width
                 height: 40
 
@@ -275,6 +278,7 @@ Item {
                 }
             }
             LevelSlider {
+                transform: Rise { shell: center.shell; step: 4 }
                 shell: center.shell
                 width: parent.width
                 visible: center.shell.backlightDevice !== ""
@@ -292,6 +296,7 @@ Item {
             anchors.bottomMargin: 18
             width: parent.width - 2 * x
             height: 34
+            transform: Rise { shell: center.shell; step: 5 }
 
             Item {
                 anchors.fill: parent

@@ -33,6 +33,8 @@ Item {
     implicitHeight: 25 * unit
     width: implicitWidth
     height: implicitHeight
+    // On their way to their tiles, or back (see TravellingTile).
+    visible: !shell.workspacesFlying
 
     Rectangle {
         id: highlight

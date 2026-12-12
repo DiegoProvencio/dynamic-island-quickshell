@@ -14,8 +14,9 @@ var radius = { tile: 20, panel: 32 }
 var space = { panel: 20, row: 14 }
 
 // `out` old content leaves, `handover` the new one waits before entering,
-// `enter` it fades in; `quick` hover and colour feedback, `base` state changes.
-var time = { out: 110, handover: 70, enter: 220, quick: 140, base: 200 }
+// `enter` it fades in and `unfold` its rows settle; `quick` hover and colour
+// feedback, `base` state changes.
+var time = { out: 110, handover: 70, enter: 220, unfold: 520, quick: 140, base: 200 }
 
 // Springs for the card and what travels with it (see SpringMorph). Opening a
 // panel overshoots by under 2 %, folding it not at all; `adjust` is for one

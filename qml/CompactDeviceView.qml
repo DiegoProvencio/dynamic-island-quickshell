@@ -1,24 +1,66 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "tokens.js" as Tokens
 
+// The earbuds filled up to their charge, their name and the lower reading.
+// On disconnecting they step to the middle, where the katana parts them.
 ModeView {
     id: view
     modeName: "device"
 
-    EarbudChip {
-        id: chip
-        shell: view.shell
-        x: 13
-        anchors.verticalCenter: parent.verticalCenter
+    readonly property var buds: shell.buds
+    readonly property bool parting: shell.disconnecting
+    readonly property bool uneven: buds.left.level >= 0 && buds.right.level >= 0
+        && Math.abs(buds.left.level - buds.right.level) >= 5
+    // 0 to 1 as they come together, when they did not travel from a panel.
+    property real arrival: 1
+
+    onActiveContentChanged: {
+        if (!activeContent)
+            return
+        if (shell.restingMode === "details" || parting)
+            arrival = 1
+        else
+            arrive.restart()
+    }
+    SequentialAnimation {
+        id: arrive
+        ScriptAction { script: view.arrival = 0 }
+        PauseAnimation { duration: Tokens.time.handover }
+        NumberAnimation { target: view; property: "arrival"; to: 1; duration: 560; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+    }
+
+    Repeater {
+        model: ["left", "right"]
+        delegate: EarbudArt {
+            id: bud
+            required property string modelData
+            readonly property var entry: modelData === "left" ? view.buds.left : view.buds.right
+            readonly property var place: view.shell.earbudPlace(modelData, "device")
+            readonly property int side: modelData === "left" ? -1 : 1
+            shell: view.shell
+            part: modelData
+            level: view.visible ? entry.level : 0
+            charging: entry.charging
+            height: place.size
+            x: place.x + side * 16 * (1 - view.arrival)
+            y: place.y - height / 2 - 14 * (1 - view.arrival)
+            rotation: side * 26 * (1 - view.arrival)
+            visible: !view.shell.budsFlying
+            Behavior on x { enabled: view.parting; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+        }
     }
 
     Column {
-        anchors.left: chip.right
-        anchors.leftMargin: 12
+        anchors.left: parent.left
+        anchors.leftMargin: 88
         anchors.right: charge.left
         anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
         spacing: 1
+        opacity: view.parting ? 0 : Math.max(0, 1 - view.shell.budsTravel * 4)
+        Behavior on opacity { enabled: !view.shell.budsFlying; NumberAnimation { duration: Tokens.time.quick } }
 
         Text {
             textFormat: Text.PlainText
@@ -30,23 +72,28 @@ ModeView {
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
-        Text {
-            textFormat: Text.PlainText
+        NoteText {
+            shell: view.shell
             width: parent.width
-            text: "Conectados"
-            color: view.shell.themeOnSurfaceVariant
-            font.family: view.shell.uiFont
             font.pixelSize: Tokens.text.caption
-            font.weight: Font.Medium
+            elide: Text.ElideRight
+            text: view.uneven ? "I " + view.buds.left.level + " %  ·  D " + view.buds.right.level + " %" : view.buds.status
         }
     }
 
-    BatteryLabel {
+    Text {
         id: charge
-        shell: view.shell
+        textFormat: Text.PlainText
         anchors.right: parent.right
         anchors.rightMargin: 22
         anchors.verticalCenter: parent.verticalCenter
-        level: view.shell.batteryLevel
+        opacity: view.parting ? 0 : 1
+        text: view.buds.lowest < 0 ? "" : view.buds.lowest + " %"
+        color: view.buds.lowest >= 35 ? view.shell.themeOnSurface : view.shell.chargeColorFor(view.buds.lowest, false)
+        font.family: view.shell.uiFont
+        font.pixelSize: Tokens.text.title
+        font.weight: Font.DemiBold
+        font.features: { "tnum": 1 }
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
     }
 }

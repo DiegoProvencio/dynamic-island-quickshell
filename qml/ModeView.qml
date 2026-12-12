@@ -3,7 +3,7 @@ import "tokens.js" as Tokens
 
 // Base of the island's views: shown while `shell.mode` is `modeName`. It is
 // laid out at its own final size (shell.viewSizes), centred at the top of the
-// card, so it neither moves nor re-flows while the card morphs around it. The
+// card, so it never re-flows while the card morphs around it. The
 // old view leaves before the new one enters: they are never both readable.
 Item {
     id: modeView
@@ -12,7 +12,7 @@ Item {
     required property var shell
     property string modeName
     readonly property bool activeContent: shell.mode === modeName
-    // 0 (gone) to 1 (fully there).
+    // How far it has come: 0 (gone) to 1 (fully there).
     property real presence: 0
 
     // After a view swipe the views slide a little the way the fingers went.

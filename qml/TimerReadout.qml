@@ -11,8 +11,15 @@ Item {
 
     width: row.width * row.scale
     height: size
-    opacity: shell.timerPaused ? 0.55 : 1
-    Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
+
+    // The last ten seconds beat.
+    readonly property int seconds: shell.timerSeconds
+    onSecondsChanged: if (visible && !shell.timerPaused && seconds > 0 && seconds <= 10) beat.restart()
+    SequentialAnimation {
+        id: beat
+        NumberAnimation { target: ring; property: "scale"; to: 1.18; duration: 110; easing.type: Easing.OutCubic }
+        NumberAnimation { target: ring; property: "scale"; to: 1; duration: 420; easing.type: Easing.OutCubic }
+    }
 
     Row {
         id: row
@@ -22,7 +29,17 @@ Item {
         transformOrigin: Item.Left
 
         LevelRing {
+            id: ring
             anchors.verticalCenter: parent.verticalCenter
+            opacity: readout.shell.timerPaused ? 0.6 : 1
+            Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
+            IslandIcon {
+                anchors.centerIn: parent
+                visible: readout.shell.timerPaused
+                name: "pause"
+                size: 11
+                color: readout.shell.toneFor(Tokens.tone.orange)
+            }
             width: 22; height: 22
             thickness: 3
             value: readout.shell.timerFraction
@@ -32,6 +49,8 @@ Item {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: readout.shell.formatTime(readout.shell.timerSeconds)
+            opacity: readout.shell.timerPaused ? 0.6 : 1
+            Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
             color: readout.shell.toneFor(Tokens.tone.orange)
             font.family: readout.shell.uiFont
             font.pixelSize: Tokens.text.title

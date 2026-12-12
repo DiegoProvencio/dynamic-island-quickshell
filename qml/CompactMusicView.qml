@@ -45,6 +45,7 @@ ModeView {
         width: parent.width - x - 18 - (pillTimer.visible ? 32 : 0)
         anchors.verticalCenter: parent.verticalCenter
         height: 18
+        visible: !view.shell.titleFlying && !view.shell.lyricFlying
         text: view.shell.musicPillText
         color: view.shell.themeOnSurface
         opacity: view.shell.displayPlaying ? 1 : 0.55

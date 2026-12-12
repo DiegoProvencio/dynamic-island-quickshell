@@ -14,6 +14,7 @@ var defaults = {
     glassOpacity: 0.85,
     coverAccent: true,
     batteryWarnings: true,
+    earbudDetails: true,
     timerSound: true,
     nightTemperature: 4500,
     barScale: 1.15,

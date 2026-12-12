@@ -286,4 +286,50 @@ TestCase {
         same(Logic.monthGrid(2027, 1), { leading: 0, rows: 4 })
         same(Logic.monthGrid(2026, 7), { leading: 5, rows: 6 })
     }
+
+    function test_parse_earbuds() {
+        const report = Logic.parseEarbuds('{"left":{"level":80,"charging":false,"place":"ear"},"right":{"level":140},"case":{"level":60,"charging":true,"at":1700000000},"noise":"ambient"}')
+        same(report.left, { level: 80, charging: false, place: "ear", at: 0 })
+        same(report.right, { level: 100, charging: false, place: "", at: 0 })
+        same(report["case"], { level: 60, charging: true, place: "", at: 1700000000 })
+        compare(report.noise, "ambient")
+        compare(Logic.parseEarbuds('{"left":{"level":5},"noise":"x"}')["case"].level, -1)
+        for (const bad of ["", "null", "[]", "{}", "{\"left\":", '{"noise":"off"}'])
+            compare(Logic.parseEarbuds(bad), null, bad)
+    }
+
+    function test_earbuds_status() {
+        const at = (place, charging) => ({ place: place, charging: charging === true })
+        compare(Logic.earbudsStatus(at("ear"), at("ear")), "Puestos")
+        compare(Logic.earbudsStatus(at("ear"), at("case")), "Solo el izquierdo puesto")
+        compare(Logic.earbudsStatus(at("out"), at("ear")), "Solo el derecho puesto")
+        compare(Logic.earbudsStatus(at("case", true), at("case")), "Cargando en la caja")
+        compare(Logic.earbudsStatus(at("case"), at("case")), "En la caja")
+        compare(Logic.earbudsStatus(at("out"), at("case")), "Sin poner")
+        compare(Logic.earbudsStatus(at(""), at("")), "Conectados")
+    }
+
+    function test_format_ago() {
+        compare(Logic.formatAgo(30), "")
+        compare(Logic.formatAgo(300), "hace 5 min")
+        compare(Logic.formatAgo(7300), "hace 2 h")
+        compare(Logic.formatAgo(200000), "hace 2 d")
+        compare(Logic.formatAgo(NaN), "")
+    }
+
+    function test_notice_duration() {
+        compare(Logic.noticeDuration("", false), 4000)
+        verify(Logic.noticeDuration("Batería baja. Queda un 20 %", false) > 5000)
+        compare(Logic.noticeDuration("x".repeat(500), false), 9000)
+        verify(Logic.noticeDuration("Tiempo cumplido", true) > 9000)
+    }
+
+    function test_low_battery_step() {
+        compare(Logic.lowBatteryStep(50, 100), 0)
+        compare(Logic.lowBatteryStep(20, 100), 20)
+        compare(Logic.lowBatteryStep(15, 20), 0)
+        compare(Logic.lowBatteryStep(9, 20), 10)
+        compare(Logic.lowBatteryStep(5, 10), 0)
+        compare(Logic.lowBatteryStep(-1, 100), 0)
+    }
 }
