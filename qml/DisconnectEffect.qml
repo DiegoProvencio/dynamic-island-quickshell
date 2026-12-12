@@ -21,6 +21,8 @@ Item {
     // halves letting go and end. The shader follows the same ones.
     readonly property vector4d beats: Qt.vector4d(230, 95, 455, 1120)
     readonly property int release: 560
+    // Angle of the blade from the horizontal, in radians.
+    readonly property real lean: 61 * Math.PI / 180
     readonly property string shaders: "file://" + Quickshell.shellDir + "/assets/shaders/"
     property real clock: 0
 
@@ -120,7 +122,7 @@ Item {
         property real clock: effect.clock
         property vector4d beats: effect.beats
         // Blade angle: steep, rising to the right.
-        property real lean: 61 * Math.PI / 180
+        property real lean: effect.lean
         property real margin: picture.border
         property color tint: effect.accent
         property size area: Qt.size(width, height)

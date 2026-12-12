@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Bluetooth
 import QtQuick
 import "logic.js" as Logic
 
@@ -27,6 +28,9 @@ Scope {
     readonly property bool detailed: linkAllowed && vendor && !unanswered
     readonly property bool noiseSupported: detailed && /^realme\b/i.test(name)
     property bool unanswered: false
+    // What it is, to draw it: "earbuds", "headphones" or "speaker".
+    readonly property string kind: detailed ? "earbuds" : Logic.audioKind(
+        Bluetooth.devices.values.find(device => device.address === address)?.icon ?? "", name)
 
     property var report: null
     // `report` comes from the link open now. Until its first one arrives the
@@ -46,7 +50,6 @@ Scope {
             levels.push(level)
         return levels.length > 0 ? Math.min(...levels) : -1
     }
-    readonly property string status: Logic.earbudsStatus(left, right)
 
     // The noise mode just asked for, until the earbuds confirm theirs.
     property string noiseAsked: ""
