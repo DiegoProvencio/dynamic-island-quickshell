@@ -445,6 +445,19 @@ function earbudsStatus(left, right, tr) {
     return left.place !== "" && right.place !== "" ? tr("Not worn") : tr("Connected")
 }
 
+// Brands whose earbuds speak the protocol of scripts/earbuds.py, by the start
+// of their name, and whether their noise modes are known to be told apart
+// (NOISE_BRANDS there). Another that speaks it only needs its line here.
+var earbudBrands = [
+    { name: "realme", noise: true },
+    { name: "oppo", noise: false },
+    { name: "oneplus", noise: false }
+]
+function earbudBrand(name) {
+    const first = String(name || "").trim().split(/[\s_-]/)[0].toLowerCase()
+    return earbudBrands.find(brand => brand.name === first) ?? null
+}
+
 // "earbuds", "headphones" or "speaker", from BlueZ's icon for the device and
 // its name. Most earbuds say they are a headset, so the name decides.
 function audioKind(icon, name) {
