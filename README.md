@@ -20,9 +20,9 @@ BlueZ gives a single level for the pair. The rest comes from `scripts/earbuds.py
 
 ### The katana cut
 
-When the earbuds disconnect, the two step aside and the island holds its breath: it draws in, dims, and the edge of the blade gleams where it will come in. The stroke falls between the buds, lights the glass on both sides and throws sparks. For a moment nothing moves and light shows through the cut; then the upper half slides down the blade, the halves come apart with their edges still hot, each with its earbud, and turn to dust from the far ends as they fall. In bar mode the island grows back out of the gap meanwhile.
+When the earbuds disconnect, the two step aside and the island holds its breath: it draws in, dims, and the edge of the blade gleams where it will come in. The stroke falls between the buds, lights the glass on both sides and throws sparks. For a moment nothing moves and light shows through the cut; then the upper half slides down the blade, the halves come apart with their edges still hot, each with its earbud, and turn to dust from the far ends as they fall. In bar mode the island grows back meanwhile out of the light in the gap.
 
-It is one picture of the island and two shaders in `assets/shaders` (`katana`, and `sparks`, a mesh with a quad per spark), all driven by one clock in `DisconnectEffect.qml`, so any instant can be drawn on its own. They are compiled ahead with `make shaders` (needs `qsb`, from `qt6-shadertools`); the compiled files are in the repository, so running the island does not need it. The cut lasts 1.1 s and takes about 2 ms of an integrated Intel GPU per frame. `previewDisconnect` over IPC replays it.
+It is one picture of the island and two shaders in `assets/shaders` (`katana`, and `sparks`, a mesh with a quad per spark), all driven by one clock in `DisconnectEffect.qml`, so any instant can be drawn on its own. They are compiled ahead with `make shaders` (needs `qsb`, from `qt6-shadertools`); the compiled files are in the repository, so running the island does not need it. The cut lasts 1.1 s and takes about 1.6 ms of an integrated Intel GPU per frame. `previewDisconnect` over IPC replays it.
 
 ### Music
 
@@ -220,6 +220,7 @@ Layout: `shell.qml` and `config.json` stay at the root; the QML and JavaScript l
 - `EarbudsController.qml` runs `earbuds.py` while the earbuds are on screen and holds what they report; `EarbudArt.qml` draws a bud or the case filled to its level.
 - `ThemeController.qml` (Tide/Matugen colours, `colors.css`, the cover palette fade), `WorkspaceController.qml` (workspaces, the special workspace, Waybar's position, the apps per workspace), `OsdController.qml` (volume, brightness and power changes, low-battery warnings) and `TimerController.qml` (the countdown, kept across reloads) hold the non-visual state; `EarbudIsland.qml` reads them and keeps the same property names for the views.
 - `logic.js` holds pure helpers (lyrics, workspaces, Hyprland and CSS parsing) tested in `tests/qml`.
+- `Glint.qml` is a band of light at the blade's angle (`assets/shaders/glint.frag`): it runs along the glass when the earbuds connect, and the island is born out of it after the cut.
 - `GlassRim.qml` draws the lit edge of the card (`assets/shaders/rim.frag`): bright along the top, fading down the sides, with a little light back from below.
 - `DisconnectEffect.qml` plays the katana cut: it freezes the island into a picture and runs the clock its shaders follow.
 - `SpectrumBars.qml` renders the shared compact/expanded CAVA visualizer.

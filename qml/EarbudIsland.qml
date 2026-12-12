@@ -686,6 +686,8 @@ Scope {
             moves.push(...traveller.depart(restingMode, mode))
         }
         restingMode = mode
+        // The blade does not wait for the last pixel.
+        morph.slack = cutQueued ? 5 : 1
         morph.go(moves, spring)
     }
     // View the last morph was sent to: where the travelling elements are.
@@ -2092,7 +2094,10 @@ Scope {
             height: card.height
             // A shadow would show through translucent glass, so only the opaque
             // Matugen surface casts one.
-            opacity: island.disconnectEffect.holding || root.glassOpacity < 0.9 ? 0 : card.opacity * card.opacity
+            // It goes as the island holds its breath before the cut.
+            opacity: root.glassOpacity < 0.9 ? 0
+                : island.disconnectEffect.holding ? Math.max(0, 1 - island.disconnectEffect.clock / island.disconnectEffect.beats.x)
+                : card.opacity * card.opacity
             visible: opacity > 0.01
             scale: card.scale
             transformOrigin: Item.Top
@@ -2372,14 +2377,14 @@ Scope {
                 }
             }
 
-            // The glow it grows back with after the cut.
-            Rectangle {
+            // The light it is born out of after the cut: it spreads from the
+            // crack to the ends as it fades.
+            Glint {
                 anchors.fill: parent
-                radius: parent.radius
-                antialiasing: true
-                visible: root.revivalLight > 0
-                color: Qt.tint(root.themePrimary, Qt.rgba(1, 1, 1, 0.75 * root.revivalLight))
-                opacity: root.revivalLight
+                radius: card.radius
+                tint: root.themePrimary
+                strength: 1.5 * root.revivalLight
+                spread: 40 + 150 * (1 - root.revivalLight)
             }
 
             // The edge, drawn above everything so it stays crisp: lit glass, or

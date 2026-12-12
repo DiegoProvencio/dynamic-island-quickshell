@@ -4,7 +4,8 @@ import QtQuick
 import "tokens.js" as Tokens
 
 // The earbuds filled up to their charge, their name and the lower reading.
-// On disconnecting they step to the middle, where the katana parts them.
+// They come together with a glint that runs along the glass; on disconnecting
+// they step to the middle, where the katana parts them.
 ModeView {
     id: view
     modeName: "device"
@@ -27,9 +28,36 @@ ModeView {
     }
     SequentialAnimation {
         id: arrive
-        ScriptAction { script: view.arrival = 0 }
+        ScriptAction {
+            script: {
+                view.arrival = 0
+                glint.strength = 0
+                glint.middle = 20
+            }
+        }
         PauseAnimation { duration: Tokens.time.handover }
-        NumberAnimation { target: view; property: "arrival"; to: 1; duration: 560; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+        ParallelAnimation {
+            NumberAnimation { target: view; property: "arrival"; to: 1; duration: 560; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+            SequentialAnimation {
+                PauseAnimation { duration: 230 }
+                ParallelAnimation {
+                    NumberAnimation { target: glint; property: "middle"; to: view.width + 40; duration: 640; easing.type: Easing.InOutSine }
+                    SequentialAnimation {
+                        NumberAnimation { target: glint; property: "strength"; to: 0.62; duration: 150 }
+                        PauseAnimation { duration: 190 }
+                        NumberAnimation { target: glint; property: "strength"; to: 0; duration: 300; easing.type: Easing.InQuad }
+                    }
+                }
+            }
+        }
+    }
+    Glint {
+        id: glint
+        anchors.fill: parent
+        radius: height / 2
+        tint: view.shell.themePrimary
+        spread: 15
+        tail: 5
     }
 
     Repeater {

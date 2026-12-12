@@ -1,0 +1,18 @@
+import QtQuick
+import Quickshell
+
+// A slanted band of light on a card of this size: assets/shaders/glint.frag.
+ShaderEffect {
+    required property real radius
+    property color tint: "white"
+    property real middle: width / 2
+    property real spread: 40
+    property real tail: 1
+    property real strength: 0
+    // The blade's angle (see DisconnectEffect).
+    property real lean: 61 * Math.PI / 180
+    property size area: Qt.size(width, height)
+
+    visible: strength > 0.004
+    fragmentShader: "file://" + Quickshell.shellDir + "/assets/shaders/glint.frag.qsb"
+}

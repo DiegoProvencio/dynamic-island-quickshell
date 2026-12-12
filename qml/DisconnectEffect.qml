@@ -33,7 +33,7 @@ Item {
         const scale = target.scale
         const width = target.width * scale
         const height = target.height * scale
-        // Only the room the cut uses: the window is as wide as the screen.
+        // Only the room the cut uses: every pixel of it costs.
         stage.width = width + 260
         stage.height = target.y + height + 165
         stage.x = target.x + (target.width - stage.width) / 2
