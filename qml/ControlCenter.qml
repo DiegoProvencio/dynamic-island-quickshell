@@ -22,6 +22,14 @@ Item {
     property real depth: page !== "" ? 1 : 0
     Behavior on depth { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
+    // What a page does not scroll ends here: behind it the card would take the
+    // wheel as the volume, over a list that is short or at its end.
+    MouseArea {
+        anchors.fill: parent
+        enabled: center.page !== ""
+        acceptedButtons: Qt.NoButton
+        onWheel: {}
+    }
     Loader {
         id: pageLoader
         width: parent.width
