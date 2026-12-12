@@ -1,0 +1,24 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Nothing here opens the island: that takes a Wayland session and a GPU. It
+# lints the QML against Quickshell's own types and runs the test suites.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install what the tests need
+        run: pacman -Syu --noconfirm --needed git make python quickshell qt6-declarative qt6-5compat
+      - uses: actions/checkout@v4
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Test
+        run: make test
