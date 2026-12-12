@@ -315,11 +315,11 @@ function formatDuration(seconds) {
 }
 
 // Names of the programs behind some streams, each once and in order. A
-// browser opens one stream per tab, all with the same name.
-function appNames(names) {
+// browser opens one stream per tab, all with the same name. `tr` translates.
+function appNames(names, tr) {
     const seen = []
     for (const name of names) {
-        const clean = String(name || "").replace(/ input$/i, "").trim() || "Una aplicación"
+        const clean = String(name || "").replace(/ input$/i, "").trim() || tr("An app")
         if (!seen.includes(clean))
             seen.push(clean)
     }
@@ -334,18 +334,18 @@ function countCaptures(count, eventData) {
     return state === "1" ? count + 1 : state === "0" ? Math.max(0, count - 1) : count
 }
 
-// Readable name of a PipeWire output. Bluetooth ones carry the device's; the
+// Readable name of a PipeWire output (`tr` translates). Bluetooth ones carry the device's; the
 // sound card's say "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output".
-function outputName(node, description) {
+function outputName(node, description, tr) {
     const text = String(description || node || "")
     if (!/^alsa_output/.test(node))
         return text
     const port = text.match(/(?:HDMI|DisplayPort)\D*(\d*)/i)
     if (port)
-        return "Pantalla" + (port[1] ? " " + port[1] : "")
+        return port[1] ? tr("Display %1", port[1]) : tr("Display")
     if (/headphone|headset/i.test(text))
-        return "Auriculares con cable"
-    return /speaker|analog/i.test(text) ? "Altavoces" : text
+        return tr("Wired headphones")
+    return /speaker|analog/i.test(text) ? tr("Speakers") : text
 }
 
 // Networks for the Wi-Fi list, from {name, connected, known, signal}: named

@@ -32,15 +32,16 @@ Item {
         font.weight: Font.DemiBold
     }
     Repeater {
-        model: 7
+        model: sheet.shell.weekdayInitials
         delegate: Text {
             textFormat: Text.PlainText
             required property int index
+            required property string modelData
             x: index * width
             y: 42
             width: sheet.width / 7
             horizontalAlignment: Text.AlignHCenter
-            text: Qt.locale(sheet.shell.language).dayName((index + sheet.shell.weekStart) % 7, Locale.NarrowFormat)
+            text: modelData
             color: sheet.shell.themeOnSurfaceVariant
             font.family: sheet.shell.uiFont
             font.pixelSize: Tokens.text.caption

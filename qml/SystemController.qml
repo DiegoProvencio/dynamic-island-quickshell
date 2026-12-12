@@ -16,6 +16,9 @@ import "logic.js" as Logic
 Scope {
     id: controller
 
+    // Translates a text of the interface (see i18n.js).
+    property var tr: text => text
+
     required property var config
 
     // ── Optional programs ───────────────────────────────────────────────────
@@ -70,7 +73,7 @@ Scope {
         .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
     readonly property string bluetoothName: {
         const connected = bluetoothDevices.filter(device => device.connected)
-        return connected.length > 1 ? connected.length + " dispositivos" : connected.length === 1 ? connected[0].name : ""
+        return connected.length > 1 ? tr("%1 devices", connected.length) : connected.length === 1 ? connected[0].name : ""
     }
     function setBluetoothEnabled(on) {
         if (adapter)
@@ -98,7 +101,7 @@ Scope {
             source.audio.muted = !source.audio.muted
     }
     function chooseSink(node) { Pipewire.preferredDefaultAudioSink = node }
-    function sinkName(node) { return node ? Logic.outputName(node.name, node.description || node.nickname) : "" }
+    function sinkName(node) { return node ? Logic.outputName(node.name, node.description || node.nickname, tr) : "" }
     function sinkIcon(node) {
         const name = node ? node.name : ""
         return name.startsWith("bluez") ? "headphones" : /hdmi|displayport/i.test(name) ? "screen" : "speaker"
@@ -142,7 +145,7 @@ Scope {
         .map(group => group.target)
     // The names come once the streams are tracked.
     readonly property var micApps: Logic.appNames(micStreams.map(stream =>
-        stream.properties["application.name"] || stream.description || stream.name))
+        stream.properties["application.name"] || stream.description || stream.name), tr)
     // Muted, they hear nothing.
     readonly property bool micHeard: micApps.length > 0 && !micMuted
     PwObjectTracker { objects: controller.micStreams }
@@ -163,16 +166,16 @@ Scope {
     readonly property bool hasBattery: battery !== null && battery.ready && battery.isLaptopBattery
     readonly property real batteryLevel: hasBattery ? battery.percentage * 100 : -1
     readonly property bool charging: hasBattery && !UPower.onBattery
-    // "Cargada", "Quedan 3 h 10 min", "Llena en 40 min", or just the state.
+    // "Fully charged", "3 h 10 min left", "Full in 40 min", or just the state.
     readonly property string batteryDetail: {
         if (!hasBattery)
             return ""
         if (battery.state === UPowerDeviceState.FullyCharged)
-            return "Cargada"
+            return tr("Fully charged")
         const left = Logic.formatDuration(charging ? battery.timeToFull : battery.timeToEmpty)
         if (left === "")
-            return charging ? "Conectada" : "Con batería"
-        return (charging ? "Llena en " : "Quedan ") + left
+            return charging ? tr("Plugged in") : tr("On battery")
+        return charging ? tr("Full in %1", left) : tr("%1 left", left)
     }
 
     readonly property int powerProfile: PowerProfiles.profile
@@ -252,6 +255,6 @@ Scope {
         // If the inhibitor dies on its own, or is not installed, the toggle
         // must not stay lit.
         onRunningChanged: if (!running && controller.caffeine) controller.caffeine = false
-        command: ["systemd-inhibit", "--what=idle", "--who=island-shell", "--why=Cafeína", "cat"]
+        command: ["systemd-inhibit", "--what=idle", "--who=island-shell", "--why=" + controller.tr("Caffeine"), "cat"]
     }
 }

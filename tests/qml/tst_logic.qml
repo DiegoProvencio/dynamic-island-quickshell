@@ -1,9 +1,13 @@
 import QtQuick
 import QtTest
 import "../../qml/logic.js" as Logic
+import "../../qml/i18n.js" as I18n
 
 TestCase {
     name: "Logic"
+
+    function english(text, ...args) { return I18n.translate("en", text, args) }
+    function spanish(text, ...args) { return I18n.translate("es", text, args) }
 
     function same(actual, expected) {
         compare(JSON.stringify(actual), JSON.stringify(expected))
@@ -301,9 +305,10 @@ TestCase {
     }
 
     function test_app_names() {
-        compare(Logic.appNames([]).length, 0)
-        compare(Logic.appNames(["Discord", "Discord", "Brave input"]).join("|"), "Discord|Brave")
-        compare(Logic.appNames(["", undefined]).join("|"), "Una aplicación")
+        compare(Logic.appNames([], english).length, 0)
+        compare(Logic.appNames(["Discord", "Discord", "Brave input"], english).join("|"), "Discord|Brave")
+        compare(Logic.appNames(["", undefined], english).join("|"), "An app")
+        compare(Logic.appNames(["", undefined], spanish).join("|"), "Una aplicación")
     }
 
     function test_count_captures() {
@@ -316,10 +321,12 @@ TestCase {
     }
 
     function test_output_name() {
-        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output"), "Pantalla 3")
-        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__Speaker__sink", "Raptor Lake-P/U/H cAVS Speaker"), "Altavoces")
-        compare(Logic.outputName("alsa_output.usb-X", "Scarlett Solo"), "Scarlett Solo")
-        compare(Logic.outputName("bluez_output.AA", "Buds Speaker"), "Buds Speaker")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output", spanish), "Pantalla 3")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "HDMI Output", english), "Display")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__Speaker__sink", "Raptor Lake-P/U/H cAVS Speaker", spanish), "Altavoces")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__Headphones__sink", "cAVS Headphones", english), "Wired headphones")
+        compare(Logic.outputName("alsa_output.usb-X", "Scarlett Solo", english), "Scarlett Solo")
+        compare(Logic.outputName("bluez_output.AA", "Buds Speaker", english), "Buds Speaker")
     }
 
     function test_sort_networks() {
