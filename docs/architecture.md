@@ -1,0 +1,54 @@
+# How it is built
+
+One window, one card, many views. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
+
+## The map
+
+| Where | What |
+|---|---|
+| `qml/EarbudIsland.qml` | What shows, the card and its motion, gestures, commands, the window |
+| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, earbuds |
+| `qml/Compact*View.qml` | The pill's views, on top of `ModeView` |
+| `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
+| `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage` | Pages of the control centre, on top of `ControlPage` |
+| `Traveller`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
+| `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
+| `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
+| `qml/logic.js`, `qml/config.js`, `qml/i18n.js` | Pure functions, options and languages: no state, all tested |
+| `scripts/` | What QML cannot do: Bluetooth, the earbuds' protocol, lyrics, cover colours |
+| `tests/` | No hardware, no network, no sound |
+
+Every view receives the root as `shell`, and reads from it the state, the colours and the actions: `shell.trackTitle`, `shell.themePrimary`, `shell.togglePlayback()`.
+
+## What shows
+
+The first that applies wins:
+
+1. the earbuds connecting or disconnecting;
+2. an open panel;
+3. a notice;
+4. the volume, brightness, charger or workspace;
+5. the view you picked, or else music, timer, and the workspaces or the clock.
+
+## Adding a view
+
+1. Give it its own file. A pill is a `ModeView { modeName: "weather" }`; a panel is a plain `Item` that a `PanelView` loads.
+2. Give it a size in `viewSizes`. Views are laid out at their final size, so nothing reflows while the card grows.
+3. Let `mode` reach it: `compactViews` for a pill, `togglePanel("weather")` for a panel.
+4. If it shows something another view also shows (a cover, the time), say where it rests in `slotFor`, and it will travel between the two.
+
+## Rules that save you an afternoon
+
+- Quickshell reloads when the **content** of a file changes. Test the reload as well as the start: a component declared inline can load once and fail the second time, so new ones get a file.
+- Inside `onSomethingChanged`, bindings that depend on `something` may still hold the old value.
+- Nothing animates for ever. At rest the island draws zero frames; keep it so.
+- Text that comes from outside is always `Text.PlainText`.
+- The window is 640 × 440 on purpose: every frame repaints all of it.
+
+## Shaders
+
+The compiled `.qsb` files are in the repository, so running the island needs no compiler. After editing a `.frag` or `.vert`, run `make shaders` (it needs `qsb`, from `qt6-shadertools`); a test notices if you forget.
+
+## Tests
+
+`make test` lints the QML, checks the scripts and runs every suite. `make doctor` only looks at your machine. Animations have no automatic test: look at them, and at `qs log`.
