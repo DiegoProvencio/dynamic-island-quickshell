@@ -28,6 +28,7 @@ REPLY = 0x8000
 PLACES = {0: "case", 1: "out", 3: "ear"}
 # The noise mode is a bit mask and its layout differs between brands; only
 # realme's is known to be the same in all its models.
+NOISE_BRANDS = ("realme",)                  # as in earbudBrands, qml/logic.js
 NOISE_OFF, NOISE_AMBIENT = 0x01, 0x02
 NOISE_CANCEL = (0x08, 0x10, 0x04, 0x20)     # strong, medium, light, adaptive
 
@@ -178,7 +179,7 @@ def main(address, name=""):
     link = connect(address)
     if link is None:
         return 1
-    path, knows_noise = memory_path(address), name.lower().startswith("realme")
+    path, knows_noise = memory_path(address), name.lower().startswith(NOISE_BRANDS)
     state, sequence, pending, shown = recall(path), 0, b"", ""
 
     def send(command, payload=b""):

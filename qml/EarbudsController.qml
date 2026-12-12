@@ -22,11 +22,11 @@ Scope {
     // The lower bud crossed 20 % (or 10 %, `critical`).
     signal batteryLow(int level, bool critical)
 
-    readonly property bool vendor: /^(realme|oppo|oneplus)\b/i.test(name)
+    readonly property var brand: Logic.earbudBrand(name)
     // Each piece reports for itself. Assumed from the name until the link
     // fails, so the panel opens at its final size.
-    readonly property bool detailed: linkAllowed && vendor && !unanswered
-    readonly property bool noiseSupported: detailed && /^realme\b/i.test(name)
+    readonly property bool detailed: linkAllowed && brand !== null && !unanswered
+    readonly property bool noiseSupported: detailed && brand.noise
     property bool unanswered: false
     // What it is, to draw it: "earbuds", "headphones" or "speaker".
     readonly property string kind: detailed ? "earbuds" : Logic.audioKind(

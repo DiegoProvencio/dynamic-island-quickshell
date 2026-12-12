@@ -370,6 +370,13 @@ TestCase {
         compare(Logic.earbudsStatus(at(""), at(""), tr), "Connected")
     }
 
+    function test_earbud_brand() {
+        compare(Logic.earbudBrand("realme Buds Air6 Pro").noise, true)
+        compare(Logic.earbudBrand("OPPO Enco X2").noise, false)
+        compare(Logic.earbudBrand("AirPods Pro"), null)
+        compare(Logic.earbudBrand(""), null)
+    }
+
     function test_audio_kind_data() {
         return [
             { icon: "audio-headset", name: "realme Buds Air6 Pro", kind: "earbuds" },
