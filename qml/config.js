@@ -3,6 +3,7 @@
 // Settings of the island: defaults and validation of config.json.
 
 var defaults = {
+    language: "auto",
     idleClock: false,
     use24h: true,
     hoverEffects: true,
@@ -35,6 +36,7 @@ var ranges = {
 }
 
 var themes = ["tide", "matugen"]
+var languages = ["auto", "en", "es"]
 
 function isObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -61,6 +63,7 @@ function sanitize(raw) {
         }
     }
     result.theme = themes.indexOf(source.theme) >= 0 ? source.theme : defaults.theme
+    result.language = languages.indexOf(source.language) >= 0 ? source.language : defaults.language
     const osd = isObject(source.osd) ? source.osd : {}
     result.osd = {}
     for (const kind in defaults.osd)

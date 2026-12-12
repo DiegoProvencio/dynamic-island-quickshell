@@ -8,6 +8,7 @@ import Quickshell.Io
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import "logic.js" as Logic
+import "i18n.js" as I18n
 import "tokens.js" as Tokens
 
 Scope {
@@ -62,6 +63,12 @@ Scope {
     Config { id: settings }
     readonly property var config: settings.values
     readonly property bool idleClockEnabled: config.idleClock === true
+
+    // ── Language ────────────────────────────────────────────────────────────
+    // Every text of the interface goes through `tr` (see i18n.js). Reading
+    // `language` in here makes the bindings that use it follow the setting.
+    readonly property string language: I18n.resolve(config.language, Qt.locale().name)
+    function tr(text, ...args) { return I18n.translate(language, text, args) }
 
     // ── Controllers ─────────────────────────────────────────────────────────
     // The non-visual logic lives in seven controllers, each owning one area
