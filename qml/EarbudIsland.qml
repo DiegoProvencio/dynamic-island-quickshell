@@ -540,10 +540,17 @@ Scope {
         entranceAnimation.restart()
     }
 
+    // The buds take a moment to step aside; the blade waits for them.
+    property double partedAt: 0
+    function strike() {
+        island.disconnectEffect.play(Math.max(0, Tokens.time.base + 40 - (Date.now() - partedAt)))
+    }
+
     function playDisconnect() {
         if (disconnecting)
             return
         disconnecting = true
+        partedAt = Date.now()
         disconnectWatchdog.restart()
         pinnedOpen = false
         expanded = false
@@ -618,8 +625,33 @@ Scope {
         connectionNotice = false
         pollTimer.restart()
         osd.checkLaptopBattery()
-        if (restingVisible)
-            Qt.callLater(() => { if (!root.shown) root.shown = true })
+        if (restingVisible) {
+            reviving = true
+            Qt.callLater(() => {
+                if (!root.shown)
+                    root.shown = true
+                root.reviving = false
+            })
+        }
+    }
+
+    // After the cut the island grows back out of the gap, behind the halves
+    // that are still falling, instead of coming in from the edge.
+    property bool reviving: false
+    // Light it is born with, 1 to 0.
+    property real revivalLight: 0
+    function playRevival() {
+        entranceAnimation.stop()
+        exitAnimation.stop()
+        stopMorph()
+        const start = compactHeight * 0.5
+        card.width = start
+        card.height = start
+        card.radius = start / 2
+        card.y = restY + (viewSizes.device.height - start) / 2
+        morph.go([[card, "y", restY]], Tokens.spring.revive)
+        startMorph(Tokens.spring.revive)
+        revival.restart()
     }
 
     // `pinnedOpen` goes before `expanded` wherever both end: with it still on,
@@ -640,9 +672,10 @@ Scope {
             startMorph()
     }
     // The card and what travels with it (see Traveller) move with one spring.
-    function startMorph() {
+    function startMorph(special) {
         const size = cardSize()
-        const spring = size.height > card.height + 8 ? Tokens.spring.open
+        const spring = special ? special
+            : size.height > card.height + 8 ? Tokens.spring.open
             : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
         const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius]]
         for (const traveller of travellers()) {
@@ -653,6 +686,8 @@ Scope {
             moves.push(...traveller.depart(restingMode, mode))
         }
         restingMode = mode
+        // The blade does not wait for the last pixel.
+        morph.slack = cutQueued ? 5 : 1
         morph.go(moves, spring)
     }
     // View the last morph was sent to: where the travelling elements are.
@@ -736,12 +771,15 @@ Scope {
 
     // Where the elements shared by two views rest in each (see Traveller):
     // `x` from the centre line to their left edge, `y` their vertical centre.
+    // In the player the cover steps back while the music is paused.
+    readonly property real playerCoverScale: displayPlaying ? 1 : 0.88
     function slotFor(kind, view) {
         const width = viewSizes[view]?.width ?? 0
         const slots = {
             cover: {
                 music: musicPillCover ? { x: musicCoverInset, y: compactHeight / 2, size: musicCoverSize, corner: musicCoverSize / 2 } : null,
-                player: { x: Tokens.space.panel, y: Tokens.space.panel + 56, size: 112, corner: 18 },
+                player: { x: Tokens.space.panel + 56 * (1 - playerCoverScale), y: Tokens.space.panel + 56,
+                    size: 112 * playerCoverScale, corner: 18 * playerCoverScale },
                 lyrics: { x: Tokens.space.panel, y: 38, size: 40, corner: 10 }
             },
             clock: {
@@ -1558,7 +1596,10 @@ Scope {
         if (shown) {
             idleSuppressed = false
             exitAnimation.stop()
-            playEntrance()
+            if (reviving)
+                playRevival()
+            else
+                playEntrance()
         } else {
             if (disconnecting)
                 return
@@ -1831,8 +1872,18 @@ Scope {
             root.landTravellers()
             if (root.cutQueued) {
                 root.cutQueued = false
-                island.disconnectEffect.play()
+                root.strike()
             }
+        }
+    }
+
+    ParallelAnimation {
+        id: revival
+        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 110 }
+        NumberAnimation { target: root; property: "revivalLight"; from: 1; to: 0; duration: 520; easing.type: Easing.InOutSine }
+        SequentialAnimation {
+            PauseAnimation { duration: 130 }
+            NumberAnimation { target: root; property: "detailsBaseOpacity"; from: 0; to: 1; duration: 240; easing.type: Easing.OutCubic }
         }
     }
 
@@ -1850,7 +1901,7 @@ Scope {
         }
         onFinished: {
             if (root.disconnecting)
-                island.disconnectEffect.play()
+                root.strike()
             else if (root.shown) {
                 card.y = root.restY   // restY may have changed during the entrance
                 root.applyCardGeometry()   // and so may the view: settle on its size
@@ -1971,9 +2022,12 @@ Scope {
     PanelWindow {
         id: island
         property alias disconnectEffect: katanaCut
-        anchors { top: true; left: true; right: true }
-        implicitWidth: 520
-        implicitHeight: 480
+        // Anchored to the top alone, the compositor centres it. Every frame
+        // of any animation redraws this whole surface and what is under it,
+        // so it is only as big as the largest panel and its shadow.
+        anchors { top: true }
+        implicitWidth: screen ? Math.min(640, screen.width) : 640   // qmllint disable missing-property
+        implicitHeight: 440
         color: "transparent"
         // Keep the layer surface alive for the whole transition. In particular,
         // do not let a transient opacity value unmap the surface mid-exit.
@@ -1987,7 +2041,7 @@ Scope {
         // and following the hover scale. It is dropped while the card is off
         // screen or shattering, so no stray blurred rectangle is left behind.
         readonly property bool blurActive: root.glassBlur && card.opacity > 0.02
-            && card.y + card.height > 4 && !island.disconnectEffect.active
+            && card.y + card.height > 4 && !island.disconnectEffect.holding
         BackgroundEffect.blurRegion: blurActive ? glassBlurRegion : null
 
         property var blurTrail: []
@@ -2040,7 +2094,10 @@ Scope {
             height: card.height
             // A shadow would show through translucent glass, so only the opaque
             // Matugen surface casts one.
-            opacity: island.disconnectEffect.active || root.glassOpacity < 0.9 ? 0 : card.opacity * card.opacity
+            // It goes as the island holds its breath before the cut.
+            opacity: root.glassOpacity < 0.9 ? 0
+                : island.disconnectEffect.holding ? Math.max(0, 1 - island.disconnectEffect.clock / island.disconnectEffect.beats.x)
+                : card.opacity * card.opacity
             visible: opacity > 0.01
             scale: card.scale
             transformOrigin: Item.Top
@@ -2219,7 +2276,7 @@ Scope {
                     // Views keep clear of the corners once they rest. Left on,
                     // it draws every change twice and doubles the player's cost.
                     layer.enabled: morph.running || entranceAnimation.running || exitAnimation.running
-                        || root.swipeOffset !== 0 || katanaCut.active
+                        || root.swipeOffset !== 0 || katanaCut.holding
                     layer.effect: OpacityMask {
                         maskSource: roundedViewportMask
                     }
@@ -2320,8 +2377,33 @@ Scope {
                 }
             }
 
-            // Hairline rim drawn above everything so the edge stays crisp.
+            PrivacyDots {
+                shell: root
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            // The light it is born out of after the cut: it spreads from the
+            // crack to the ends as it fades.
+            Glint {
+                anchors.fill: parent
+                radius: card.radius
+                tint: root.themePrimary
+                strength: 1.5 * root.revivalLight
+                spread: 40 + 150 * (1 - root.revivalLight)
+            }
+
+            // The edge, drawn above everything so it stays crisp: lit glass, or
+            // a plain line when its colour has something to say.
+            GlassRim {
+                anchors.fill: parent
+                radius: card.radius
+                visible: !cardOutline.visible
+            }
             Rectangle {
+                id: cardOutline
+                visible: !root.tideTheme || root.specialOpen && !root.expanded
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"
@@ -2340,8 +2422,7 @@ Scope {
             id: katanaCut
             target: card
             accent: root.themePrimary
-            highlight: root.themeOnSurface
-            onFinished: root.finishDisconnect()
+            onReleased: root.finishDisconnect()
         }
     }
 }

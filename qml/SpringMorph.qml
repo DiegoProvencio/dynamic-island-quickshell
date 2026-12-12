@@ -9,6 +9,8 @@ FrameAnimation {
 
     property real response: 0.4
     property real damping: 0.8
+    // How much sooner than a fifth of a pixel away it counts as there.
+    property real slack: 1
     // { item, name, to, velocity } for each property on its way.
     property var tracks: []
 
@@ -46,7 +48,7 @@ FrameAnimation {
             const state = Logic.springStep(track.item[track.name] - track.to, track.velocity,
                 elapsed, response, damping)
             // `scale` and `opacity` need finer limits than pixels.
-            const unit = track.name === "scale" || track.name === "opacity" ? 0.002 : 0.2
+            const unit = (track.name === "scale" || track.name === "opacity" ? 0.002 : 0.2) * slack
             if (Math.abs(state.offset) < unit && Math.abs(state.velocity) < unit * 20) {
                 track.velocity = 0
                 track.item[track.name] = track.to

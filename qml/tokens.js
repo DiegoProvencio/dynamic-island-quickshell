@@ -20,11 +20,13 @@ var time = { out: 110, handover: 70, enter: 220, unfold: 520, quick: 140, base: 
 
 // Springs for the card and what travels with it (see SpringMorph). Opening a
 // panel overshoots by under 2 %, folding it not at all; `adjust` is for one
-// compact view turning into another.
+// compact view turning into another, `revive` for the island growing back
+// after the katana cut.
 var spring = {
     open: { response: 0.42, damping: 0.8 },
     close: { response: 0.34, damping: 1 },
-    adjust: { response: 0.36, damping: 0.9 }
+    adjust: { response: 0.36, damping: 0.9 },
+    revive: { response: 0.46, damping: 0.72 }
 }
 
 // The colours with a meaning, as in the Tide theme (see ThemeController.toneFor).

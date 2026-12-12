@@ -266,6 +266,21 @@ TestCase {
         compare(Logic.formatDuration(7200), "2 h")
     }
 
+    function test_app_names() {
+        compare(Logic.appNames([]).length, 0)
+        compare(Logic.appNames(["Discord", "Discord", "Brave input"]).join("|"), "Discord|Brave")
+        compare(Logic.appNames(["", undefined]).join("|"), "Una aplicación")
+    }
+
+    function test_count_captures() {
+        compare(Logic.countCaptures(0, "1,0"), 1)
+        compare(Logic.countCaptures(1, "1,1"), 2)
+        compare(Logic.countCaptures(2, "0,1"), 1)
+        compare(Logic.countCaptures(0, "0,0"), 0)
+        compare(Logic.countCaptures(1, ""), 1)
+        compare(Logic.countCaptures(1, undefined), 1)
+    }
+
     function test_output_name() {
         compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output"), "Pantalla 3")
         compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__Speaker__sink", "Raptor Lake-P/U/H cAVS Speaker"), "Altavoces")
