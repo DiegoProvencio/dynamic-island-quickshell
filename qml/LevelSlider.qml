@@ -61,7 +61,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
-        text: Math.round(slider.position * 100) + " %"
+        text: slider.shell.tr("%1%", Math.round(slider.position * 100))
         // Flips once the fill reaches the label.
         color: slider.position > 0.9 ? slider.iconColor : slider.foreground
         font.family: slider.shell.uiFont
