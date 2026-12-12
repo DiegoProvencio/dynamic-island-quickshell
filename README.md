@@ -17,10 +17,13 @@ Your music, your earbuds, your notices and your quick settings in one pill at th
 - **Privacy.** An orange dot while something listens to the microphone, a violet one while something records the screen.
 - **Manners.** It leaves while a window fills the screen, and rests at 0 % CPU when nothing happens.
 
-| | |
-|---|---|
-| ![Player](docs/images/player.png) | ![Control centre](docs/images/control.png) |
-| ![Earbuds: both out, one in the case, both in](docs/images/earbuds.png) | ![Calendar](docs/images/calendar.png) |
+<p align="center">
+  <img src="docs/images/player.webp" width="32%" alt="The player">
+  <img src="docs/images/control.webp" width="32%" alt="The control centre">
+  <img src="docs/images/calendar.webp" width="32%" alt="The calendar">
+  <img src="docs/images/earbuds.webp" width="97%" alt="The earbuds: both worn, one in its case, both in it">
+  <img src="docs/images/pills.webp" width="97%" alt="The pill: workspaces, clock, earbuds, music, lyrics and timer">
+</p>
 
 ## Install
 

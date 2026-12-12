@@ -17,10 +17,13 @@ Tu música, tus auriculares, tus avisos y tus ajustes rápidos en una píldora e
 - **Privacidad.** Un punto naranja si algo escucha por el micrófono y uno violeta si algo graba la pantalla.
 - **Educada.** Se aparta cuando una ventana llena la pantalla, y en reposo gasta un 0 % de CPU.
 
-| | |
-|---|---|
-| ![Reproductor](docs/images/player.png) | ![Centro de control](docs/images/control.png) |
-| ![Auriculares: los dos fuera, uno en la caja y los dos dentro](docs/images/earbuds.png) | ![Calendario](docs/images/calendar.png) |
+<p align="center">
+  <img src="docs/images/player.webp" width="32%" alt="El reproductor">
+  <img src="docs/images/control.webp" width="32%" alt="El centro de control">
+  <img src="docs/images/calendar.webp" width="32%" alt="El calendario">
+  <img src="docs/images/earbuds.webp" width="97%" alt="Los auriculares: puestos, uno en la caja y los dos dentro">
+  <img src="docs/images/pills.webp" width="97%" alt="La píldora: espacios, reloj, auriculares, música, letra y temporizador">
+</p>
 
 ## Instalación
 
