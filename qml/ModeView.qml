@@ -37,6 +37,20 @@ Item {
         transition.start()
     }
     onActiveContentChanged: settle()
+
+    // The island leaves with what it was showing: no other view comes in
+    // behind it, only to be seen for a moment in the closing card.
+    readonly property bool away: !shell.shown
+    onAwayChanged: {
+        if (!activeContent)
+            return
+        if (!away) {
+            settle()
+        } else if (presence < 0.5) {
+            transition.stop()
+            presence = 0
+        }
+    }
     Component.onCompleted: presence = activeContent ? 1 : 0
 
     SequentialAnimation {
