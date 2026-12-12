@@ -101,7 +101,9 @@ ControlPage {
                 radius: Tokens.radius.tile
                 antialiasing: true
                 color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, mouse.pressed ? 0.16 : chosen || mouse.containsMouse ? 0.12 : 0.06)
+                scale: mouse.pressed ? 0.975 : 1
                 Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
+                Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.title + ", " + modelData.caption
