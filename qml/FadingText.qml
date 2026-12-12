@@ -61,8 +61,8 @@ Item {
         }
         ScriptAction {
             script: {
-                fading.leaving = false
                 fading.between()
+                fading.leaving = false
             }
         }
         ParallelAnimation {

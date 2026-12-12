@@ -21,7 +21,13 @@ ModeView {
         radius: Tokens.radius.cover
         visible: opacity > 0 && !view.shell.coverFlying
         opacity: view.shell.musicPillCover ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+        // The text makes room for it first.
+        Behavior on opacity {
+            SequentialAnimation {
+                PauseAnimation { duration: view.shell.musicPillCover ? Tokens.time.out : 0 }
+                NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic }
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
