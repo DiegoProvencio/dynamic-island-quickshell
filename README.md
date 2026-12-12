@@ -98,14 +98,14 @@ Put only what you want to change in `~/.config/island-shell/config.json`. It app
 
 - `make doctor` says what is missing and what it is for. It changes nothing.
 - `qs log -c island-shell` shows what the island complains about.
-- **It covers my bar.** Leave the middle of the bar empty ([Waybar](docs/hyprland.md#next-to-waybar)), or set `"barMode": false`.
+- **It covers my bar.** Leave the middle of the bar empty ([how](docs/hyprland.md#next-to-your-bar)), or set `"barMode": false`.
 - **Only one battery level for my earbuds.** That is all most brands tell. [Which ones tell more](docs/earbuds.md).
 
 Still stuck? Open an issue with the output of both commands.
 
 ## Learn more
 
-[Configuration](docs/configuration.md) · [Hyprland and Waybar](docs/hyprland.md) · [Commands](docs/ipc.md) · [Earbuds](docs/earbuds.md) · [How it is built](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
+[Configuration](docs/configuration.md) · [Hyprland and your bar](docs/hyprland.md) · [Commands](docs/ipc.md) · [Earbuds](docs/earbuds.md) · [How it is built](docs/architecture.md) · [Contributing](CONTRIBUTING.md)
 
 ## Thanks
 

@@ -1,4 +1,4 @@
-# Hyprland and Waybar
+# Hyprland and your bar
 
 Nothing here is done for you: the island never edits your configuration. Each block comes in the two forms Hyprland understands, `hyprland.conf` and `hyprland.lua`; use the one you have.
 
@@ -60,20 +60,24 @@ gesture = 3, up, dispatcher, exec, qs -c island-shell ipc call island collapse
 
 If three fingers already change your workspace, move that to four.
 
-## Next to Waybar
+## Next to your bar
 
-In bar mode the island finds Waybar by itself and sits in its middle, at its height. Leave that room free:
+In bar mode the island looks for the bar at the top of the screen, Waybar or another, and sits in its middle, at its height. Leave that room free. In Waybar:
 
 ```jsonc
 // ~/.config/waybar/config.jsonc
 "modules-center": []
 ```
 
-With another bar, or with none, it rests by the top edge. If you would rather have it come and go under your bar, set `"barMode": false` ([options](configuration.md)).
+With no bar, it rests by the top edge. If you would rather have it come and go under your bar, set `"barMode": false` ([options](configuration.md)).
 
 ## Behind the glass
 
 The blur comes from Hyprland 0.57 or later. Without it the glass is still dark enough to read; make it more solid with `glassOpacity`, or set `"blur": false`.
+
+## Another compositor
+
+The island is made for Hyprland. Without it there are no workspaces, gestures or screen-recording dot, and the pill rests as a clock. The rest only needs a compositor with layer-shell, but that has not been tried: tell us how it goes.
 
 ## Click outside to fold
 

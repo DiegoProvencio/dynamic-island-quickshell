@@ -98,7 +98,7 @@ Pon solo lo que quieras cambiar en `~/.config/island-shell/config.json`. Se apli
 
 - `make doctor` dice qué falta y para qué sirve. No cambia nada.
 - `qs log -c island-shell` muestra de qué se queja la isla.
-- **Tapa mi barra.** Deja vacío el centro de la barra ([Waybar](docs/hyprland.md#next-to-waybar)) o pon `"barMode": false`.
+- **Tapa mi barra.** Deja vacío el centro de la barra ([cómo](docs/hyprland.md#next-to-your-bar)) o pon `"barMode": false`.
 - **Solo veo un nivel de batería.** Es lo único que dicen casi todas las marcas. [Cuáles dicen más](docs/earbuds.md).
 
 ¿Sigue sin ir? Abre una incidencia con la salida de las dos órdenes.

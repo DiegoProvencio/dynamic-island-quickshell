@@ -13,7 +13,7 @@ Turn the detailed report off with `"earbudDetails": false`.
 
 ## What to expect
 
-- It was written with a pair of realme earbuds. OPPO and OnePlus share the protocol, according to Gadgetbridge, but nobody has confirmed every model here: [tell us](../../issues) how yours behave.
+- It was written with a pair of realme earbuds. OPPO and OnePlus share the protocol, according to Gadgetbridge, but nobody has confirmed every model here: [tell us](https://github.com/DiegoProvencio/dynamic-island-quickshell/issues) how yours behave.
 - **The case only speaks while its lid is open.** Closed, the island keeps its last reading and says how old it is. A closed case and one left at home look the same from here, so both are drawn closed.
 - What happened while the island was not looking is shown as it is, without pretending to have seen it.
 - The link to the earbuds is open only while they are on screen. Nothing is changed in them unless you pick a noise mode.
