@@ -769,12 +769,15 @@ Scope {
 
     // Where the elements shared by two views rest in each (see Traveller):
     // `x` from the centre line to their left edge, `y` their vertical centre.
+    // In the player the cover steps back while the music is paused.
+    readonly property real playerCoverScale: displayPlaying ? 1 : 0.88
     function slotFor(kind, view) {
         const width = viewSizes[view]?.width ?? 0
         const slots = {
             cover: {
                 music: musicPillCover ? { x: musicCoverInset, y: compactHeight / 2, size: musicCoverSize, corner: musicCoverSize / 2 } : null,
-                player: { x: Tokens.space.panel, y: Tokens.space.panel + 56, size: 112, corner: 18 },
+                player: { x: Tokens.space.panel + 56 * (1 - playerCoverScale), y: Tokens.space.panel + 56,
+                    size: 112 * playerCoverScale, corner: 18 * playerCoverScale },
                 lyrics: { x: Tokens.space.panel, y: 38, size: 40, corner: 10 }
             },
             clock: {
@@ -2017,9 +2020,12 @@ Scope {
     PanelWindow {
         id: island
         property alias disconnectEffect: katanaCut
-        anchors { top: true; left: true; right: true }
-        implicitWidth: 520
-        implicitHeight: 480
+        // Anchored to the top alone, the compositor centres it. Every frame
+        // of any animation redraws this whole surface and what is under it,
+        // so it is only as big as the largest panel and its shadow.
+        anchors { top: true }
+        implicitWidth: screen ? Math.min(640, screen.width) : 640   // qmllint disable missing-property
+        implicitHeight: 440
         color: "transparent"
         // Keep the layer surface alive for the whole transition. In particular,
         // do not let a transient opacity value unmap the surface mid-exit.
@@ -2376,8 +2382,16 @@ Scope {
                 opacity: root.revivalLight
             }
 
-            // Hairline rim drawn above everything so the edge stays crisp.
+            // The edge, drawn above everything so it stays crisp: lit glass, or
+            // a plain line when its colour has something to say.
+            GlassRim {
+                anchors.fill: parent
+                radius: card.radius
+                visible: !cardOutline.visible
+            }
             Rectangle {
+                id: cardOutline
+                visible: !root.tideTheme || root.specialOpen && !root.expanded
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"

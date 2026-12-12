@@ -20,9 +20,13 @@ Item {
         y: Tokens.space.panel
         width: 112; height: 112
         visible: !player.shell.coverFlying
+        scale: player.shell.playerCoverScale
+        Behavior on scale { SpringAnimation { spring: 3.2; damping: 0.22; mass: 0.8; epsilon: 0.002 } }
 
         RectangularGlow {
             x: 0; y: 5
+            opacity: player.shell.displayPlaying ? 1 : 0.45
+            Behavior on opacity { NumberAnimation { duration: 260 } }
             width: parent.width; height: parent.height
             glowRadius: 12
             spread: 0
