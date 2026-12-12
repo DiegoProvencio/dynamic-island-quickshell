@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import Quickshell
 import Quickshell.Bluetooth
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
@@ -117,6 +118,32 @@ Scope {
             : Math.max(0, current + delta)
     }
     PwObjectTracker { objects: [controller.source, ...controller.sinks] }
+
+    // ── Privacy ─────────────────────────────────────────────────────────────
+    // The streams that record from a microphone. The monitor of an output,
+    // all that cava reads, is not one. `audio` is asked of the stream, which
+    // sets a camera apart: a virtual microphone (a noise filter) has none.
+    readonly property var micStreams: !config.privacy ? [] : Pipewire.linkGroups.values
+        .filter(group => group.source && group.target && group.target.isStream
+            && group.target.audio !== null && !group.source.isSink && !group.source.isStream)
+        .map(group => group.target)
+    // The names come once the streams are tracked.
+    readonly property var micApps: Logic.appNames(micStreams.map(stream =>
+        stream.properties["application.name"] || stream.description || stream.name))
+    // Muted, they hear nothing.
+    readonly property bool micHeard: micApps.length > 0 && !micMuted
+    PwObjectTracker { objects: controller.micStreams }
+
+    // Programs capturing the screen, as Hyprland tells when one starts or stops.
+    property int screenCaptures: 0
+    readonly property bool screenShared: config.privacy && screenCaptures > 0
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "screencast")
+                controller.screenCaptures = Logic.countCaptures(controller.screenCaptures, event.data)
+        }
+    }
 
     // ── Battery and power profile ───────────────────────────────────────────
     readonly property UPowerDevice battery: UPower.displayDevice

@@ -225,11 +225,13 @@ Item {
                 RoundToggle {
                     shell: center.shell
                     width: toggles.cell
-                    icon: active ? "micOff" : "mic"
-                    caption: active ? "Silenciado" : "Micrófono"
-                    active: center.system.micMuted
+                    // In use, it says who is listening; a click mutes it.
+                    icon: center.system.micMuted ? "micOff" : "mic"
+                    caption: center.system.micMuted ? "Silenciado"
+                        : center.system.micHeard ? center.system.micApps.join(", ") : "Micrófono"
+                    active: center.system.micMuted || center.system.micHeard
                     available: center.system.source !== null
-                    accent: center.shell.toneFor(Tokens.tone.red)
+                    accent: center.shell.toneFor(center.system.micMuted ? Tokens.tone.red : Tokens.tone.orange)
                     onClicked: center.system.toggleMic()
                 }
                 RoundToggle {

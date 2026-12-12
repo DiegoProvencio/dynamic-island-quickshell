@@ -290,6 +290,26 @@ function formatDuration(seconds) {
     return hours + " h" + (minutes % 60 > 0 ? " " + minutes % 60 + " min" : "")
 }
 
+// Names of the programs behind some streams, each once and in order. A
+// browser opens one stream per tab, all with the same name.
+function appNames(names) {
+    const seen = []
+    for (const name of names) {
+        const clean = String(name || "").replace(/ input$/i, "").trim() || "Una aplicación"
+        if (!seen.includes(clean))
+            seen.push(clean)
+    }
+    return seen
+}
+
+// Programs capturing the screen after Hyprland's "screencast" event: "1,…"
+// when one starts and "0,…" when it stops. The stop of a capture older than
+// the island must not take the count below zero.
+function countCaptures(count, eventData) {
+    const state = String(eventData || "").split(",")[0]
+    return state === "1" ? count + 1 : state === "0" ? Math.max(0, count - 1) : count
+}
+
 // Readable name of a PipeWire output. Bluetooth ones carry the device's; the
 // sound card's say "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output".
 function outputName(node, description) {

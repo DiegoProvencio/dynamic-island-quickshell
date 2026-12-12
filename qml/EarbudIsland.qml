@@ -2377,6 +2377,13 @@ Scope {
                 }
             }
 
+            PrivacyDots {
+                shell: root
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
             // The light it is born out of after the cut: it spreads from the
             // crack to the ends as it fades.
             Glint {
