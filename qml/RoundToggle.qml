@@ -1,22 +1,25 @@
 import QtQuick
+import "tokens.js" as Tokens
 
 // Small round toggle with a caption below it.
 Item {
     id: toggle
 
+    required property var shell
     property string icon: "moon"
     property string caption: ""
     property bool active: false
-    property color foreground: "white"
-    property color secondary: "#8e8e93"
-    property color accent: "#5e5ce6"
-    property color accentContrast: "white"
-    property string fontFamily: ""
+    // The program behind it is not installed or not running.
+    property bool available: true
+    property color accent: shell.toneFor(Tokens.tone.blue)
+    readonly property color ink: shell.themeOnSurface
 
     signal clicked()
 
     implicitWidth: 64
     implicitHeight: 62
+    enabled: available
+    opacity: available ? 1 : 0.35
 
     Accessible.role: Accessible.CheckBox
     Accessible.name: caption
@@ -28,16 +31,16 @@ Item {
         width: 44; height: 44; radius: 22
         antialiasing: true
         color: toggle.active ? toggle.accent
-            : Qt.rgba(toggle.foreground.r, toggle.foreground.g, toggle.foreground.b, mouse.containsMouse ? 0.15 : 0.09)
-        scale: mouse.pressed ? 0.88 : 1
-        Behavior on color { ColorAnimation { duration: 200 } }
-        Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 2.4 } }
+            : Qt.rgba(toggle.ink.r, toggle.ink.g, toggle.ink.b, mouse.containsMouse ? 0.16 : 0.09)
+        scale: mouse.pressed ? 0.9 : 1
+        Behavior on color { ColorAnimation { duration: Tokens.time.base } }
+        Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
         IslandIcon {
             anchors.centerIn: parent
             name: toggle.icon
             size: 20
-            color: toggle.active ? toggle.accentContrast : toggle.foreground
+            color: toggle.active ? (toggle.shell.tideTheme ? "white" : toggle.shell.themeSurfaceLow) : toggle.ink
         }
     }
 
@@ -47,11 +50,12 @@ Item {
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
         text: toggle.caption
-        color: toggle.secondary
-        font.family: toggle.fontFamily
-        font.pixelSize: 10
+        color: toggle.active ? toggle.ink : toggle.shell.themeOnSurfaceVariant
+        font.family: toggle.shell.uiFont
+        font.pixelSize: Tokens.text.caption
         font.weight: Font.Medium
         elide: Text.ElideRight
+        Behavior on color { ColorAnimation { duration: Tokens.time.base } }
     }
 
     MouseArea {

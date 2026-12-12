@@ -83,8 +83,8 @@ TestCase {
             null
         ]))
         same(apps, {
-            1: [{ name: "Kitty", count: 2 }, { name: "Firefox", count: 1 }],
-            2: [{ name: "Mpv", count: 1 }]
+            1: [{ name: "Kitty", count: 2, appId: "kitty" }, { name: "Firefox", count: 1, appId: "firefox" }],
+            2: [{ name: "Mpv", count: 1, appId: "" }]
         })
         for (const bad of ["", "{", "{}", "null"])
             compare(Logic.groupWorkspaceApps(bad), null)
@@ -160,5 +160,196 @@ TestCase {
         compare(Logic.neighbourView(views, "timer", 1), "")
         compare(Logic.neighbourView(["clock"], "clock", 1), "")
         compare(Logic.neighbourView([], "clock", 1), "")
+    }
+
+    readonly property var limits: ({ glitch: 300, pause: 5000, gone: 1200 })
+
+    function test_pick_player() {
+        const a = { id: "a", playing: false, paused: true }
+        const b = { id: "b", playing: true, paused: false }
+        const c = { id: "c", playing: false, paused: false }
+        compare(Logic.pickPlayer([], "a", false), "")
+        compare(Logic.pickPlayer([c], "c", false), "")
+        compare(Logic.pickPlayer([c, a], "", false), "a")
+        compare(Logic.pickPlayer([a, b], "a", false), "b")
+        // A seek in "a" while "b" also plays does not jump to "b".
+        compare(Logic.pickPlayer([a, b], "a", true), "a")
+        compare(Logic.pickPlayer([a, { id: "d", playing: false, paused: true }], "d", false), "d")
+        compare(Logic.pickPlayer([b, { id: "e", playing: true, paused: false }], "e", false), "e")
+        compare(Logic.pickPlayer([a, c], "c", true), "a")
+    }
+
+    // Replays [time, raw] events like MediaController does and returns the
+    // phases it goes through, with the time of each.
+    function phases(events, until) {
+        const seen = []
+        let phase = "idle", raw = "gone", since = 0, time = 0
+        const set = () => {
+            const next = Logic.mediaPhase(phase, raw, time - since, limits)
+            if (next !== phase) {
+                phase = next
+                seen.push(time + " " + phase)
+            }
+        }
+        const queue = events.slice()
+        while (time <= until) {
+            const delay = Logic.mediaPhaseDelay(phase, raw, time - since, limits)
+            const wake = delay < 0 ? Infinity : time + delay
+            const event = queue.length > 0 ? queue[0][0] : Infinity
+            if (Math.min(wake, event) > until)
+                break
+            time = Math.min(wake, event)
+            if (event <= wake) {
+                const incoming = queue.shift()[1]
+                if (raw === "playing" && incoming !== "playing")
+                    since = time
+                raw = incoming
+            }
+            set()
+        }
+        return seen
+    }
+
+    function test_media_phase_data() {
+        return [
+            { tag: "click on the seek bar", events: [[0, "playing"], [1000, "paused"], [1040, "playing"]], seen: ["0 playing"] },
+            { tag: "dragging the seek bar", events: [[0, "playing"], [1000, "paused"], [3000, "playing"]], seen: ["0 playing", "1300 paused", "3000 playing"] },
+            { tag: "real pause", events: [[0, "playing"], [1000, "paused"]], seen: ["0 playing", "1300 paused", "6000 idle"] },
+            { tag: "resume after a pause", events: [[0, "playing"], [1000, "paused"], [9000, "playing"]], seen: ["0 playing", "1300 paused", "6000 idle", "9000 playing"] },
+            { tag: "gap between tracks", events: [[0, "playing"], [1000, "gone"], [1200, "playing"]], seen: ["0 playing"] },
+            { tag: "end of playback", events: [[0, "playing"], [1000, "gone"]], seen: ["0 playing", "1300 paused", "2200 idle"] },
+            { tag: "closed while paused", events: [[0, "playing"], [1000, "paused"], [4000, "gone"]], seen: ["0 playing", "1300 paused", "4000 idle"] },
+            { tag: "paused at start-up", events: [[0, "paused"]], seen: [] }
+        ]
+    }
+
+    function test_media_phase(data) {
+        same(phases(data.events, 20000), data.seen)
+    }
+
+    function test_expansion_panel() {
+        compare(Logic.expansionPanelFor("clock", true), "control")
+        compare(Logic.expansionPanelFor("clock", false), "control")
+        compare(Logic.expansionPanelFor("workspaces", true), "overview")
+        compare(Logic.expansionPanelFor("workspaces", false), "control")
+        compare(Logic.expansionPanelFor("device", false), "details")
+        compare(Logic.expansionPanelFor("music", true), "")
+    }
+
+    function test_spring() {
+        function run(dt, damping) {
+            let state = { offset: 100, velocity: 0 }, lowest = 100
+            for (let time = 0; time < 1.2; time += dt) {
+                state = Logic.springStep(state.offset, state.velocity, dt, 0.4, damping)
+                lowest = Math.min(lowest, state.offset)
+            }
+            return { end: state.offset, lowest: lowest }
+        }
+        verify(Math.abs(run(1 / 60, 0.8).end) < 0.1)
+        verify(Math.abs(run(1 / 144, 1).end) < 0.1)
+        verify(run(1 / 144, 1).lowest > -0.01)          // no overshoot
+        const bounce = run(1 / 144, 0.8).lowest
+        verify(bounce < -1 && bounce > -2)              // about 1.5 %
+        // One long step lands where many short ones do.
+        const once = Logic.springStep(100, 0, 0.1, 0.4, 0.8)
+        let many = { offset: 100, velocity: 0 }
+        for (let i = 0; i < 10; i++)
+            many = Logic.springStep(many.offset, many.velocity, 0.01, 0.4, 0.8)
+        fuzzyCompare(once.offset, many.offset, 0.001)
+    }
+
+    function test_format_duration() {
+        compare(Logic.formatDuration(0), "")
+        compare(Logic.formatDuration(20), "")
+        compare(Logic.formatDuration(2520), "42 min")
+        compare(Logic.formatDuration(11400), "3 h 10 min")
+        compare(Logic.formatDuration(7200), "2 h")
+    }
+
+    function test_output_name() {
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output"), "Pantalla 3")
+        compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__Speaker__sink", "Raptor Lake-P/U/H cAVS Speaker"), "Altavoces")
+        compare(Logic.outputName("alsa_output.usb-X", "Scarlett Solo"), "Scarlett Solo")
+        compare(Logic.outputName("bluez_output.AA", "Buds Speaker"), "Buds Speaker")
+    }
+
+    function test_sort_networks() {
+        const net = (name, connected, known, signal) => ({ name: name, connected: connected, known: known, signal: signal })
+        const sorted = Logic.sortNetworks([net("Bar", false, false, 0.9), net("", false, false, 1), net("Casa", false, true, 0.3),
+            net("Uni", true, true, 0.5), net("Uni", false, true, 0.8), net("Aula", false, false, 0.9)])
+        same(sorted.map(network => network.name), ["Uni", "Casa", "Aula", "Bar"])
+        compare(sorted[0].connected, true)
+    }
+
+    function test_month_grid() {
+        same(Logic.monthGrid(2026, 11), { leading: 1, rows: 5 })   // December 2026 starts on a Tuesday
+        same(Logic.monthGrid(2027, 1), { leading: 0, rows: 4 })
+        same(Logic.monthGrid(2026, 7), { leading: 5, rows: 6 })
+    }
+
+    function test_parse_earbuds() {
+        const report = Logic.parseEarbuds('{"left":{"level":80,"charging":false,"place":"ear"},"right":{"level":140},"case":{"level":60,"charging":true,"at":1700000000},"noise":"ambient"}')
+        same(report.left, { level: 80, charging: false, place: "ear", at: 0 })
+        same(report.right, { level: 100, charging: false, place: "", at: 0 })
+        same(report["case"], { level: 60, charging: true, place: "", at: 1700000000 })
+        compare(report.noise, "ambient")
+        compare(Logic.parseEarbuds('{"left":{"level":5},"noise":"x"}')["case"].level, -1)
+        for (const bad of ["", "null", "[]", "{}", "{\"left\":", '{"noise":"off"}'])
+            compare(Logic.parseEarbuds(bad), null, bad)
+    }
+
+    function test_earbuds_status() {
+        const at = (place, charging) => ({ place: place, charging: charging === true })
+        compare(Logic.earbudsStatus(at("ear"), at("ear")), "Puestos")
+        compare(Logic.earbudsStatus(at("ear"), at("case")), "Solo el izquierdo puesto")
+        compare(Logic.earbudsStatus(at("out"), at("ear")), "Solo el derecho puesto")
+        compare(Logic.earbudsStatus(at("case", true), at("case")), "Cargando en la caja")
+        compare(Logic.earbudsStatus(at("case"), at("case")), "En la caja")
+        compare(Logic.earbudsStatus(at("out"), at("case")), "Sin poner")
+        compare(Logic.earbudsStatus(at(""), at("")), "Conectados")
+    }
+
+    function test_format_ago() {
+        compare(Logic.formatAgo(30), "")
+        compare(Logic.formatAgo(300), "hace 5 min")
+        compare(Logic.formatAgo(7300), "hace 2 h")
+        compare(Logic.formatAgo(200000), "hace 2 d")
+        compare(Logic.formatAgo(NaN), "")
+    }
+
+    function test_lyric_index_from() {
+        const lines = [{ time: 1, text: "a" }, { time: 5, text: "b" }, { time: 9, text: "c" }]
+        compare(Logic.lyricIndexFrom(lines, 5.1, 0), 1)
+        // A correction back keeps the line, a seek back does not.
+        compare(Logic.lyricIndexFrom(lines, 4.6, 1), 1)
+        compare(Logic.lyricIndexFrom(lines, 2, 1), 0)
+        compare(Logic.lyricIndexFrom(lines, 0, 2), -1)
+        compare(Logic.lyricIndexFrom([], 3, 4), -1)
+    }
+
+    function test_player_clock() {
+        // One step a second: the moment is halfway between the two readings.
+        const clock = Logic.playerClock("1000000 5000000\n1100000 5000000\n1200000 6000000\n1300000 6000000\n")
+        compare(clock.position, 6)
+        compare(clock.at, 1150)
+        compare(Logic.playerClock("1000000 5000000\n1100000 5000000"), null)
+        compare(Logic.playerClock(""), null)
+        compare(Logic.playerClock("x\n1 2\nError"), null)
+    }
+
+    function test_notice_duration() {
+        compare(Logic.noticeDuration("", false), 4000)
+        verify(Logic.noticeDuration("Batería baja. Queda un 20 %", false) > 5000)
+        compare(Logic.noticeDuration("x".repeat(500), false), 9000)
+        verify(Logic.noticeDuration("Tiempo cumplido", true) > 9000)
+    }
+
+    function test_low_battery_step() {
+        compare(Logic.lowBatteryStep(50, 100), 0)
+        compare(Logic.lowBatteryStep(20, 100), 20)
+        compare(Logic.lowBatteryStep(15, 20), 0)
+        compare(Logic.lowBatteryStep(9, 20), 10)
+        compare(Logic.lowBatteryStep(5, 10), 0)
+        compare(Logic.lowBatteryStep(-1, 100), 0)
     }
 }

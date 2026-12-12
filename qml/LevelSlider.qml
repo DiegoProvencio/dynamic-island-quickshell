@@ -1,4 +1,5 @@
 import QtQuick
+import "tokens.js" as Tokens
 
 // Thick capsule slider. The fill never gets narrower than the icon's circle,
 // so the icon always rests on it. While dragging it follows the pointer, not
@@ -6,22 +7,22 @@ import QtQuick
 Item {
     id: slider
 
+    required property var shell
     property real value: 0
     property string icon: "volumeHigh"
     property string label: ""
-    property color foreground: "white"
-    property color fillColor: "white"
-    property color iconColor: "black"
     property bool dimmed: false
-    property string fontFamily: ""
     property real dragValue: 0
+    readonly property color foreground: shell.themeOnSurface
+    readonly property color fillColor: shell.tideTheme ? "white" : shell.themePrimary
+    readonly property color iconColor: shell.tideTheme ? "#2c2c2e" : shell.themeSurfaceLow
 
     readonly property real position: Math.max(0, Math.min(1, mouse.pressed ? dragValue : value))
 
     signal moved(real value)
     signal iconClicked()
 
-    implicitHeight: 38
+    implicitHeight: 40
 
     Accessible.role: Accessible.Slider
     Accessible.name: label
@@ -33,7 +34,7 @@ Item {
         radius: height / 2
         antialiasing: true
         color: Qt.rgba(slider.foreground.r, slider.foreground.g, slider.foreground.b, mouse.containsMouse ? 0.13 : 0.09)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
     }
 
     Rectangle {
@@ -60,11 +61,11 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 14
         anchors.verticalCenter: parent.verticalCenter
-        text: Math.round(slider.position * 100) + "%"
+        text: Math.round(slider.position * 100) + " %"
         // Flips once the fill reaches the label.
         color: slider.position > 0.9 ? slider.iconColor : slider.foreground
-        font.family: slider.fontFamily
-        font.pixelSize: 12
+        font.family: slider.shell.uiFont
+        font.pixelSize: Tokens.text.label
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }

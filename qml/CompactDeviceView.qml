@@ -1,107 +1,99 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Qt5Compat.GraphicalEffects
+import "tokens.js" as Tokens
 
+// The earbuds filled up to their charge, their name and the lower reading.
+// On disconnecting they step to the middle, where the katana parts them.
 ModeView {
-    id: connectionCompact
+    id: view
     modeName: "device"
-    anchors.fill: parent
-    anchors.leftMargin: 14
-    anchors.rightMargin: 22
 
-    Rectangle {
-        id: compactChip
-        width: 38
-        height: 38
-        radius: 19
-        anchors.verticalCenter: parent.verticalCenter
-        antialiasing: true
-        color: Qt.rgba(connectionCompact.shell.batteryColor().r, connectionCompact.shell.batteryColor().g, connectionCompact.shell.batteryColor().b, 0.15)
-        border.width: 1
-        border.color: Qt.rgba(connectionCompact.shell.batteryColor().r, connectionCompact.shell.batteryColor().g, connectionCompact.shell.batteryColor().b, 0.22)
+    readonly property var buds: shell.buds
+    readonly property bool parting: shell.disconnecting
+    readonly property bool uneven: buds.left.level >= 0 && buds.right.level >= 0
+        && Math.abs(buds.left.level - buds.right.level) >= 5
+    // 0 to 1 as they come together, when they did not travel from a panel.
+    property real arrival: 1
 
-        Image {
-            id: compactEarbudIcon
-            anchors.centerIn: parent
-            width: 22
-            height: 22
-            sourceSize: Qt.size(44, 44)
-            source: Qt.resolvedUrl("../assets/earbuds.svg")
-            fillMode: Image.PreserveAspectFit
-            smooth: true
-            visible: false
-        }
-        ColorOverlay {
-            anchors.centerIn: parent
-            width: 22
-            height: 22
-            source: compactEarbudIcon
-            color: connectionCompact.shell.batteryColor()
-            antialiasing: true
+    onActiveContentChanged: {
+        if (!activeContent)
+            return
+        if (shell.restingMode === "details" || parting)
+            arrival = 1
+        else
+            arrive.restart()
+    }
+    SequentialAnimation {
+        id: arrive
+        ScriptAction { script: view.arrival = 0 }
+        PauseAnimation { duration: Tokens.time.handover }
+        NumberAnimation { target: view; property: "arrival"; to: 1; duration: 560; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+    }
+
+    Repeater {
+        model: ["left", "right"]
+        delegate: EarbudArt {
+            id: bud
+            required property string modelData
+            readonly property var entry: modelData === "left" ? view.buds.left : view.buds.right
+            readonly property var place: view.shell.earbudPlace(modelData, "device")
+            readonly property int side: modelData === "left" ? -1 : 1
+            shell: view.shell
+            part: modelData
+            level: view.visible ? entry.level : 0
+            charging: entry.charging
+            height: place.size
+            x: place.x + side * 16 * (1 - view.arrival)
+            y: place.y - height / 2 - 14 * (1 - view.arrival)
+            rotation: side * 26 * (1 - view.arrival)
+            visible: !view.shell.budsFlying
+            Behavior on x { enabled: view.parting; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
         }
     }
 
     Column {
-        anchors.left: compactChip.right
-        anchors.leftMargin: 11
-        anchors.right: compactBattery.left
+        anchors.left: parent.left
+        anchors.leftMargin: 88
+        anchors.right: charge.left
         anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 2
+        spacing: 1
+        opacity: view.parting ? 0 : Math.max(0, 1 - view.shell.budsTravel * 4)
+        Behavior on opacity { enabled: !view.shell.budsFlying; NumberAnimation { duration: Tokens.time.quick } }
 
         Text {
             textFormat: Text.PlainText
             width: parent.width
-            text: connectionCompact.shell.deviceName || "Auriculares"
-            color: connectionCompact.shell.themeOnSurface
-            font.family: connectionCompact.shell.uiFont
-            font.pixelSize: 13
+            text: view.shell.deviceName || "Auriculares"
+            color: view.shell.themeOnSurface
+            font.family: view.shell.uiFont
+            font.pixelSize: Tokens.text.body
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
-        Row {
-            spacing: 5
-            Rectangle {
-                width: 5; height: 5; radius: 2.5
-                anchors.verticalCenter: parent.verticalCenter
-                color: connectionCompact.shell.batteryColor()
-            }
-            Text {
-                textFormat: Text.PlainText
-                text: "Conectado"
-                color: connectionCompact.shell.themeOnSurfaceVariant
-                font.family: connectionCompact.shell.uiFont
-                font.pixelSize: 11
-                font.weight: Font.Medium
-                opacity: 0.85
-            }
+        NoteText {
+            shell: view.shell
+            width: parent.width
+            font.pixelSize: Tokens.text.caption
+            elide: Text.ElideRight
+            text: view.uneven ? "I " + view.buds.left.level + " %  ·  D " + view.buds.right.level + " %" : view.buds.status
         }
     }
 
-    Row {
-        id: compactBattery
+    Text {
+        id: charge
+        textFormat: Text.PlainText
         anchors.right: parent.right
+        anchors.rightMargin: 22
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
-
-        Text {
-            textFormat: Text.PlainText
-            anchors.verticalCenter: parent.verticalCenter
-            text: connectionCompact.shell.battery === "" ? "—" : connectionCompact.shell.battery + "%"
-            color: connectionCompact.shell.themeOnSurface
-            font.family: connectionCompact.shell.uiFont
-            font.pixelSize: 12
-            font.weight: Font.DemiBold
-            font.features: { "tnum": 1 }
-        }
-        BatteryGlyph {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 23
-            height: 11.5
-            level: connectionCompact.shell.battery === "" ? -1 : (Number(connectionCompact.shell.battery) || 0)
-            fillColor: connectionCompact.shell.batteryColor()
-            outlineColor: connectionCompact.shell.themeOnSurface
-        }
+        opacity: view.parting ? 0 : 1
+        text: view.buds.lowest < 0 ? "" : view.buds.lowest + " %"
+        color: view.buds.lowest >= 35 ? view.shell.themeOnSurface : view.shell.chargeColorFor(view.buds.lowest, false)
+        font.family: view.shell.uiFont
+        font.pixelSize: Tokens.text.title
+        font.weight: Font.DemiBold
+        font.features: { "tnum": 1 }
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
     }
 }

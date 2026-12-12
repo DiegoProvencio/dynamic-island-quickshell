@@ -1,56 +1,78 @@
 import QtQuick
+import "tokens.js" as Tokens
 
-// Wide toggle tile: round status chip, title and live subtitle.
+// Wide tile in two parts: the round chip switches the service on and off, the
+// rest opens its list (`opened`). Without a list the whole tile switches.
 Rectangle {
     id: tile
 
+    required property var shell
     property string icon: "wifi"
     property string title: ""
     property string subtitle: ""
     property bool active: false
-    property color foreground: "white"
-    property color secondary: "#8e8e93"
-    property color accent: "#0a84ff"
-    property color accentContrast: "white"
-    property string fontFamily: ""
+    property bool expandable: true
+    readonly property color ink: shell.themeOnSurface
 
-    signal clicked()
+    signal toggled()
+    signal opened()
 
-    implicitHeight: 58
-    radius: 20
+    implicitHeight: 60
+    radius: Tokens.radius.tile
     antialiasing: true
-    color: Qt.rgba(foreground.r, foreground.g, foreground.b, mouse.pressed ? 0.16 : mouse.containsMouse ? 0.12 : 0.08)
-    scale: mouse.pressed ? 0.97 : 1
-    Behavior on color { ColorAnimation { duration: 140 } }
-    Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+    color: Qt.rgba(ink.r, ink.g, ink.b, body.pressed ? 0.16 : body.containsMouse ? 0.12 : 0.08)
+    Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
 
-    Accessible.role: Accessible.CheckBox
-    Accessible.name: title
-    Accessible.checked: active
-    Accessible.onPressAction: tile.clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: title + ": " + subtitle
+    Accessible.onPressAction: tile.expandable ? tile.opened() : tile.toggled()
+
+    MouseArea {
+        id: body
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: tile.expandable ? tile.opened() : tile.toggled()
+    }
 
     Rectangle {
         id: chip
         x: 11
         anchors.verticalCenter: parent.verticalCenter
-        width: 36; height: 36; radius: 18
+        width: 38; height: 38; radius: 19
         antialiasing: true
-        color: tile.active ? tile.accent : Qt.rgba(tile.foreground.r, tile.foreground.g, tile.foreground.b, 0.12)
-        Behavior on color { ColorAnimation { duration: 200 } }
+        color: tile.active ? tile.shell.toneFor(Tokens.tone.blue)
+            : Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b, chipMouse.containsMouse ? 0.2 : 0.12)
+        scale: chipMouse.pressed ? 0.9 : chipMouse.containsMouse ? 1.06 : 1
+        Behavior on color { ColorAnimation { duration: Tokens.time.base } }
+        Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: tile.title
+        Accessible.checked: tile.active
+        Accessible.onPressAction: tile.toggled()
 
         IslandIcon {
             anchors.centerIn: parent
             name: tile.icon
-            size: 18
-            color: tile.active ? tile.accentContrast : tile.foreground
+            size: 19
+            color: tile.active ? (tile.shell.tideTheme ? "white" : tile.shell.themeSurfaceLow) : tile.ink
+        }
+        MouseArea {
+            id: chipMouse
+            anchors.fill: parent
+            anchors.margins: -4
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tile.toggled()
         }
     }
 
     Column {
         anchors.left: chip.right
         anchors.leftMargin: 10
-        anchors.right: parent.right
-        anchors.rightMargin: 12
+        anchors.right: arrow.visible ? arrow.left : parent.right
+        anchors.rightMargin: arrow.visible ? 2 : 12
         anchors.verticalCenter: parent.verticalCenter
         spacing: 1
 
@@ -58,9 +80,9 @@ Rectangle {
             textFormat: Text.PlainText
             width: parent.width
             text: tile.title
-            color: tile.foreground
-            font.family: tile.fontFamily
-            font.pixelSize: 13
+            color: tile.ink
+            font.family: tile.shell.uiFont
+            font.pixelSize: Tokens.text.body
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
@@ -68,19 +90,22 @@ Rectangle {
             textFormat: Text.PlainText
             width: parent.width
             text: tile.subtitle
-            color: tile.secondary
-            font.family: tile.fontFamily
-            font.pixelSize: 11
+            color: tile.shell.themeOnSurfaceVariant
+            font.family: tile.shell.uiFont
+            font.pixelSize: Tokens.text.caption
             font.weight: Font.Medium
             elide: Text.ElideRight
         }
     }
-
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: tile.clicked()
+    IslandIcon {
+        id: arrow
+        visible: tile.expandable
+        anchors.right: parent.right
+        anchors.rightMargin: 9
+        anchors.verticalCenter: parent.verticalCenter
+        name: "chevronRight"
+        size: 15
+        color: tile.shell.themeOnSurfaceVariant
+        opacity: body.containsMouse ? 1 : 0.6
     }
 }

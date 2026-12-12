@@ -174,6 +174,18 @@ Scope {
         return interpolateColor(themeError, fullCharge, Math.max(0, Math.min(100, level)) / 100)
     }
 
+    // What fills the earbuds' drawing: plain while there is plenty, so a
+    // colour always means something (charging, low, almost empty).
+    function chargeColorFor(level, charging) {
+        if (charging)
+            return toneFor("#34c759")
+        if (level < 15)
+            return tideTheme ? "#ff453a" : themeError
+        if (level < 35)
+            return toneFor("#ff9f0a")
+        return tideTheme ? "#f2f2f5" : themePrimary
+    }
+
     // Starts the fade to the cover palette in `jsonText` (matugen-palette.sh
     // output). Returns false, changing nothing, if it is not JSON.
     function fadeToTrackPalette(jsonText) {

@@ -1,0 +1,74 @@
+import QtQuick
+import "tokens.js" as Tokens
+
+// Slim bar with a knob: the track's position and the player's volume. While
+// it is held it follows the pointer, not the value.
+Item {
+    id: slider
+
+    property real value: 0
+    property string label: ""
+    property color color: "white"
+    property color trackColor: Qt.rgba(1, 1, 1, 0.16)
+    readonly property bool held: mouse.pressed
+    readonly property real position: Math.max(0, Math.min(1, held ? mouse.fraction : value))
+    readonly property bool hot: mouse.containsMouse || held
+
+    // While dragging, and once on release.
+    signal moved(real value)
+    signal released(real value)
+
+    implicitHeight: 16
+
+    Accessible.role: Accessible.Slider
+    Accessible.name: label
+
+    Rectangle {
+        id: track
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        height: slider.hot ? 6 : 4
+        radius: height / 2
+        antialiasing: true
+        color: slider.trackColor
+        Behavior on height { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+
+        Rectangle {
+            width: Math.max(parent.height, parent.width * slider.position)
+            height: parent.height
+            radius: parent.radius
+            antialiasing: true
+            visible: slider.enabled
+            color: slider.color
+        }
+    }
+    Rectangle {
+        x: (slider.width - width) * slider.position
+        anchors.verticalCenter: parent.verticalCenter
+        width: 12; height: 12; radius: 6
+        antialiasing: true
+        color: slider.color
+        scale: slider.hot ? 1 : 0.4
+        opacity: slider.hot ? 1 : 0
+        Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+    }
+
+    MouseArea {
+        id: mouse
+        anchors.fill: parent
+        anchors.topMargin: -4
+        anchors.bottomMargin: -4
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: Qt.PointingHandCursor
+        property real fraction: 0
+        function follow(x) {
+            fraction = Math.max(0, Math.min(1, x / slider.width))
+            slider.moved(fraction)
+        }
+        onPressed: (event) => follow(event.x)
+        onPositionChanged: (event) => { if (pressed) follow(event.x) }
+        onReleased: slider.released(fraction)
+    }
+}

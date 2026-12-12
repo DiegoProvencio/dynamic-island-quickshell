@@ -1,337 +1,371 @@
 pragma ComponentBehavior: Bound
 
-import Quickshell.Bluetooth
-import Quickshell.Networking
-import Quickshell.Services.Pipewire
-import Quickshell.Services.UPower
 import QtQuick
+import "tokens.js" as Tokens
 
-// Control centre: connectivity, quick toggles, volume, brightness and timer.
-// `shell` is the EarbudIsland scope, which owns the theme and shared state.
+// Control centre: the time and the battery, connectivity, quick toggles,
+// volume, brightness and timer on the main page; the details of Wi-Fi,
+// Bluetooth, sound output and power on pages that slide in over it.
+// `shell` is the EarbudIsland scope; `shell.system` what is shown and switched.
 Item {
     id: center
 
     required property var shell
+    readonly property var system: shell.system
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var source: Pipewire.defaultAudioSource
-    readonly property var laptopBattery: UPower.displayDevice
-    readonly property bool hasLaptopBattery: laptopBattery !== null && laptopBattery.ready && laptopBattery.isLaptopBattery
+    // ── Pages ───────────────────────────────────────────────────────────────
+    readonly property string page: shell.controlPage
+    // The page on screen, kept while it slides out.
+    property string shownPage: page
+    onPageChanged: if (page !== "") shownPage = page
+    // 0: main page, 1: `shownPage`.
+    property real depth: page !== "" ? 1 : 0
+    Behavior on depth { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
-    readonly property string wifiName: {
-        for (const device of Networking.devices.values) {
-            if (device.type !== DeviceType.Wifi)
-                continue
-            for (const network of device.networks.values)
-                if (network.connected)
-                    return network.name
-        }
-        return ""
-    }
-    readonly property string bluetoothName: {
-        for (const device of Bluetooth.devices.values)
-            if (device.connected)
-                return device.name
-        return ""
-    }
-
-    function cyclePowerProfile() {
-        const order = PowerProfiles.hasPerformanceProfile
-            ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance]
-            : [PowerProfile.PowerSaver, PowerProfile.Balanced]
-        PowerProfiles.profile = order[(order.indexOf(PowerProfiles.profile) + 1) % order.length]
-    }
-
-    PwObjectTracker { objects: [center.source] }
-
-    component Toggle: RoundToggle {
-        foreground: center.shell.themeOnSurface
-        secondary: center.shell.themeOnSurfaceVariant
-        accentContrast: center.shell.tideTheme ? "white" : center.shell.themeSurfaceLow
-        fontFamily: center.shell.uiFont
-    }
-    component Tile: ControlTile {
-        foreground: center.shell.themeOnSurface
-        secondary: center.shell.themeOnSurfaceVariant
-        accent: center.shell.toneFor("#0a84ff")
-        accentContrast: center.shell.tideTheme ? "white" : center.shell.themeSurfaceLow
-        fontFamily: center.shell.uiFont
-    }
-    component Slider: LevelSlider {
+    Loader {
+        id: pageLoader
         width: parent.width
-        foreground: center.shell.themeOnSurface
-        fillColor: center.shell.tideTheme ? "white" : center.shell.themePrimary
-        iconColor: center.shell.tideTheme ? "#2c2c2e" : center.shell.themeSurfaceLow
-        fontFamily: center.shell.uiFont
+        height: parent.height
+        x: 70 * (1 - center.depth)
+        opacity: Math.max(0, center.depth * 1.6 - 0.6)
+        active: center.depth > 0
+        // Not before it has arrived: the second click of a double one would
+        // land on a row that was not there for the first.
+        enabled: center.page !== "" && center.depth === 1
+        sourceComponent: ({ wifi: wifiPage, bluetooth: bluetoothPage, audio: audioPage, power: powerPage })[center.shownPage] ?? null
     }
+    Component { id: wifiPage; WifiPage { shell: center.shell } }
+    Component { id: bluetoothPage; BluetoothPage { shell: center.shell } }
+    Component { id: audioPage; AudioPage { shell: center.shell } }
+    Component { id: powerPage; PowerPage { shell: center.shell } }
 
-    Column {
-        anchors.fill: parent
-        anchors.margins: 20
-        spacing: 12
+    Item {
+        id: main
+        width: parent.width
+        height: parent.height
+        x: -70 * center.depth
+        opacity: 1 - Math.min(1, center.depth * 1.6)
+        visible: opacity > 0
+        enabled: center.page === ""
 
-        // ── Header ─────────────────────────────────────────────────────────
+        // ── Time and date, battery ──────────────────────────────────────────
         Item {
-            width: parent.width
-            height: 42
+            id: header
+            x: Tokens.space.panel
+            y: 18
+            width: parent.width - 2 * x
+            height: 52
 
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                Text {
-                    textFormat: Text.PlainText
-                    text: center.shell.formatClock(center.shell.now, false)
-                    color: center.shell.themeOnSurface
-                    font.family: center.shell.uiFont
-                    font.pixelSize: 24
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    text: center.shell.formatDate(center.shell.now, "dddd, d 'de' MMMM")
+            LinkPlate {
+                shell: center.shell
+                anchors.left: parent.left
+                anchors.leftMargin: -8
+                y: -3
+                width: Math.max(clock.width, date.width) + 16
+                height: parent.height + 6
+                label: "Abrir el calendario"
+                onClicked: center.shell.openPanel("calendar")
+            }
+            Text {
+                id: clock
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.top
+                anchors.verticalCenterOffset: 17
+                visible: !center.shell.clockFlying
+                text: center.shell.formatClock(center.shell.now)
+                color: center.shell.themeOnSurface
+                font.family: center.shell.uiFont
+                font.pixelSize: Tokens.text.display
+                font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
+            }
+            Row {
+                id: date
+                anchors.bottom: parent.bottom
+                spacing: 3
+                NoteText { shell: center.shell; text: center.shell.formatDate(center.shell.now, "dddd, d 'de' MMMM") }
+                IslandIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "chevronRight"
+                    size: 12
                     color: center.shell.themeOnSurfaceVariant
-                    font.family: center.shell.uiFont
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
                 }
             }
 
-            Row {
+            LinkPlate {
+                shell: center.shell
+                id: battery
+                visible: center.system.hasBattery
                 anchors.right: parent.right
+                anchors.rightMargin: -8
+                y: -3
+                width: Math.max(charge.width, detail.width) + 16
+                height: parent.height + 6
+                label: "Batería y energía"
+                onClicked: center.shell.controlPage = "power"
+
+                BatteryLabel {
+                    id: charge
+                    shell: center.shell
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    y: 12
+                    level: center.system.batteryLevel
+                }
+                IslandIcon {
+                    visible: center.system.charging
+                    anchors.right: charge.left
+                    anchors.rightMargin: 3
+                    anchors.verticalCenter: charge.verticalCenter
+                    name: "bolt"
+                    size: 14
+                    color: center.shell.toneFor(Tokens.tone.green)
+                }
+                Row {
+                    id: detail
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 3
+                    spacing: 3
+                    NoteText { shell: center.shell; text: center.system.batteryDetail }
+                    IslandIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "chevronRight"
+                        size: 12
+                        color: center.shell.themeOnSurfaceVariant
+                    }
+                }
+            }
+            IslandButton {
+                visible: center.shell.mediaAvailable
+                anchors.right: battery.visible ? battery.left : parent.right
+                anchors.rightMargin: 4
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
-
-                BatteryGlyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: center.hasLaptopBattery
-                    level: center.hasLaptopBattery ? center.laptopBattery.percentage * 100 : -1
-                    fillColor: center.shell.batteryColorFor(level)
-                    outlineColor: center.shell.themeOnSurface
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    anchors.verticalCenter: parent.verticalCenter
-                    rightPadding: 6
-                    leftPadding: 2
-                    visible: center.hasLaptopBattery
-                    text: center.hasLaptopBattery ? Math.round(center.laptopBattery.percentage * 100) + "%" : ""
-                    color: center.shell.themeOnSurface
-                    font.family: center.shell.uiFont
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
-                }
-                IslandButton {
-                    visible: center.shell.mediaAvailable
-                    icon: "music"
-                    label: "Abrir reproductor"
-                    foreground: center.shell.themeOnSurface
-                    onClicked: center.shell.openPanel("")
-                }
-                IslandButton {
-                    icon: "calendar"
-                    label: "Abrir calendario"
-                    foreground: center.shell.themeOnSurface
-                    onClicked: center.shell.openPanel("calendar")
-                }
+                width: 36; height: 36
+                icon: "music"
+                iconSize: 19
+                label: "Abrir el reproductor"
+                foreground: center.shell.themeOnSurface
+                onClicked: center.shell.openPanel("player")
             }
         }
 
-        // ── Connectivity ───────────────────────────────────────────────────
-        Row {
-            width: parent.width
-            spacing: 10
+        Column {
+            x: Tokens.space.panel
+            anchors.top: header.bottom
+            anchors.topMargin: Tokens.space.row
+            width: parent.width - 2 * x
+            spacing: Tokens.space.row
 
-            Tile {
-                width: (parent.width - 10) / 2
-                icon: "wifi"
-                title: "Wi-Fi"
-                active: Networking.wifiEnabled
-                subtitle: !Networking.wifiHardwareEnabled ? "Bloqueado" : !active ? "Desactivado" : center.wifiName || "Sin conexión"
-                onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
-            }
-            Tile {
-                width: (parent.width - 10) / 2
-                icon: "bluetooth"
-                title: "Bluetooth"
-                active: center.adapter !== null && center.adapter.enabled
-                subtitle: center.adapter === null ? "No disponible" : !active ? "Desactivado" : center.bluetoothName || "Sin dispositivos"
-                onClicked: if (center.adapter) center.adapter.enabled = !center.adapter.enabled
-            }
-        }
-
-        // ── Quick toggles ──────────────────────────────────────────────────
-        Row {
-            id: toggles
-            width: parent.width
-            readonly property real cell: width / 5
-
-            Toggle {
-                width: toggles.cell
-                icon: "moon"
-                caption: "No molestar"
-                active: center.shell.dndState === "on"
-                opacity: center.shell.dndState === "na" ? 0.4 : 1
-                accent: center.shell.toneFor("#5e5ce6")
-                onClicked: center.shell.setQuickToggle("dnd", !active)
-            }
-            Toggle {
-                width: toggles.cell
-                icon: "sunset"
-                caption: "Luz nocturna"
-                active: center.shell.nightState === "on"
-                opacity: center.shell.nightState === "na" ? 0.4 : 1
-                accent: center.shell.toneFor("#ff9f0a")
-                onClicked: center.shell.setQuickToggle("night", !active)
-            }
-            Toggle {
-                width: toggles.cell
-                icon: "coffee"
-                caption: "Cafeína"
-                active: center.shell.caffeine
-                accent: center.shell.toneFor("#bf8f5f")
-                onClicked: center.shell.caffeine = !center.shell.caffeine
-            }
-            Toggle {
-                width: toggles.cell
-                readonly property bool muted: center.source !== null && center.source.audio !== null && center.source.audio.muted
-                icon: muted ? "micOff" : "mic"
-                caption: muted ? "Silenciado" : "Micrófono"
-                active: muted
-                accent: center.shell.toneFor("#ff453a")
-                onClicked: if (center.source && center.source.audio) center.source.audio.muted = !muted
-            }
-            Toggle {
-                width: toggles.cell
-                readonly property bool saver: PowerProfiles.profile === PowerProfile.PowerSaver
-                readonly property bool performance: PowerProfiles.profile === PowerProfile.Performance
-                icon: saver ? "leaf" : "gauge"
-                caption: saver ? "Ahorro" : performance ? "Rendimiento" : "Equilibrado"
-                active: saver || performance
-                accent: center.shell.toneFor(saver ? "#34c759" : "#ff453a")
-                onClicked: center.cyclePowerProfile()
-            }
-        }
-
-        // ── Levels ─────────────────────────────────────────────────────────
-        Slider {
-            readonly property var audio: center.sink ? center.sink.audio : null
-            label: "Volumen"
-            value: audio ? audio.volume : 0
-            dimmed: audio !== null && audio.muted
-            icon: dimmed || position <= 0.001 ? "volumeMute" : position < 0.5 ? "volumeLow" : "volumeHigh"
-            onMoved: (target) => center.shell.setVolume(target)
-            onIconClicked: if (audio) audio.muted = !audio.muted
-        }
-        Slider {
-            visible: center.shell.backlightDevice !== ""
-            label: "Brillo"
-            icon: "brightness"
-            value: Math.max(0, center.shell.lastBrightness)
-            onMoved: (target) => center.shell.setBrightness(target)
-        }
-
-        // ── Timer ──────────────────────────────────────────────────────────
-        Item {
-            width: parent.width
-            height: 34
-
+            // ── Connectivity ────────────────────────────────────────────────
             Row {
-                anchors.verticalCenter: parent.verticalCenter
+                transform: Rise { shell: center.shell; step: 1 }
+                width: parent.width
+                spacing: 10
+
+                ControlTile {
+                    shell: center.shell
+                    width: (parent.width - 10) / 2
+                    icon: "wifi"
+                    title: "Wi-Fi"
+                    active: center.system.wifiEnabled && !center.system.wifiBlocked
+                    subtitle: center.system.wifiBlocked ? "Bloqueado" : !active ? "Desactivado" : center.system.wifiName || "Sin conexión"
+                    onToggled: center.system.setWifiEnabled(!active)
+                    onOpened: center.shell.controlPage = "wifi"
+                }
+                ControlTile {
+                    shell: center.shell
+                    width: (parent.width - 10) / 2
+                    icon: "bluetooth"
+                    title: "Bluetooth"
+                    active: center.system.bluetoothEnabled
+                    subtitle: center.system.adapter === null ? "No disponible" : !active ? "Desactivado" : center.system.bluetoothName || "Sin conectar"
+                    onToggled: center.system.setBluetoothEnabled(!active)
+                    onOpened: center.shell.controlPage = "bluetooth"
+                }
+            }
+
+            // ── Quick toggles ───────────────────────────────────────────────
+            Row {
+                id: toggles
+                transform: Rise { shell: center.shell; step: 2 }
+                width: parent.width
+                readonly property real cell: width / 5
+
+                RoundToggle {
+                    shell: center.shell
+                    width: toggles.cell
+                    icon: "moon"
+                    caption: "No molestar"
+                    active: center.system.dndState === "on"
+                    available: center.system.dndState !== "na"
+                    accent: center.shell.toneFor(Tokens.tone.indigo)
+                    onClicked: center.system.setToggle("dnd", !active)
+                }
+                RoundToggle {
+                    shell: center.shell
+                    width: toggles.cell
+                    icon: "sunset"
+                    caption: "Luz nocturna"
+                    active: center.system.nightState === "on"
+                    available: center.system.nightState !== "na"
+                    accent: center.shell.toneFor(Tokens.tone.orange)
+                    onClicked: center.system.setToggle("night", !active)
+                }
+                RoundToggle {
+                    shell: center.shell
+                    width: toggles.cell
+                    icon: "coffee"
+                    caption: "Cafeína"
+                    active: center.system.caffeine
+                    accent: center.shell.toneFor(Tokens.tone.brown)
+                    onClicked: center.system.caffeine = !center.system.caffeine
+                }
+                RoundToggle {
+                    shell: center.shell
+                    width: toggles.cell
+                    icon: active ? "micOff" : "mic"
+                    caption: active ? "Silenciado" : "Micrófono"
+                    active: center.system.micMuted
+                    available: center.system.source !== null
+                    accent: center.shell.toneFor(Tokens.tone.red)
+                    onClicked: center.system.toggleMic()
+                }
+                RoundToggle {
+                    shell: center.shell
+                    width: toggles.cell
+                    icon: center.system.powerSaver ? "leaf" : center.system.performance ? "bolt" : "gauge"
+                    caption: center.system.powerSaver ? "Ahorro" : center.system.performance ? "Rendimiento" : "Equilibrado"
+                    active: center.system.powerSaver || center.system.performance
+                    accent: center.shell.toneFor(center.system.powerSaver ? Tokens.tone.green : Tokens.tone.blue)
+                    onClicked: center.system.cyclePowerProfile()
+                }
+            }
+
+            // ── Levels ──────────────────────────────────────────────────────
+            Item {
+                transform: Rise { shell: center.shell; step: 3 }
+                width: parent.width
+                height: 40
+
+                LevelSlider {
+                    shell: center.shell
+                    anchors.left: parent.left
+                    anchors.right: output.left
+                    anchors.rightMargin: 8
+                    label: "Volumen"
+                    value: center.system.volume
+                    dimmed: center.system.volumeMuted
+                    icon: dimmed || position <= 0.001 ? "volumeMute" : position < 0.5 ? "volumeLow" : "volumeHigh"
+                    onMoved: (target) => center.system.setVolume(target)
+                    onIconClicked: center.system.toggleMute()
+                }
+                Rectangle {
+                    id: output
+                    anchors.right: parent.right
+                    width: 40; height: 40; radius: 20
+                    antialiasing: true
+                    color: Qt.rgba(center.shell.themeOnSurface.r, center.shell.themeOnSurface.g, center.shell.themeOnSurface.b, 0.09)
+                    IslandButton {
+                        anchors.fill: parent
+                        icon: center.system.sinkIcon(center.system.sink)
+                        iconSize: 19
+                        label: "Elegir la salida de sonido"
+                        foreground: center.shell.themeOnSurface
+                        onClicked: center.shell.controlPage = "audio"
+                    }
+                }
+            }
+            LevelSlider {
+                transform: Rise { shell: center.shell; step: 4 }
+                shell: center.shell
+                width: parent.width
+                visible: center.shell.backlightDevice !== ""
+                label: "Brillo"
+                icon: "brightness"
+                value: Math.max(0, center.shell.lastBrightness)
+                onMoved: (target) => center.shell.setBrightness(target)
+            }
+        }
+
+        // ── Timer ───────────────────────────────────────────────────────────
+        Item {
+            x: Tokens.space.panel
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 18
+            width: parent.width - 2 * x
+            height: 34
+            transform: Rise { shell: center.shell; step: 5 }
+
+            Item {
+                anchors.fill: parent
                 visible: !center.shell.timerActive
-                spacing: 8
 
                 IslandIcon {
+                    id: timerIcon
                     anchors.verticalCenter: parent.verticalCenter
                     name: "timer"
                     size: 19
                     color: center.shell.themeOnSurfaceVariant
                 }
-                Text {
-                    textFormat: Text.PlainText
+                NoteText {
+                    shell: center.shell
+                    anchors.left: timerIcon.right
+                    anchors.leftMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    rightPadding: 4
                     text: "Temporizador"
-                    color: center.shell.themeOnSurfaceVariant
-                    font.family: center.shell.uiFont
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                }
-                Repeater {
-                    model: [5, 10, 25, 50]
-                    delegate: Rectangle {
-                        id: chip
-                        required property int modelData
-                        width: 54; height: 30; radius: 15
-                        antialiasing: true
-                        color: Qt.rgba(center.shell.themeOnSurface.r, center.shell.themeOnSurface.g, center.shell.themeOnSurface.b,
-                            chipMouse.containsMouse ? 0.16 : 0.09)
-                        scale: chipMouse.pressed ? 0.92 : 1
-                        Behavior on color { ColorAnimation { duration: 140 } }
-                        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Temporizador de " + modelData + " minutos"
-                        Text {
-                            textFormat: Text.PlainText
-                            anchors.centerIn: parent
-                            text: chip.modelData + " min"
-                            color: center.shell.themeOnSurface
-                            font.family: center.shell.uiFont
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                        }
-                        MouseArea {
-                            id: chipMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: center.shell.startTimer(chip.modelData * 60)
-                        }
-                    }
-                }
-            }
-
-            Item {
-                anchors.fill: parent
-                visible: center.shell.timerActive
-
-                LevelRing {
-                    id: timerRing
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 26; height: 26
-                    thickness: 3
-                    value: center.shell.timerFraction
-                    color: center.shell.toneFor("#ff9f0a")
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    anchors.left: timerRing.right
-                    anchors.leftMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: center.shell.formatTime(center.shell.timerSeconds)
-                    color: center.shell.toneFor("#ff9f0a")
-                    font.family: center.shell.uiFont
-                    font.pixelSize: 20
-                    font.weight: Font.DemiBold
-                    font.features: { "tnum": 1 }
                 }
                 Row {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    IslandButton {
-                        icon: center.shell.timerPaused ? "play" : "pause"
-                        label: center.shell.timerPaused ? "Reanudar temporizador" : "Pausar temporizador"
-                        foreground: center.shell.themeOnSurface
-                        onClicked: center.shell.toggleTimer()
+                    Repeater {
+                        model: [5, 10, 25, 50]
+                        delegate: Chip {
+                            id: preset
+                            required property int modelData
+                            shell: center.shell
+                            width: modelData === 5 ? 54 : 46
+                            text: modelData === 5 ? "5 min" : modelData
+                            label: "Temporizador de " + modelData + " minutos"
+                            onClicked: center.shell.startTimer(preset.modelData * 60)
+                        }
                     }
-                    IslandButton {
-                        icon: "close"
-                        label: "Cancelar temporizador"
-                        foreground: center.shell.themeOnSurface
-                        onClicked: center.shell.cancelTimer()
-                    }
+                }
+            }
+
+            TimerReadout {
+                shell: center.shell
+                anchors.verticalCenter: parent.verticalCenter
+                visible: center.shell.timerActive
+                size: 27
+            }
+            Row {
+                visible: center.shell.timerActive
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                Chip {
+                    shell: center.shell
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "+5 min"
+                    label: "Añadir cinco minutos"
+                    onClicked: center.shell.extendTimer(300)
+                }
+                IslandButton {
+                    icon: center.shell.timerPaused ? "play" : "pause"
+                    iconSize: 18
+                    label: center.shell.timerPaused ? "Reanudar el temporizador" : "Pausar el temporizador"
+                    foreground: center.shell.themeOnSurface
+                    onClicked: center.shell.toggleTimer()
+                }
+                IslandButton {
+                    icon: "close"
+                    iconSize: 17
+                    label: "Cancelar el temporizador"
+                    foreground: center.shell.themeOnSurface
+                    onClicked: center.shell.cancelTimer()
                 }
             }
         }

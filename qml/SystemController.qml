@@ -1,0 +1,216 @@
+pragma ComponentBehavior: Bound
+
+import Quickshell
+import Quickshell.Bluetooth
+import Quickshell.Io
+import Quickshell.Networking
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+import QtQuick
+import "logic.js" as Logic
+
+// What the control centre shows and switches: Wi-Fi, Bluetooth, audio
+// devices, battery, power profile and the quick toggles. It lives outside the
+// panel so the panel opens with the real state instead of catching up.
+Scope {
+    id: controller
+
+    required property var config
+
+    // ── Wi-Fi ───────────────────────────────────────────────────────────────
+    readonly property WifiDevice wifiDevice: Networking.devices.values.find(device =>
+        device.type === DeviceType.Wifi) ?? null
+    readonly property bool wifiBlocked: !Networking.wifiHardwareEnabled
+    readonly property bool wifiEnabled: Networking.wifiEnabled
+    readonly property string wifiName: {
+        if (!wifiDevice)
+            return ""
+        const network = wifiDevice.networks.values.find(candidate => candidate.connected)
+        return network ? network.name : ""
+    }
+    function setWifiEnabled(on) { Networking.wifiEnabled = on }
+    // Scan only while the list is open.
+    property bool wifiScanning: false
+    Binding {
+        target: controller.wifiDevice
+        property: "scannerEnabled"
+        value: controller.wifiScanning
+        when: controller.wifiDevice !== null
+    }
+    // 0 weak, 1 fair, 2 good: coarse, so the order does not change with every
+    // reading.
+    function wifiLevel(network) {
+        return network.signalStrength > 0.6 ? 2 : network.signalStrength > 0.3 ? 1 : 0
+    }
+    readonly property var wifiNetworks: !wifiDevice ? [] : Logic.sortNetworks(wifiDevice.networks.values.map(network => ({
+        name: network.name, connected: network.connected, known: network.known,
+        signal: wifiLevel(network), source: network
+    }))).map(entry => entry.source)
+
+    // ── Bluetooth ───────────────────────────────────────────────────────────
+    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+    readonly property bool bluetoothEnabled: adapter !== null && adapter.enabled
+    // Paired devices, the connected ones first.
+    readonly property var bluetoothDevices: Bluetooth.devices.values
+        .filter(device => device.paired || device.connected)
+        .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
+    readonly property string bluetoothName: {
+        const connected = bluetoothDevices.filter(device => device.connected)
+        return connected.length > 1 ? connected.length + " dispositivos" : connected.length === 1 ? connected[0].name : ""
+    }
+    function setBluetoothEnabled(on) {
+        if (adapter)
+            adapter.enabled = on
+    }
+    function bluetoothDevice(address) {
+        return Bluetooth.devices.values.find(device => device.address === address) ?? null
+    }
+
+    // ── Audio ───────────────────────────────────────────────────────────────
+    readonly property PwNode sink: Pipewire.defaultAudioSink
+    readonly property PwNode source: Pipewire.defaultAudioSource
+    // Real outputs, plus the one in use whatever it is: earbuds, speakers and
+    // then screens, whose ports are listed even with nothing plugged in.
+    readonly property var sinks: Pipewire.nodes.values
+        .filter(node => node.isSink && !node.isStream && node.audio !== null
+            && (node === sink || /^(alsa|bluez)_output/.test(node.name)))
+        .sort((a, b) => outputRank(a) - outputRank(b) || sinkName(a).localeCompare(sinkName(b)))
+    function outputRank(node) {
+        return ["headphones", "speaker", "screen"].indexOf(sinkIcon(node))
+    }
+    readonly property bool micMuted: source !== null && source.audio !== null && source.audio.muted
+    function toggleMic() {
+        if (source && source.audio)
+            source.audio.muted = !source.audio.muted
+    }
+    function chooseSink(node) { Pipewire.preferredDefaultAudioSink = node }
+    function sinkName(node) { return node ? Logic.outputName(node.name, node.description || node.nickname) : "" }
+    function sinkIcon(node) {
+        const name = node ? node.name : ""
+        return name.startsWith("bluez") ? "headphones" : /hdmi|displayport/i.test(name) ? "screen" : "speaker"
+    }
+
+    readonly property PwNodeAudio sinkAudio: sink ? sink.audio : null
+    readonly property real volume: sinkAudio ? sinkAudio.volume : 0
+    readonly property bool volumeMuted: sinkAudio !== null && sinkAudio.muted
+    readonly property string volumeIcon: volumeMuted || volume <= 0.001 ? "volumeMute" : volume < 0.5 ? "volumeLow" : "volumeHigh"
+    function toggleMute() {
+        if (sinkAudio)
+            sinkAudio.muted = !sinkAudio.muted
+    }
+    function setVolume(level) {
+        if (!sinkAudio)
+            return
+        sinkAudio.muted = false
+        // Above 100 % (set elsewhere), a full slider keeps the level.
+        if (level >= 1 && sinkAudio.volume > 1)
+            return
+        sinkAudio.volume = Math.max(0, Math.min(1, level))
+    }
+    function changeVolume(delta) {
+        if (!sinkAudio)
+            return
+        sinkAudio.muted = false
+        const current = sinkAudio.volume
+        // Up steps stop at 100 % but never lower a level that is already above it.
+        sinkAudio.volume = delta > 0 ? Math.max(current, Math.min(1, current + delta))
+            : Math.max(0, current + delta)
+    }
+    PwObjectTracker { objects: [controller.source, ...controller.sinks] }
+
+    // ── Battery and power profile ───────────────────────────────────────────
+    readonly property UPowerDevice battery: UPower.displayDevice
+    readonly property bool hasBattery: battery !== null && battery.ready && battery.isLaptopBattery
+    readonly property real batteryLevel: hasBattery ? battery.percentage * 100 : -1
+    readonly property bool charging: hasBattery && !UPower.onBattery
+    // "Cargada", "Quedan 3 h 10 min", "Llena en 40 min", or just the state.
+    readonly property string batteryDetail: {
+        if (!hasBattery)
+            return ""
+        if (battery.state === UPowerDeviceState.FullyCharged)
+            return "Cargada"
+        const left = Logic.formatDuration(charging ? battery.timeToFull : battery.timeToEmpty)
+        if (left === "")
+            return charging ? "Conectada" : "Con batería"
+        return (charging ? "Llena en " : "Quedan ") + left
+    }
+
+    readonly property int powerProfile: PowerProfiles.profile
+    readonly property bool hasPerformance: PowerProfiles.hasPerformanceProfile
+    readonly property bool powerSaver: powerProfile === PowerProfile.PowerSaver
+    readonly property bool performance: powerProfile === PowerProfile.Performance
+    function setPowerProfile(profile) { PowerProfiles.profile = profile }
+    function cyclePowerProfile() {
+        const order = PowerProfiles.hasPerformanceProfile
+            ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance]
+            : [PowerProfile.PowerSaver, PowerProfile.Balanced]
+        PowerProfiles.profile = order[(order.indexOf(PowerProfiles.profile) + 1) % order.length]
+    }
+
+    // ── Do not disturb and night light (quick-toggles.sh) ───────────────────
+    // "on", "off" or "na" (the program is not there).
+    property string dndState: "na"
+    property string nightState: "na"
+    property var pendingToggles: []
+    // True between a queued toggle's assignment and its deferred start.
+    property bool toggleStarting: false
+
+    function refreshToggles() {
+        if (toggleProcess.running || toggleStarting)
+            return
+        toggleProcess.command = [Quickshell.shellDir + "/scripts/quick-toggles.sh", "status"]
+        toggleProcess.running = true
+    }
+
+    function setToggle(name, enabled) {
+        if ((name === "dnd" ? dndState : nightState) === "na")
+            return
+        if (name === "dnd")
+            dndState = enabled ? "on" : "off"
+        else
+            nightState = enabled ? "on" : "off"
+        const command = [Quickshell.shellDir + "/scripts/quick-toggles.sh", name, enabled ? "on" : "off",
+            String(config.nightTemperature)]
+        if (toggleProcess.running || toggleStarting) {
+            pendingToggles = pendingToggles.concat([command])
+            return
+        }
+        toggleProcess.command = command
+        toggleProcess.running = true
+    }
+
+    Component.onCompleted: refreshToggles()
+
+    Process {
+        id: toggleProcess
+        stdout: StdioCollector { id: toggleOutput }
+        onExited: {
+            if (controller.pendingToggles.length > 0) {
+                command = controller.pendingToggles[0]
+                controller.pendingToggles = controller.pendingToggles.slice(1)
+                controller.toggleStarting = true
+                Qt.callLater(() => {
+                    controller.toggleStarting = false
+                    toggleProcess.running = true
+                })
+                return
+            }
+            const dnd = toggleOutput.text.match(/^dnd=(\w+)$/m)
+            const night = toggleOutput.text.match(/^night=(\w+)$/m)
+            controller.dndState = dnd ? dnd[1] : "na"
+            controller.nightState = night ? night[1] : "na"
+        }
+    }
+
+    // ── Caffeine ────────────────────────────────────────────────────────────
+    // hypridle and logind honour systemd idle inhibitors. `cat` ends when this
+    // pipe closes, so no lock or process outlives the shell.
+    property bool caffeine: false
+    Process {
+        running: controller.caffeine
+        stdinEnabled: true
+        // If the inhibitor dies on its own, the toggle must not stay lit.
+        onExited: if (controller.caffeine) controller.caffeine = false
+        command: ["systemd-inhibit", "--what=idle", "--who=island-shell", "--why=Cafeína", "cat"]
+    }
+}

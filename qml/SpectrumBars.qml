@@ -65,7 +65,12 @@ Item {
                     GradientStop { position: 0.5; color: bar.tone }
                     GradientStop { position: 1.0; color: Qt.lighter(bar.tone, 1.18) }
                 }
-                Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
+                // CAVA already smooths its frames: easing between them would
+                // redraw at the screen's rate. Only settling to rest glides.
+                Behavior on height {
+                    enabled: spectrum.levels.length === 0
+                    NumberAnimation { duration: 260; easing.type: Easing.OutQuad }
+                }
             }
         }
     }

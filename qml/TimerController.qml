@@ -55,6 +55,18 @@ Scope {
         update()
     }
 
+    // Adds time to the countdown, running or paused.
+    function extend(seconds) {
+        if (!timerActive)
+            return
+        timerState.total += seconds
+        if (timerPaused)
+            timerState.left += seconds
+        else
+            timerState.endsAt += seconds * 1000
+        update()
+    }
+
     function cancel() {
         timerState.total = 0
         timerState.left = 0

@@ -9,9 +9,19 @@ Item {
     property real thickness: 3.5
     property color color: "white"
     property color trackColor: Qt.rgba(1, 1, 1, 0.16)
-    property real shownValue: Math.max(0, Math.min(1, value))
+    readonly property real target: Math.max(0, Math.min(1, value))
+    property real shownValue: 0
 
-    Behavior on shownValue { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    // Only steps that can be seen glide: a countdown moves the arc's end by a
+    // fraction of a pixel each second.
+    onTargetChanged: {
+        glide.stop()
+        if (Math.abs(target - shownValue) * Math.PI * width < 1)
+            shownValue = target
+        else
+            glide.start()
+    }
+    NumberAnimation { id: glide; target: ring; property: "shownValue"; to: ring.target; duration: 180; easing.type: Easing.OutCubic }
 
     implicitWidth: 28
     implicitHeight: 28

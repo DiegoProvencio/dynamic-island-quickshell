@@ -1,23 +1,33 @@
 import QtQuick
+import "tokens.js" as Tokens
 
-// Host for one large panel. The content keeps its final size while the island
-// morphs around it, and only exists while it can be seen.
-Item {
+// Host for one large panel. The content only exists while it can be seen.
+ModeView {
     id: view
 
-    property bool active: false
     property Component content
 
-    anchors.horizontalCenter: parent.horizontalCenter
-    anchors.top: parent.top
-    visible: opacity > 0
-    enabled: active
-    opacity: active ? 1 : 0
-    scale: active ? 1 : 0.95
+    // Grows and shrinks with the card, as one surface: at its full size it
+    // would be seen cut at the sides until the card reached it.
+    scale: parent ? Math.min(1, parent.width / width) : 1
     transformOrigin: Item.Top
 
-    Behavior on opacity { NumberAnimation { duration: view.active ? 260 : 130; easing.type: Easing.OutCubic } }
-    Behavior on scale { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+    // The content's rows follow shell.unfold into place (see Rise).
+    onActiveContentChanged: {
+        if (activeContent)
+            unfold.restart()
+        else if (!shell.expanded)
+            unfold.stop()
+    }
+    SequentialAnimation {
+        id: unfold
+        ScriptAction { script: view.shell.unfold = 0 }
+        PauseAnimation { duration: Tokens.time.handover }
+        NumberAnimation {
+            target: view.shell; property: "unfold"
+            to: 1; duration: Tokens.time.unfold; easing.type: Easing.OutQuint
+        }
+    }
 
     Loader {
         anchors.fill: parent

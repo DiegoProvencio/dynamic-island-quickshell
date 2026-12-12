@@ -1,4 +1,5 @@
 import QtQuick
+import "tokens.js" as Tokens
 
 // Round, icon-only button with hover, press and accessibility feedback.
 Item {
@@ -40,9 +41,9 @@ Item {
         border.color: Qt.rgba(button.foreground.r, button.foreground.g, button.foreground.b,
             mouse.containsMouse ? 0.10 : 0)
 
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
-        Behavior on color { ColorAnimation { duration: 140 } }
-        Behavior on border.color { ColorAnimation { duration: 140 } }
+        Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
+        Behavior on border.color { ColorAnimation { duration: Tokens.time.quick } }
 
         IslandIcon {
             id: glyphIcon
@@ -51,19 +52,18 @@ Item {
             size: button.iconSize
             color: button.filled ? button.contrastColor : button.active ? button.accent : button.foreground
             opacity: button.filled || button.active || mouse.containsMouse ? 1 : 0.82
-            Behavior on opacity { NumberAnimation { duration: 140 } }
+            Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
 
-            // A changed glyph (play/pause, repeat) springs in from 70 %.
+            // A changed glyph (play/pause, repeat) springs in from 80 %.
             onNameChanged: glyphPop.restart()
             NumberAnimation {
                 id: glyphPop
                 target: glyphIcon
                 property: "scale"
-                from: 0.7
+                from: 0.8
                 to: 1
-                duration: 280
+                duration: Tokens.time.base
                 easing.type: Easing.OutBack
-                easing.overshoot: 2.4
             }
         }
     }

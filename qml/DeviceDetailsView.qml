@@ -1,154 +1,163 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Qt5Compat.GraphicalEffects
+import "tokens.js" as Tokens
+import "logic.js" as Logic
 
-ModeView {
+// The earbuds: each one and their case as glass pieces filled up to their
+// charge, what they are doing, and how they treat the noise around.
+Item {
     id: view
-    modeName: "details"
-    fadeDuration: 220
-    anchors.centerIn: parent
-    width: parent.width - 52
-    height: detailsColumn.height
 
-    Column {
-        id: detailsColumn
-        width: parent.width
-        spacing: 18
+    required property var shell
+    readonly property var buds: shell.buds
+    readonly property bool flying: shell.budsFlying
 
-        Item {
-            width: parent.width
-            height: 48
+    // ── Name and state ──────────────────────────────────────────────────────
+    Item {
+        id: header
+        x: Tokens.space.panel
+        y: Tokens.space.panel
+        width: parent.width - 2 * x
+        height: 38
+        opacity: Math.max(0, view.shell.budsTravel * 2.5 - 1.5)
+        transform: Rise { shell: view.shell }
 
-            Rectangle {
-                id: expandedChip
-                width: 48; height: 48; radius: 24
-                anchors.verticalCenter: parent.verticalCenter
-                antialiasing: true
-                color: Qt.rgba(view.shell.batteryColor().r, view.shell.batteryColor().g, view.shell.batteryColor().b, 0.15)
-                border.width: 1
-                border.color: Qt.rgba(view.shell.batteryColor().r, view.shell.batteryColor().g, view.shell.batteryColor().b, 0.24)
+        LinkPlate {
+            shell: view.shell
+            x: -8
+            y: -4
+            width: Math.max(title.width + 18, doing.width) + 16
+            height: parent.height + 8
+            label: "Otros dispositivos Bluetooth"
+            onClicked: view.shell.openControlPage("bluetooth")
+        }
+        Text {
+            id: title
+            textFormat: Text.PlainText
+            width: Math.min(implicitWidth, header.width - release.width - 40)
+            text: view.shell.deviceName || "Auriculares"
+            color: view.shell.themeOnSurface
+            font.family: view.shell.uiFont
+            font.pixelSize: Tokens.text.title
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
+        }
+        IslandIcon {
+            anchors.left: title.right
+            anchors.leftMargin: 4
+            anchors.verticalCenter: title.verticalCenter
+            anchors.verticalCenterOffset: 1
+            name: "chevronRight"
+            size: 13
+            color: view.shell.themeOnSurfaceVariant
+        }
+        NoteText {
+            id: doing
+            shell: view.shell
+            anchors.bottom: parent.bottom
+            readonly property int lowest: view.buds.lowest
+            text: view.buds.status + (lowest < 0 || lowest >= 35 ? "" : lowest < 15 ? " · cárgalos pronto" : " · batería baja")
+        }
+        Chip {
+            id: release
+            shell: view.shell
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Desconectar"
+            onClicked: view.shell.disconnectDevice()
+        }
+    }
 
-                Image {
-                    id: expandedEarbudIcon
-                    anchors.centerIn: parent
-                    width: 28; height: 28
-                    sourceSize: Qt.size(56, 56)
-                    source: Qt.resolvedUrl("../assets/earbuds.svg")
-                    fillMode: Image.PreserveAspectFit
-                    visible: false
-                }
-                ColorOverlay {
-                    anchors.centerIn: parent
-                    width: 28; height: 28
-                    source: expandedEarbudIcon
-                    color: view.shell.batteryColor()
-                    antialiasing: true
-                }
+    // ── The pieces ──────────────────────────────────────────────────────────
+    Repeater {
+        model: ["left", "right", "case"]
+        delegate: Item {
+            id: piece
+            required property string modelData
+            readonly property bool isCase: modelData === "case"
+            readonly property var entry: modelData === "left" ? view.buds.left : isCase ? view.buds.box : view.buds.right
+            readonly property var place: view.shell.earbudPlace(modelData, "details")
+            // The case only speaks with its lid open: this is what it said.
+            readonly property string ago: isCase && entry.at > 0 ? Logic.formatAgo(view.shell.now.getTime() / 1000 - entry.at) : ""
+            // Not in the ear: laid down, or put away.
+            readonly property real resting: view.flying || isCase ? 0 : entry.place === "out" ? 1 : entry.place === "case" ? 0.4 : 0
+
+            visible: !isCase || view.buds.detailed
+            x: place.x
+            width: art.width
+            height: parent.height
+
+            EarbudArt {
+                id: art
+                shell: view.shell
+                part: piece.modelData
+                level: piece.entry.level
+                charging: piece.entry.charging
+                height: piece.place.size
+                y: piece.place.y - height / 2 + 5 * piece.resting
+                visible: piece.isCase || !view.flying
+                transformOrigin: Item.Bottom
+                rotation: (piece.modelData === "left" ? -11 : 11) * piece.resting
+                opacity: (piece.isCase ? (piece.ago !== "" ? 0.6 : 1) : 1 - 0.45 * piece.resting)
+                transform: Rise { shell: view.shell; step: piece.isCase ? 2 : 0 }
+                Behavior on rotation { NumberAnimation { duration: 420; easing.type: Easing.OutBack } }
+                Behavior on y { NumberAnimation { duration: 420; easing.type: Easing.OutBack } }
+                Behavior on opacity { NumberAnimation { duration: Tokens.time.enter } }
             }
 
+            // One reading for both when they do not report on their own.
             Column {
-                anchors.left: expandedChip.right
-                anchors.leftMargin: 14
-                anchors.right: expandedPercent.left
-                anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 3
-                Text {
-                    textFormat: Text.PlainText
-                    width: parent.width
-                    text: view.shell.deviceName || "Auriculares"
-                    color: view.shell.themeOnSurface
-                    font.family: view.shell.uiFont
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
+                visible: view.buds.detailed || piece.modelData === "left"
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenterOffset: view.buds.detailed ? 0 : 44
+                y: 187
+                spacing: 1
+                transform: Rise { shell: view.shell; step: 2 }
+
                 Row {
-                    spacing: 6
-                    Rectangle {
-                        width: 6; height: 6; radius: 3
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 2
+                    IslandIcon {
+                        visible: piece.entry.charging
                         anchors.verticalCenter: parent.verticalCenter
-                        color: view.shell.batteryColor()
+                        name: "bolt"
+                        size: 13
+                        color: view.shell.toneFor(Tokens.tone.green)
                     }
                     Text {
                         textFormat: Text.PlainText
-                        text: view.shell.hasDevice ? "Conectado · audio listo" : "Sin auriculares conectados"
-                        color: view.shell.themeOnSurfaceVariant
+                        text: piece.entry.level < 0 ? "—" : piece.entry.level + " %"
+                        color: piece.entry.level < 0 || piece.ago !== "" ? view.shell.themeOnSurfaceVariant : view.shell.themeOnSurface
                         font.family: view.shell.uiFont
-                        font.pixelSize: 11
-                        font.weight: Font.Medium
-                        opacity: 0.85
+                        font.pixelSize: Tokens.text.title
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
                     }
                 }
-            }
-
-            Text {
-                textFormat: Text.PlainText
-                id: expandedPercent
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: view.shell.battery === "" ? "—" : view.shell.battery + "%"
-                color: view.shell.themeOnSurface
-                font.family: view.shell.uiFont
-                font.pixelSize: 22
-                font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
-            }
-        }
-
-        Column {
-            width: parent.width
-            spacing: 7
-
-            Item {
-                width: parent.width
-                height: 14
-                Text {
-                    textFormat: Text.PlainText
-                    anchors.left: parent.left
-                    text: "Batería"
-                    color: view.shell.themeOnSurfaceVariant
-                    font.family: view.shell.uiFont
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    anchors.right: parent.right
-                    text: {
-                        const level = Number(view.shell.battery)
-                        if (view.shell.battery === "" || !Number.isFinite(level))
-                            return "Sin datos"
-                        return level >= 80 ? "Carga alta" : level >= 35 ? "Carga media" : level >= 15 ? "Carga baja" : "Cargar pronto"
-                    }
-                    color: view.shell.batteryColor()
-                    font.family: view.shell.uiFont
-                    font.pixelSize: 11
-                    font.weight: Font.DemiBold
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 8
-                radius: 4
-                antialiasing: true
-                color: Qt.rgba(view.shell.themeOnSurface.r, view.shell.themeOnSurface.g, view.shell.themeOnSurface.b, 0.10)
-                Rectangle {
-                    width: view.shell.battery === "" ? 0
-                        : Math.max(parent.height, parent.width * Math.max(0, Math.min(100, Number(view.shell.battery) || 0)) / 100)
-                    height: parent.height
-                    radius: parent.radius
-                    antialiasing: true
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: Qt.darker(view.shell.batteryColor(), 1.12) }
-                        GradientStop { position: 1.0; color: Qt.lighter(view.shell.batteryColor(), 1.1) }
-                    }
-                    Behavior on width { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                NoteText {
+                    shell: view.shell
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    font.pixelSize: Tokens.text.caption
+                    text: !view.buds.detailed ? "Batería" : piece.modelData === "left" ? "Izquierdo" : piece.modelData === "right" ? "Derecho"
+                        : piece.entry.level < 0 ? "Caja · ábrela para verla" : "Caja" + (piece.ago !== "" ? " · " + piece.ago : "")
                 }
             }
         }
+    }
+
+    // ── Noise ───────────────────────────────────────────────────────────────
+    SegmentedControl {
+        shell: view.shell
+        visible: view.buds.noiseSupported
+        x: Tokens.space.panel
+        width: parent.width - 2 * x
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Tokens.space.panel
+        transform: Rise { shell: view.shell; step: 3 }
+        enabled: value !== ""
+        options: [{ key: "cancel", label: "Cancelación" }, { key: "off", label: "Normal" }, { key: "ambient", label: "Ambiente" }]
+        value: view.buds.noise
+        onPicked: key => view.buds.setNoise(key)
     }
 }

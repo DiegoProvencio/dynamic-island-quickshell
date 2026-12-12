@@ -1,35 +1,55 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
+import "tokens.js" as Tokens
 
+// The countdown; with the pointer on it the pill widens and its buttons join
+// in. The rest of the pill opens the control centre, where the timer lives.
 ModeView {
     id: view
     modeName: "timer"
-    anchors.centerIn: parent
-    width: timerRow.width
-    height: timerRow.height
-    // Dimmed while paused.
-    opacity: activeContent ? (view.shell.timerPaused ? 0.55 : 1) : 0
 
+    TimerReadout {
+        id: readout
+        shell: view.shell
+        anchors.verticalCenter: parent.verticalCenter
+        // Centred until the buttons come.
+        x: view.shell.timerPillOpen ? 18 : (view.width - width) / 2
+        Behavior on x { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+    }
     Row {
-        id: timerRow
-        spacing: 10
-        LevelRing {
+        anchors.right: parent.right
+        anchors.rightMargin: 9
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+        enabled: view.shell.timerPillOpen
+        opacity: view.shell.timerPillOpen ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
+
+        Chip {
+            shell: view.shell
             anchors.verticalCenter: parent.verticalCenter
-            width: 22; height: 22
-            thickness: 3
-            value: view.shell.timerFraction
-            color: view.shell.toneFor("#ff9f0a")
+            height: 26
+            text: "+5"
+            label: "Añadir cinco minutos"
+            onClicked: view.shell.extendTimer(300)
         }
-        Text {
-            textFormat: Text.PlainText
+        IslandButton {
             anchors.verticalCenter: parent.verticalCenter
-            text: view.shell.formatTime(view.shell.timerSeconds)
-            color: view.shell.toneFor("#ff9f0a")
-            font.family: view.shell.uiFont
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
-            font.features: { "tnum": 1 }
+            width: 30; height: 30
+            icon: view.shell.timerPaused ? "play" : "pause"
+            iconSize: 17
+            label: view.shell.timerPaused ? "Reanudar el temporizador" : "Pausar el temporizador"
+            foreground: view.shell.themeOnSurface
+            onClicked: view.shell.toggleTimer()
+        }
+        IslandButton {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 30; height: 30
+            icon: "close"
+            iconSize: 16
+            label: "Cancelar el temporizador"
+            foreground: view.shell.themeOnSurface
+            onClicked: view.shell.cancelTimer()
         }
     }
 }
