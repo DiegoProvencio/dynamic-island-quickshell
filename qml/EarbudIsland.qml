@@ -586,6 +586,13 @@ Scope {
             shown = true
     }
 
+    // Called for while it was still leaving: it turns round where it is.
+    function turnBack() {
+        turnBackFade.restart()
+        morph.go([[card, "y", restY]], Tokens.spring.open)
+        startMorph(Tokens.spring.open)
+    }
+
     function playEntrance() {
         island.disconnectEffect.reset()
         exitAnimation.stop()
@@ -1678,15 +1685,19 @@ Scope {
     onShownChanged: {
         if (shown) {
             idleSuppressed = false
+            const leaving = exitAnimation.running && card.opacity > 0
             exitAnimation.stop()
             if (reviving)
                 playRevival()
+            else if (leaving && !disconnecting)
+                turnBack()
             else
                 playEntrance()
         } else {
             if (disconnecting)
                 return
             entranceAnimation.stop()
+            turnBackFade.stop()
             stopMorph()
             exitAnimation.restart()
             trackSwipeAnimation.stop()
@@ -1991,6 +2002,12 @@ Scope {
                 root.applyCardGeometry()   // and so may the view: settle on its size
             }
         }
+    }
+
+    ParallelAnimation {
+        id: turnBackFade
+        NumberAnimation { target: card; property: "opacity"; to: 1; duration: Tokens.time.base }
+        NumberAnimation { target: root; property: "detailsBaseOpacity"; to: 1; duration: Tokens.time.base }
     }
 
     SequentialAnimation {
