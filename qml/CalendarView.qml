@@ -76,7 +76,6 @@ Item {
         y: 0
         width: calendar.shell.agenda.configured ? 272 : parent.width
         height: parent.height
-        enabled: !calendar.shell.agenda.configured
         property real accumulated: 0
         onWheel: (wheel) => {
             accumulated += wheel.angleDelta.y
