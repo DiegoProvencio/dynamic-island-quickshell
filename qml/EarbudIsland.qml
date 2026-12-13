@@ -1418,9 +1418,17 @@ Scope {
         shown = false
     }
 
+    // One line of CAVA, 60 times a second: a level per bar, each with its ";".
+    property string spectrumFrame: ""
     function updateSpectrum(frame) {
-        const values = frame.trim().split(";").filter(value => value.length > 0).map(value => Number(value))
-        cavaLevels = values
+        // In silence they are all the same.
+        if (frame === spectrumFrame && cavaLevels.length > 0)
+            return
+        spectrumFrame = frame
+        const levels = frame.split(";")
+        if (levels[levels.length - 1].trim() === "")
+            levels.pop()
+        cavaLevels = levels
     }
 
     // Charge of the earbuds, -1 when unknown.
