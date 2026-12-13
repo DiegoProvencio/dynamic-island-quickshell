@@ -1,0 +1,181 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import "tokens.js" as Tokens
+import "logic.js" as Logic
+
+// The right column of the calendar with Google Calendar: the agenda, and in
+// its place an event or the account (shell.calendarPage). What is known stays
+// in sight whatever happens to the account; what is wrong goes above it.
+Item {
+    id: pane
+
+    required property var shell
+    // The day picked in the month.
+    required property string day
+    required property var tints
+    readonly property var agenda: shell.agenda
+    readonly property string page: shell.calendarPage
+    readonly property bool loaded: agenda.covers !== null
+    // The event open: it stays as it was if a sync takes it away meanwhile.
+    property var event: null
+
+    readonly property var notice: Logic.calendarNotice(agenda.account, agenda.signingIn, loaded, agenda.calendars, shell.tr)
+    readonly property bool syncing: agenda.task === "sync"
+    // The line under the title, for what needs nobody.
+    readonly property string caption: {
+        if (syncing && loaded)
+            return shell.tr("Syncing…")
+        if (agenda.state !== "offline" || !loaded || notice)
+            return ""
+        const ago = Logic.formatAgo((shell.now.getTime() - agenda.syncedAt) / 1000, shell.tr)
+        return ago !== "" ? shell.tr("Offline · %1", ago) : shell.tr("Offline")
+    }
+
+    function act(action) {
+        if (action === "login")
+            agenda.login()
+        else if (action === "sync" || action === "unlock")
+            agenda.unlock()
+    }
+
+    Item {
+        id: head
+        y: 18
+        width: parent.width
+        height: 32
+
+        IslandButton {
+            id: back
+            x: -8
+            visible: pane.page !== ""
+            icon: "chevronLeft"
+            iconSize: 17
+            label: pane.shell.tr("Back to the agenda")
+            foreground: pane.shell.themeOnSurface
+            onClicked: pane.shell.calendarPage = ""
+        }
+        Column {
+            anchors.left: pane.page !== "" ? back.right : parent.left
+            anchors.leftMargin: pane.page !== "" ? 2 : 5
+            anchors.right: buttons.left
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            Text {
+                textFormat: Text.PlainText
+                width: parent.width
+                text: pane.page === "event" ? pane.shell.tr("Event") : pane.page === "account" ? "Google Calendar" : pane.shell.tr("Agenda")
+                color: pane.shell.themeOnSurface
+                font.family: pane.shell.uiFont
+                font.pixelSize: Tokens.text.title
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+            }
+            NoteText {
+                shell: pane.shell
+                width: parent.width
+                visible: text !== "" && pane.page === ""
+                text: pane.caption
+                font.pixelSize: Tokens.text.caption
+                elide: Text.ElideRight
+            }
+        }
+        Row {
+            id: buttons
+            anchors.right: parent.right
+            spacing: 2
+            IslandButton {
+                icon: "calendar"
+                iconSize: 17
+                active: pane.page === "account"
+                label: pane.shell.tr("Google Calendar account")
+                foreground: pane.shell.themeOnSurface
+                onClicked: pane.shell.calendarPage = pane.page === "account" ? "" : "account"
+            }
+            IslandButton {
+                icon: "sliders"
+                iconSize: 18
+                label: pane.shell.tr("Control centre")
+                foreground: pane.shell.themeOnSurface
+                onClicked: pane.shell.openPanel("control")
+            }
+        }
+    }
+
+    Item {
+        id: body
+        y: 58
+        width: parent.width
+        height: parent.height - y
+
+        // Kept behind an event, so going back finds it where it was.
+        Item {
+            anchors.fill: parent
+            visible: pane.page === ""
+
+            AgendaNotice {
+                id: strip
+                width: parent.width
+                visible: pane.loaded && pane.notice !== null
+                shell: pane.shell
+                notice: pane.notice
+                enabled: !pane.syncing
+                onClicked: pane.act(pane.notice.action)
+            }
+            AgendaList {
+                anchors.top: strip.visible ? strip.bottom : parent.top
+                anchors.topMargin: strip.visible ? 8 : 0
+                anchors.bottom: parent.bottom
+                width: parent.width
+                visible: pane.loaded
+                shell: pane.shell
+                day: pane.day
+                tints: pane.tints
+                onOpened: entry => {
+                    pane.event = entry.event
+                    pane.shell.calendarPage = "event"
+                }
+            }
+            Column {
+                anchors.centerIn: parent
+                // In the middle of the column, header and all.
+                anchors.verticalCenterOffset: -16
+                width: parent.width
+                spacing: 12
+                visible: !pane.loaded
+                NoteText {
+                    shell: pane.shell
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: pane.syncing ? pane.shell.tr("Syncing…") : pane.notice?.text ?? ""
+                }
+                Chip {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    shell: pane.shell
+                    visible: !pane.syncing && (pane.notice?.action ?? "") !== ""
+                    accented: !pane.agenda.signingIn
+                    text: pane.notice?.label ?? ""
+                    onClicked: pane.act(pane.notice.action)
+                }
+            }
+        }
+        Loader {
+            anchors.fill: parent
+            active: pane.page === "event" && pane.event !== null
+            sourceComponent: EventDetail {
+                shell: pane.shell
+                event: pane.event
+                tint: pane.tints[pane.event?.color] ?? pane.shell.themeOnSurface
+            }
+        }
+        Loader {
+            anchors.fill: parent
+            active: pane.page === "account"
+            sourceComponent: AgendaAccount {
+                shell: pane.shell
+                tints: pane.tints
+            }
+        }
+    }
+}

@@ -9,4 +9,5 @@ if ! runner=$("$root/tests/qt-tool.sh" qmltestrunner); then
 fi
 
 cd -- "$root"
-QT_QPA_PLATFORM=offscreen "$runner" -input tests/qml
+# Quickshell's own types only exist inside it: the controllers get stand-ins.
+QT_QPA_PLATFORM=offscreen "$runner" -import tests/qml/mocks -input tests/qml

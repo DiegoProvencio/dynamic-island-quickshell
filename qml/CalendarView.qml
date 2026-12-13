@@ -12,6 +12,14 @@ Item {
     id: calendar
 
     required property var shell
+    property string selected: Logic.dayKey(shell.now)
+    property var tints: {
+        const out = ({})
+        for (const c of shell.agenda.calendars)
+            out[c.color] = shell.toneFor(c.color)
+        return out
+    }
+    onVisibleChanged: if (visible) { selected = Logic.dayKey(shell.now); shell.calendarPage = "" }
 
     // The two months on the pages, as offsets from this one, and where the
     // upper page is heading (see Logic.turnPage).
@@ -49,11 +57,26 @@ Item {
         const stays = pages.to === 1 ? lower.layout.rows : upper.layout.rows
         return turn.running && !clear ? Math.max(upper.layout.rows, lower.layout.rows) : stays
     }
-    onRowsChanged: shell.calendarRows = rows
-    Component.onCompleted: shell.calendarRows = rows
+    onRowsChanged: if (!shell.agenda.configured) shell.calendarRows = rows
+    Component.onCompleted: if (!shell.agenda.configured) shell.calendarRows = rows
+
+    AgendaPane {
+        visible: calendar.shell.agenda.configured
+        x: 296
+        y: 0
+        width: 244
+        height: 312
+        shell: calendar.shell
+        day: calendar.selected
+        tints: calendar.tints
+    }
 
     MouseArea {
-        anchors.fill: parent
+        x: 0
+        y: 0
+        width: calendar.shell.agenda.configured ? 272 : parent.width
+        height: parent.height
+        enabled: !calendar.shell.agenda.configured
         property real accumulated: 0
         onWheel: (wheel) => {
             accumulated += wheel.angleDelta.y
@@ -67,8 +90,8 @@ Item {
     Item {
         id: hinge
         x: Tokens.space.panel
-        y: 18
-        width: parent.width - 2 * x
+        y: calendar.shell.agenda.configured ? 16 : 18
+        width: calendar.shell.agenda.configured ? 252 : parent.width - 2 * x
         height: parent.height - y
         transform: Rise { shell: calendar.shell; step: 1 }
 
@@ -93,6 +116,9 @@ Item {
                 y: -hinge.edge
                 width: parent.width
                 first: calendar.monthAt(calendar.pages.lower)
+                selected: calendar.selected
+                tints: calendar.tints
+                onPicked: (key, offset) => { calendar.selected = key; if (calendar.shell.agenda.configured && offset !== calendar.monthOffset) calendar.go(offset) }
             }
         }
 
@@ -129,13 +155,15 @@ Item {
                 shell: calendar.shell
                 width: parent.width
                 first: calendar.monthAt(calendar.pages.upper)
+                selected: calendar.selected
+                tints: calendar.tints
+                onPicked: (key, offset) => { calendar.selected = key; if (calendar.shell.agenda.configured && offset !== calendar.monthOffset) calendar.go(offset) }
             }
         }
     }
 
     Row {
-        anchors.right: parent.right
-        anchors.rightMargin: Tokens.space.panel
+        x: calendar.shell.agenda.configured ? 172 : parent.width - width - Tokens.space.panel
         y: 18
         height: 32
         spacing: 2
@@ -145,11 +173,11 @@ Item {
             height: 26
             text: calendar.shell.tr("Today")
             label: calendar.shell.tr("Back to this month")
-            opacity: calendar.monthOffset !== 0 ? 1 : 0
-            enabled: calendar.monthOffset !== 0
+            opacity: calendar.shell.agenda.configured || calendar.monthOffset !== 0 ? 1 : 0
+            enabled: calendar.monthOffset !== 0 || calendar.selected !== Logic.dayKey(calendar.shell.now)
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
-            onClicked: calendar.go(0)
+            onClicked: { calendar.selected = Logic.dayKey(calendar.shell.now); calendar.go(0) }
         }
         IslandButton {
             icon: "chevronLeft"; label: calendar.shell.tr("Previous month")
@@ -162,6 +190,7 @@ Item {
             onClicked: calendar.go(calendar.monthOffset + 1)
         }
         IslandButton {
+            visible: !calendar.shell.agenda.configured
             icon: "sliders"; iconSize: 18
             label: calendar.shell.tr("Control centre")
             foreground: calendar.shell.themeOnSurface

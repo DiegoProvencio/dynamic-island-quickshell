@@ -77,10 +77,10 @@ Scope {
         : config.firstDayOfWeek === "monday" ? 1 : Qt.locale().firstDayOfWeek % 7
 
     // ── Controllers ─────────────────────────────────────────────────────────
-    // The non-visual logic lives in seven controllers, each owning one area
+    // The non-visual logic lives in eight controllers, each owning one area
     // (the header of each file says what): colours, workspaces, what the OSD
-    // reacts to, the countdown, the media player, the system's switches and
-    // the earbuds' own report.
+    // reacts to, the countdown, the media player, the system's switches, the
+    // earbuds' own report and Google Calendar.
     // This file keeps the state machine (which
     // view shows), the card's geometry and animations, the IPC and the window.
     // After each controller, its state and actions are forwarded under their
@@ -243,6 +243,16 @@ Scope {
                 root.showNotice(earbuds.kind, critical ? root.tr("Battery almost empty") : root.tr("Low battery"),
                     root.deviceLabel + " · " + root.tr("%1%", level), theme.chargeColorFor(level, false))
         }
+    }
+
+    // Google Calendar, for whoever set it up. The calendar reads it as
+    // `shell.agenda`.
+    readonly property CalendarController agenda: googleCalendar
+    CalendarController {
+        id: googleCalendar
+        tr: root.tr
+        now: root.now
+        open: root.mode === "calendar"
     }
 
     // ── Theme ───────────────────────────────────────────────────────────────
@@ -425,6 +435,7 @@ Scope {
     onControlPageChanged: if (controlPage === "") controlPageHeight = 0
     // Weeks of the month the calendar shows (4 to 6).
     property int calendarRows: 5
+    property string calendarPage: ""
     // One of its pages is turning: seen closer, it is wider than the card.
     property bool pageTurning: false
     // Switching panel (a shortcut, or a button inside one) is a new request:
@@ -858,7 +869,7 @@ Scope {
             device: pill(deviceView.contentWidth, compactHeight),
             notice: pill(noticeAction !== "" ? 344 : 316, 60),
             control: panel(420, controlPage === "" || controlPageHeight === 0 ? controlHeight : Math.min(controlHeight, controlPageHeight)),
-            calendar: panel(380, 96 + 36 * calendarRows),
+            calendar: panel(agenda.configured ? 560 : 380, agenda.configured ? 312 : 96 + 36 * calendarRows),
             overview: panel(overviewColumns * 92 + 28, overviewRows * 92 + 28),
             player: panel(480, 190),
             // Just the header and a note when there are no lyrics to read.
@@ -956,6 +967,8 @@ Scope {
         manualRequested = false
         connectionNotice = false   // otherwise mode stays "device" over the panel
         pinnedOpen = true
+        if (target === "calendar")
+            calendarPage = ""
         if (target !== "control" || panel !== "control")
             controlPage = ""
         panel = target
@@ -992,6 +1005,8 @@ Scope {
     function goBack() {
         if (mode === "control" && controlPage !== "")
             controlPage = ""
+        else if (mode === "calendar" && calendarPage !== "")
+            calendarPage = ""
         else
             closePanel()
     }

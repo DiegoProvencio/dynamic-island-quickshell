@@ -25,6 +25,8 @@ var bubble = { gap: 8, ring: 20, start: 11, end: 14, buttonsEnd: 6 }
 // The earbuds in their panel: each one and their case, to scale, and where the
 // case stands, from the top.
 var earbuds = { bud: 78, box: 94, floor: 181 }
+// Connected calendar: fixed two-column panel and compact agenda rows.
+var agenda = { month: 252, gap: 24, pane: 244, event: 38, heading: 22, note: 30, apart: 5, bar: 3, notice: 38 }
 
 // `out` old content leaves, `handover` the new one waits before entering,
 // `enter` it fades in and `unfold` its rows settle; `quick` hover and colour
