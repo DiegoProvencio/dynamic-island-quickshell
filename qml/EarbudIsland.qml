@@ -189,7 +189,9 @@ Scope {
     MediaController {
         id: media
         suspended: root.disconnecting
-        exact: root.lyricsSynced && root.lyricsOnScreen
+        // Not `lyricsOnScreen`: each change forgets the correction, and a volume
+        // OSD would put the lyrics of a player that publishes late behind.
+        exact: root.lyricsSynced && root.shown
         onTrackUpdated: root.adoptTrack()
         onPositionSampled: root.adoptPosition()
         // The time it was paused does not count as played.
