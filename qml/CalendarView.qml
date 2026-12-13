@@ -22,7 +22,13 @@ Item {
         }
         return out
     }
-    onVisibleChanged: if (visible) { selected = Logic.dayKey(shell.now); shell.calendarPage = "" }
+    // Today until a day is picked, also past midnight with the panel open.
+    function pickToday() { selected = Qt.binding(() => Logic.dayKey(shell.now)) }
+    onVisibleChanged: {
+        shell.calendarPage = ""
+        if (visible)
+            pickToday()
+    }
 
     // The two months on the pages, as offsets from this one, and where the
     // upper page is heading (see Logic.turnPage).
@@ -181,7 +187,7 @@ Item {
             opacity: enabled ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
-            onClicked: { calendar.selected = Logic.dayKey(calendar.shell.now); calendar.go(0) }
+            onClicked: { calendar.pickToday(); calendar.go(0) }
         }
         IslandButton {
             icon: "chevronLeft"; label: calendar.shell.tr("Previous month")

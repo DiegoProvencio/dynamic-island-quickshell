@@ -24,6 +24,14 @@ TestCase {
         same(Logic.timerPillSpan(280, 180, 160, 100, 8), { x: 180, width: 92 })
     }
 
+    function test_calendar_notice_offline() {
+        const tr = text => text
+        const account = { state: "offline", configured: true }
+        // What is kept stays with no strip over it; with nothing kept, it says why.
+        compare(Logic.calendarNotice(account, false, true, [], tr), null)
+        compare(Logic.calendarNotice(account, false, false, [], tr).action, "sync")
+    }
+
     function test_calendar_lightness() {
         compare(Logic.calendarLightness(0.28, true), 0.5)
         compare(Logic.calendarLightness(0.6, true), 0.6)

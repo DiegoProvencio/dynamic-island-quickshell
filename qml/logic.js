@@ -782,7 +782,7 @@ function calendarNotice(account, signingIn, loaded, calendars, tr) {
     if (account.state === "locked") return { text: tr("Keyring is locked"), action: "unlock", label: tr("Unlock") }
     if (account.state === "expired") return { text: tr("Sign in again to continue"), action: "login", label: tr("Sign in") }
     if (account.state === "signedout") return { text: tr("Sign in to Google Calendar"), action: "login", label: tr("Sign in") }
-    if (account.state === "offline") return null
+    if (account.state === "offline") return loaded ? null : { text: tr("Offline"), action: "sync", label: tr("Sync now") }
     if (account.state === "error") {
         const text = account.reason === "apidisabled" ? tr("Enable the Google Calendar API")
             : account.reason === "scope" ? tr("Calendar access is missing")

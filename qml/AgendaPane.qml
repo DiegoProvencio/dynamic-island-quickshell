@@ -17,8 +17,18 @@ Item {
     readonly property var agenda: shell.agenda
     readonly property string page: shell.calendarPage
     readonly property bool loaded: agenda.covers !== null
-    // The event open: it stays as it was if a sync takes it away meanwhile.
+    // The event open: a sync brings it up to date, but if it takes it away it
+    // stays as it was. With the account gone there is nothing to stay for.
     property var event: null
+    readonly property var events: agenda.events
+    onEventsChanged: Qt.callLater(followEvent)   // `loaded` may not have followed yet
+    function followEvent() {
+        if (event === null)
+            return
+        event = events.find(entry => entry.id === event.id && entry.calendar === event.calendar) ?? (loaded ? event : null)
+        if (event === null && page === "event")
+            shell.calendarPage = ""
+    }
 
     readonly property var notice: Logic.calendarNotice(agenda.account, agenda.signingIn, loaded, agenda.calendars, shell.tr)
     readonly property bool syncing: agenda.task === "sync"

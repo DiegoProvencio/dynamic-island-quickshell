@@ -26,7 +26,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - (missing.visible ? missing.width + 8 : 0)
         // The main one is named after the account's address: not kept.
-        text: entry.calendar?.name || entry.shell.tr("Main calendar")
+        text: entry.calendar ? entry.calendar.name || entry.shell.tr("Main calendar") : ""
         elide: Text.ElideRight
         maximumLineCount: 1
     }
