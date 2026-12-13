@@ -1072,6 +1072,7 @@ Scope {
     // finds another view under the pointer: it is not for it. The same goes for
     // the button that cancels the timer.
     property double strayClickAt: 0
+    function strayClick() { return Date.now() - strayClickAt < 400 }
     function runNoticeAction() {
         strayClickAt = Date.now()
         if (noticeAction === "snooze")
@@ -1087,7 +1088,7 @@ Scope {
 
     // Left click on the compact island.
     function primaryAction() {
-        if (Date.now() - strayClickAt < 400)
+        if (strayClick())
             return
         if (mode === "notice")
             dismissNotice()

@@ -18,10 +18,13 @@ Item {
         glide.stop()
         if (Math.abs(target - shownValue) * Math.PI * width < 1)
             shownValue = target
-        else
+        else {
+            // Not a binding: it would still hold the last target here.
+            glide.to = target
             glide.start()
+        }
     }
-    NumberAnimation { id: glide; target: ring; property: "shownValue"; to: ring.target; duration: 180; easing.type: Easing.OutCubic }
+    NumberAnimation { id: glide; target: ring; property: "shownValue"; duration: 180; easing.type: Easing.OutCubic }
 
     implicitWidth: 28
     implicitHeight: 28

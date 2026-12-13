@@ -89,7 +89,7 @@ Item {
     Item {
         id: hinge
         x: Tokens.space.panel
-        y: calendar.shell.agenda.configured ? 16 : 18
+        y: 18
         width: calendar.shell.agenda.configured ? 252 : parent.width - 2 * x
         height: parent.height - y
         transform: Rise { shell: calendar.shell; step: 1 }
@@ -172,8 +172,9 @@ Item {
             height: 26
             text: calendar.shell.tr("Today")
             label: calendar.shell.tr("Back to this month")
-            opacity: calendar.shell.agenda.configured || calendar.monthOffset !== 0 ? 1 : 0
-            enabled: calendar.monthOffset !== 0 || calendar.selected !== Logic.dayKey(calendar.shell.now)
+            enabled: calendar.monthOffset !== 0
+                || calendar.shell.agenda.configured && calendar.selected !== Logic.dayKey(calendar.shell.now)
+            opacity: enabled ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
             onClicked: { calendar.selected = Logic.dayKey(calendar.shell.now); calendar.go(0) }

@@ -92,7 +92,8 @@ Item {
             }
             Rectangle {
                 anchors.centerIn: parent
-                width: 33; height: 33; radius: 17
+                width: 30; height: 30; radius: 15
+                antialiasing: true
                 color: "transparent"
                 border.width: 1
                 border.color: sheet.shell.themeOnSurface
@@ -100,7 +101,8 @@ Item {
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - 6
+                // Clear of the disc and the ring, 30 px of the cell's 36.
+                y: parent.height - 2
                 spacing: 2
                 Repeater {
                     model: 3

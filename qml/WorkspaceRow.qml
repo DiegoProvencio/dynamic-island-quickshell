@@ -127,9 +127,14 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 // The workspace under an open special one closes it.
-                onClicked: row.special && slot.current
-                    ? row.shell.toggleSpecial()
-                    : row.shell.focusWorkspace(slot.workspace)
+                onClicked: {
+                    if (row.shell.strayClick())
+                        return
+                    if (row.special && slot.current)
+                        row.shell.toggleSpecial()
+                    else
+                        row.shell.focusWorkspace(slot.workspace)
+                }
             }
 
             Text {
