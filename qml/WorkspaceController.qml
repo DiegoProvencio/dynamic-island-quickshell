@@ -158,9 +158,15 @@ Scope {
         const apps = Logic.groupWorkspaceApps(text)
         if (apps === null)
             return
-        workspaceApps = apps
-        workspaceWindows = Logic.workspaceWindows(text, Hyprland.monitors.values.map(screen => ({ id: screen.id, x: screen.x, y: screen.y,
+        const windows = Logic.workspaceWindows(text, Hyprland.monitors.values.map(screen => ({ id: screen.id, x: screen.x, y: screen.y,
             width: screen.width, height: screen.height, scale: screen.scale || 1, transform: screen.lastIpcObject?.transform ?? 0 })))
+        // The overview opens on what it knew and this comes a moment later:
+        // new objects that say the same would capture every window again.
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+        if (!same(apps, workspaceApps))
+            workspaceApps = apps
+        if (!same(windows, workspaceWindows))
+            workspaceWindows = windows
         workspaceAppsReady = true
     }
 

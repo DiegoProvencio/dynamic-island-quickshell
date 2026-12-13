@@ -105,11 +105,10 @@ Item {
                 y: parent.height - 2
                 spacing: 2
                 Repeater {
-                    model: 3
+                    model: cell.marks.length
                     delegate: Rectangle {
                         required property int index
                         width: 3; height: 3; radius: 2
-                        visible: index < cell.marks.length
                         color: sheet.tints[cell.marks[index]] ?? sheet.shell.themeOnSurface
                         opacity: cell.inMonth ? 1 : 0.28
                     }
