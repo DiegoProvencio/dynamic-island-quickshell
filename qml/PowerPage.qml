@@ -10,7 +10,7 @@ ControlPage {
     id: page
 
     title: page.shell.tr("Power")
-    contentHeight: (battery.visible ? battery.height : 0) + heading.height + modes.height
+    contentHeight: modes.y + modes.height
 
     readonly property color ink: shell.themeOnSurface
 
@@ -72,92 +72,56 @@ ControlPage {
         }
     }
 
+    Item {
+        id: limit
+        readonly property var rule: page.shell.system.chargeLimit
+        visible: rule.supported
+        y: battery.visible ? battery.height : 0
+        width: parent.width
+        height: visible ? 62 : 0
+
+        Column {
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: 2
+            spacing: 1
+            Text {
+                textFormat: Text.PlainText
+                text: page.shell.tr("Stop charging at %1%", limit.rule.end)
+                color: page.ink
+                font.family: page.shell.uiFont
+                font.pixelSize: Tokens.text.body
+                font.weight: Font.DemiBold
+            }
+            NoteText { shell: page.shell; text: page.shell.tr("The battery lasts more years") }
+        }
+        IslandSwitch {
+            shell: page.shell
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: 2
+            label: page.shell.tr("Stop charging at %1%", limit.rule.end)
+            checked: limit.rule.enabled
+            enabled: !page.shell.system.chargeLimitBusy
+            onToggled: page.shell.system.setChargeLimit(!checked)
+        }
+    }
+
     SectionLabel {
         id: heading
         shell: page.shell
-        y: battery.visible ? battery.height : 0
+        y: limit.y + limit.height
         text: page.shell.tr("Power mode")
     }
-    Row {
+    SegmentedControl {
         id: modes
         anchors.top: heading.bottom
         width: parent.width
-        spacing: 10
-        readonly property int count: page.shell.system.hasPerformance ? 3 : 2
-
-        Repeater {
-            model: [
-                { profile: PowerProfile.PowerSaver, icon: "leaf", title: page.shell.tr("Power saver"), caption: page.shell.tr("Lasts longer"), tone: Tokens.tone.green },
-                { profile: PowerProfile.Balanced, icon: "gauge", title: page.shell.tr("Balanced"), caption: page.shell.tr("For every day"), tone: Tokens.tone.blue },
-                { profile: PowerProfile.Performance, icon: "bolt", title: page.shell.tr("Performance"), caption: page.shell.tr("Uses more power"), tone: Tokens.tone.blue }
-            ]
-            delegate: Rectangle {
-                id: mode
-                required property var modelData
-                readonly property bool chosen: page.shell.system.powerProfile === modelData.profile
-                visible: modelData.profile !== PowerProfile.Performance || page.shell.system.hasPerformance
-                width: (modes.width - modes.spacing * (modes.count - 1)) / modes.count
-                height: 106
-                radius: Tokens.radius.tile
-                antialiasing: true
-                color: Qt.rgba(page.ink.r, page.ink.g, page.ink.b, mouse.pressed ? 0.16 : chosen || mouse.containsMouse ? 0.12 : 0.06)
-                scale: mouse.pressed ? 0.975 : 1
-                Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
-                Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
-
-                Accessible.role: Accessible.RadioButton
-                Accessible.name: modelData.title + ", " + modelData.caption
-                Accessible.checked: chosen
-                Accessible.onPressAction: page.shell.system.setPowerProfile(mode.modelData.profile)
-
-                Rectangle {
-                    x: 11; y: 11
-                    width: 38; height: 38; radius: 19
-                    antialiasing: true
-                    color: mode.chosen ? page.shell.toneFor(mode.modelData.tone) : Qt.rgba(page.ink.r, page.ink.g, page.ink.b, 0.1)
-                    Behavior on color { ColorAnimation { duration: Tokens.time.base } }
-                    IslandIcon {
-                        anchors.centerIn: parent
-                        name: mode.modelData.icon
-                        size: 19
-                        color: mode.chosen ? (page.shell.tideTheme ? "white" : page.shell.themeSurfaceLow) : page.ink
-                    }
-                }
-                Column {
-                    x: 12
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 11
-                    width: parent.width - 2 * x
-                    spacing: 1
-                    Text {
-                        textFormat: Text.PlainText
-                        width: parent.width
-                        text: mode.modelData.title
-                        color: page.ink
-                        font.family: page.shell.uiFont
-                        font.pixelSize: Tokens.text.body
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        width: parent.width
-                        text: mode.modelData.caption
-                        color: page.shell.themeOnSurfaceVariant
-                        font.family: page.shell.uiFont
-                        font.pixelSize: Tokens.text.caption
-                        font.weight: Font.Medium
-                        elide: Text.ElideRight
-                    }
-                }
-                MouseArea {
-                    id: mouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: page.shell.system.setPowerProfile(mode.modelData.profile)
-                }
-            }
-        }
+        shell: page.shell
+        options: [{ key: "saver", label: page.shell.tr("Power saver") }, { key: "balanced", label: page.shell.tr("Balanced") }]
+            .concat(page.shell.system.hasPerformance ? [{ key: "performance", label: page.shell.tr("Performance") }] : [])
+        value: page.shell.system.powerSaver ? "saver" : page.shell.system.performance ? "performance" : "balanced"
+        onPicked: key => page.shell.system.setPowerProfile(key === "saver" ? PowerProfile.PowerSaver
+            : key === "performance" ? PowerProfile.Performance : PowerProfile.Balanced)
     }
 }

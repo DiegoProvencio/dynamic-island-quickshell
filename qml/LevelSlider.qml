@@ -43,12 +43,13 @@ Item {
 
     Rectangle {
         height: parent.height
-        width: height + (parent.width - height) * slider.position
+        // It fills up as the control centre opens.
+        width: height + (parent.width - height) * slider.position * slider.shell.unfold
         radius: height / 2
         antialiasing: true
         color: slider.fillColor
         opacity: slider.dimmed ? 0.45 : 0.94
-        Behavior on width { enabled: !mouse.pressed; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+        Behavior on width { enabled: !mouse.pressed && slider.shell.unfold === 1; NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
     }
 

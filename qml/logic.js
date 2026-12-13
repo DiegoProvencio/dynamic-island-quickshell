@@ -6,11 +6,16 @@
 // The timer's pill, to the left of the card: `slot` is its width plus the gap.
 // After the katana cut the card is born small; meanwhile the pill keeps to the
 // edge of the one that was cut (`heldWidth`), or it would jump.
-function timerPillSpan(cardX, cardWidth, heldWidth, slot, gap) {
+function timerPillSpan(cardX, cardWidth, heldWidth, slot, gap, height) {
     const room = Math.max(0, slot)
     const edge = cardX + cardWidth / 2 - Math.max(cardWidth, heldWidth) / 2
-    return { x: edge - room, width: Math.max(0, room - gap) }
+    // As it comes out (or goes back) it still touches the card.
+    return { x: edge - room, width: room - gap * Math.min(1, room / (height + gap)) }
 }
+
+// A place in a short line: what comes before its address ("Dentist, 5 High
+// Street" → "Dentist").
+function shortPlace(place) { return String(place || "").split(",")[0].trim() }
 
 // Whether a new brightness is worth announcing: not when the screen dims with
 // nobody there (`idle`), nor when it then goes back to where it was.
@@ -143,6 +148,56 @@ function groupWorkspaceApps(text) {
             list.push({ name: name, count: 1, appId: String(client["class"] || client.initialClass || "") })
     }
     return apps
+}
+
+// Where each window is on its screen, for the overview: { workspace: [{ address,
+// appId, x, y, width, height }] } in fractions of the screen, the topmost
+// last. `clients` is `hyprctl clients -j`, whose sizes are the layout's, and
+// `screens` [{ id, x, y, width, height, scale, transform }] with the size of
+// the panel itself.
+function workspaceWindows(clients, screens) {
+    let rows
+    try {
+        rows = JSON.parse(clients)
+    } catch (error) {
+        return {}
+    }
+    const result = {}
+    // Tiled windows stay under the floating ones, and these under a full screen.
+    const layer = row => row.fullscreen > 0 ? 2 : row.floating ? 1 : 0
+    const list = (Array.isArray(rows) ? rows : []).filter(row => row?.workspace?.id > 0 && row.mapped !== false && row.hidden !== true)
+        .sort((a, b) => layer(a) - layer(b) || b.focusHistoryID - a.focusHistoryID)
+    for (const row of list) {
+        const screen = screens.find(entry => entry.id === row.monitor)
+        if (!screen || !Array.isArray(row.at) || !Array.isArray(row.size))
+            continue
+        const turned = screen.transform % 2 === 1
+        const width = (turned ? screen.height : screen.width) / screen.scale
+        const height = (turned ? screen.width : screen.height) / screen.scale
+        const left = Math.max(0, (row.at[0] - screen.x) / width)
+        const top = Math.max(0, (row.at[1] - screen.y) / height)
+        const right = Math.min(1, (row.at[0] + row.size[0] - screen.x) / width)
+        const bottom = Math.min(1, (row.at[1] + row.size[1] - screen.y) / height)
+        if (!(right > left && bottom > top))
+            continue
+        const entry = { address: String(row.address).replace(/^0x/, ""), appId: String(row["class"] || row.initialClass || ""),
+            x: left, y: top, width: right - left, height: bottom - top }
+        result[row.workspace.id] = (result[row.workspace.id] ?? []).concat([entry])
+    }
+    return result
+}
+
+// The battery among UPower's devices (the answer of EnumerateDevices), "" for
+// none. Not those of a mouse or some headphones.
+function upowerBattery(text) {
+    return String(text).match(/"(\/org\/freedesktop\/UPower\/devices\/battery_[A-Za-z0-9_]+)"/)?.[1] ?? ""
+}
+// `busctl get-property` of its ChargeThresholdSupported, ChargeThresholdEnabled
+// and ChargeEndThreshold, one to a line.
+function parseChargeLimit(text) {
+    const [supported, enabled, end] = String(text).trim().split("\n")
+    const limit = Number(String(end ?? "").split(" ")[1])
+    return { supported: supported === "b true" && limit > 0 && limit < 100, enabled: enabled === "b true", end: limit || 0 }
 }
 
 // How a workspace is named: "numbers", "kanji", "dots" or a list of labels.
@@ -769,6 +824,18 @@ function agendaRows(index, covers, calendars, selected, max, shell, tints, opene
 // any theme, with the lightness that reads over a dark or a light surface.
 function calendarLightness(lightness, onDark) {
     return onDark ? Math.max(0.5, lightness) : Math.min(0.45, lightness)
+}
+
+// The events about to start that have not been told yet (`told`, their keys):
+// [{ event, key, minutes }], the first to start first. The key has the start
+// in it, so one that is moved is told again. A computer that wakes up late
+// tells of it with the minutes that are left.
+function calendarNotices(events, now, minutes, told) {
+    const key = event => event.calendar + "/" + event.id + "@" + event.start
+    return events.filter(event => !event.allDay && event.start > now && event.start - now <= minutes * 60000
+            && !told.includes(key(event)))
+        .sort((a, b) => a.start - b.start)
+        .map(event => ({ event: event, key: key(event), minutes: Math.ceil((event.start - now) / 60000) }))
 }
 
 function calendarLink(url) {

@@ -64,6 +64,15 @@ Scope {
             workspace?.toplevels.values.some(window => window.wayland?.fullscreen === true) ?? false)
     }
 
+    // Width over height of this screen as it is seen, for the overview.
+    readonly property real screenRatio: {
+        const monitor = Hyprland.monitors.values.find(entry => entry.name === screenName)
+        if (!monitor || !(monitor.width > 0 && monitor.height > 0))
+            return 16 / 9
+        const ratio = monitor.width / monitor.height
+        return (monitor.lastIpcObject?.transform ?? 0) % 2 === 1 ? 1 / ratio : ratio
+    }
+
     // ── Bar mode ────────────────────────────────────────────────────────────
     // Vertical centre of the top bar (Waybar or another) in the compositor's
     // pixels, read from Hyprland's layer list; a usual bar's until then.
@@ -76,6 +85,8 @@ Scope {
     // open, whenever a window opens, closes or moves.
     property var workspaceApps: ({})
     property bool workspaceAppsReady: false
+    // Where each window is (Logic.workspaceWindows).
+    property var workspaceWindows: ({})
 
     onBarModeChanged: if (barMode && available) barProbe.running = true
     onOverviewOpenChanged: if (overviewOpen && available) clientsProbe.running = true
@@ -148,6 +159,8 @@ Scope {
         if (apps === null)
             return
         workspaceApps = apps
+        workspaceWindows = Logic.workspaceWindows(text, Hyprland.monitors.values.map(screen => ({ id: screen.id, x: screen.x, y: screen.y,
+            width: screen.width, height: screen.height, scale: screen.scale || 1, transform: screen.lastIpcObject?.transform ?? 0 })))
         workspaceAppsReady = true
     }
 

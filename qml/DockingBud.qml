@@ -54,8 +54,10 @@ Item {
         NumberAnimation { id: trip; target: bud; property: "docked"; duration: 900 }
     }
 
-    // Below the rim the case hides it.
+    // Below the rim the case hides it. Between the pill and here it is its
+    // TravellingBud that is seen, if it is out.
     Item {
+        visible: bud.stowed || !bud.shell.budsFlying
         x: -bud.box.x
         y: -bud.box.y
         width: bud.box.parent.width

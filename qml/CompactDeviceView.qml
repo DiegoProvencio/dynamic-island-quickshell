@@ -21,7 +21,7 @@ ModeView {
     readonly property real textX: Tokens.pill.art + shell.musicCoverSize + Tokens.pill.gap
     // The pill is as wide as this (see shell.viewSizes).
     readonly property real contentWidth: textX + label.width + (open ? 8 + Math.ceil(detail.implicitWidth) : 0)
-        + (charge.text !== "" ? 12 + Math.ceil(charge.implicitWidth) : 0) + Tokens.pill.text
+        + (charge.text !== "" ? 12 + Math.ceil(charge.implicitWidth) : 0) + Tokens.pill.text + shell.dotRoom
     readonly property real labelWidth: label.width
     // 0 to 1 as it arrives.
     property real arrival: 1
@@ -40,39 +40,23 @@ ModeView {
         ScriptAction {
             script: {
                 view.arrival = 0
-                glint.strength = 0
-                glint.middle = 20
+                glint.run()
             }
         }
         PauseAnimation { duration: Tokens.time.handover }
-        ParallelAnimation {
-            NumberAnimation { target: view; property: "arrival"; to: 1; duration: 760; easing.type: Easing.OutCubic }
-            SequentialAnimation {
-                PauseAnimation { duration: 230 }
-                ParallelAnimation {
-                    NumberAnimation { target: glint; property: "middle"; to: view.width + 40; duration: 640; easing.type: Easing.InOutSine }
-                    SequentialAnimation {
-                        NumberAnimation { target: glint; property: "strength"; to: 0.62; duration: 150 }
-                        PauseAnimation { duration: 190 }
-                        NumberAnimation { target: glint; property: "strength"; to: 0; duration: 300; easing.type: Easing.InQuad }
-                    }
-                }
-            }
-        }
+        NumberAnimation { target: view; property: "arrival"; to: 1; duration: 760; easing.type: Easing.OutCubic }
     }
-    Glint {
+    PassingGlint {
         id: glint
         anchors.fill: parent
         radius: height / 2
         tint: view.shell.themePrimary
-        spread: 15
-        tail: 5
     }
 
     ChargeRing {
         id: ring
         shell: view.shell
-        icon: view.buds.kind === "speaker" ? "speaker" : "headphones"
+        icon: view.buds.kind
         width: view.shell.musicCoverSize
         anchors.verticalCenter: parent.verticalCenter
         x: view.parting ? (view.width - width) / 2 : Tokens.pill.art + view.edge
@@ -80,6 +64,8 @@ ModeView {
         first: view.buds.left
         second: view.buds.right
         filled: view.visible ? view.arrival : 0
+        // On their way to the panel or back its halves are the earbuds.
+        bare: view.shell.budsFlying
         scale: view.parting ? 1.12 : 0.7 + 0.3 * view.arrival
         // Its cut in line with the blade's (DisconnectEffect.lean).
         rotation: view.parting ? view.shell.bladeTilt : 0
@@ -128,7 +114,7 @@ ModeView {
         Text {
             id: charge
             textFormat: Text.PlainText
-            x: view.width - view.edge - Tokens.pill.text - width
+            x: view.width - view.edge - Tokens.pill.text - view.shell.dotRoom - width
             anchors.verticalCenter: parent.verticalCenter
             text: view.buds.lowest < 0 ? "" : view.shell.tr("%1%", view.buds.lowest)
             color: view.buds.lowest >= 35 ? view.shell.themeOnSurface : view.shell.chargeColorFor(view.buds.lowest, false)

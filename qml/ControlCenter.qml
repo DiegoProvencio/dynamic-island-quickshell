@@ -20,7 +20,7 @@ Item {
     onPageChanged: if (page !== "") shownPage = page
     // 0: main page, 1: `shownPage`.
     property real depth: page !== "" ? 1 : 0
-    Behavior on depth { NumberAnimation { duration: Tokens.time.out + Tokens.time.enter; easing.type: Easing.InOutSine } }
+    Behavior on depth { NumberAnimation { duration: Tokens.time.out + Tokens.time.enter; easing.type: Easing.OutSine } }
     // One leaves before the other can be read, both sliding the same way
     // and no further than the margin, where the card would cut them.
     readonly property real gone: Math.min(1, depth / 0.46)
@@ -36,12 +36,13 @@ Item {
         // Not before it has arrived: the second click of a double one would
         // land on a row that was not there for the first.
         enabled: center.page !== "" && center.depth === 1
-        sourceComponent: ({ wifi: wifiPage, bluetooth: bluetoothPage, audio: audioPage, power: powerPage })[center.shownPage] ?? null
+        sourceComponent: ({ wifi: wifiPage, bluetooth: bluetoothPage, audio: audioPage, power: powerPage, privacy: privacyPage })[center.shownPage] ?? null
     }
     Component { id: wifiPage; WifiPage { shell: center.shell } }
     Component { id: bluetoothPage; BluetoothPage { shell: center.shell } }
     Component { id: audioPage; AudioPage { shell: center.shell } }
     Component { id: powerPage; PowerPage { shell: center.shell } }
+    Component { id: privacyPage; PrivacyPage { shell: center.shell } }
 
     Item {
         id: main
@@ -197,7 +198,8 @@ Item {
                 id: toggles
                 transform: Rise { shell: center.shell; step: 2 }
                 width: parent.width
-                readonly property real cell: width / 5
+                // Those that this system cannot do leave their room to the rest.
+                readonly property real cell: width / Math.max(1, children.filter(toggle => toggle.available).length)
 
                 RoundToggle {
                     shell: center.shell
@@ -277,7 +279,7 @@ Item {
                     color: Qt.rgba(center.shell.themeOnSurface.r, center.shell.themeOnSurface.g, center.shell.themeOnSurface.b, 0.09)
                     IslandButton {
                         anchors.fill: parent
-                        icon: center.system.sinkIcon(center.system.sink)
+                        icon: center.shell.sinkIcon(center.system.sink)
                         iconSize: 19
                         label: center.shell.tr("Choose the sound output")
                         foreground: center.shell.themeOnSurface
@@ -322,7 +324,8 @@ Item {
                     anchors.left: timerIcon.right
                     anchors.leftMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
-                    text: center.shell.tr("Timer")
+                    // The unit goes here, once: the buttons are all alike.
+                    text: center.shell.tr("Timer · min")
                 }
                 Row {
                     anchors.right: parent.right
@@ -334,8 +337,8 @@ Item {
                             id: preset
                             required property int modelData
                             shell: center.shell
-                            width: modelData === 5 ? 54 : 46
-                            text: modelData === 5 ? "5 min" : modelData
+                            width: 46
+                            text: modelData
                             label: center.shell.tr("%1 minute timer", modelData)
                             onClicked: center.shell.startTimer(preset.modelData * 60)
                         }

@@ -22,7 +22,7 @@ ControlPage {
         shell: page.shell
         prominent: true
         inert: true
-        icon: system.sinkIcon(system.sink)
+        icon: shell.sinkIcon(system.sink)
         title: system.sinkName(system.sink)
         caption: system.volumeMuted ? page.shell.tr("On mute") : page.shell.tr("In use")
         selected: true
@@ -57,7 +57,7 @@ ControlPage {
             required property var modelData
             width: list.width
             shell: page.shell
-            icon: page.shell.system.sinkIcon(modelData)
+            icon: page.shell.sinkIcon(modelData)
             title: page.shell.system.sinkName(modelData)
             onClicked: page.shell.system.chooseSink(entry.modelData)
         }

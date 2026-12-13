@@ -18,9 +18,7 @@ Item {
 
     implicitWidth: 64
     implicitHeight: 62
-    enabled: available
-    opacity: available ? 1 : 0.35
-    Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
+    visible: available
 
     Accessible.role: Accessible.CheckBox
     Accessible.name: caption

@@ -165,6 +165,12 @@ Scope {
         return Qt.tint(base, Qt.rgba(accent.r, accent.g, accent.b, amount))
     }
 
+    // A calendar's own colour, kept readable on the island.
+    function calendarTint(color) {
+        const own = Qt.color(color)
+        return Qt.hsla(Math.max(0, own.hslHue), own.hslSaturation,
+            Logic.calendarLightness(own.hslLightness, themeOnSurface.hslLightness > 0.5), 1)
+    }
     function batteryColorFor(level) {
         if (!Number.isFinite(level))
             return themeOnSurfaceVariant

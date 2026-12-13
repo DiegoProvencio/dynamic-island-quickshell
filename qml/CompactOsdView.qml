@@ -16,6 +16,16 @@ ModeView {
     readonly property bool isLevel: !isPower && !isWorkspace
     readonly property real shownValue: osdView.shell.osdMuted ? 0 : osdView.shell.osdValue
 
+    // Plugged in: the light goes along the pill once.
+    readonly property bool plugged: activeContent && isPower && !UPower.onBattery
+    onPluggedChanged: plugged ? glint.run() : glint.rest()
+    PassingGlint {
+        id: glint
+        anchors.fill: parent
+        radius: height / 2
+        tint: osdView.shell.toneFor(Tokens.tone.green)
+    }
+
     IslandIcon {
         id: osdIcon
         visible: !osdView.isWorkspace
@@ -65,7 +75,7 @@ ModeView {
         textFormat: Text.PlainText
         visible: osdView.isLevel
         anchors.right: parent.right
-        anchors.rightMargin: 17
+        anchors.rightMargin: 17 + osdView.shell.dotRoom
         anchors.verticalCenter: parent.verticalCenter
         width: 30
         horizontalAlignment: Text.AlignRight
@@ -94,7 +104,7 @@ ModeView {
         shell: osdView.shell
         visible: osdView.isPower
         anchors.right: parent.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: 16 + osdView.shell.dotRoom
         anchors.verticalCenter: parent.verticalCenter
         level: osdView.shell.osdValue * 100
     }

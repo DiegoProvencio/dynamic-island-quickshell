@@ -17,7 +17,7 @@ Rectangle {
     property bool locked: false
     // Text of the button on the right, if any.
     property string action: ""
-    // Connecting or the like: the row pulses and takes no clicks.
+    // Connecting or the like: the row dims and takes no clicks.
     property bool busy: false
     property bool prominent: false
     property real extra: 0
@@ -54,13 +54,9 @@ Rectangle {
         id: row
         width: parent.width
         height: option.rowHeight
-        SequentialAnimation on opacity {
-            running: option.busy
-            loops: Animation.Infinite
-            onRunningChanged: if (!running) row.opacity = 1
-            NumberAnimation { to: 0.45; duration: 600; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutSine }
-        }
+        // The caption says what it is doing. Still, as it can take minutes.
+        opacity: option.busy ? 0.6 : 1
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
 
         Rectangle {
             id: chip

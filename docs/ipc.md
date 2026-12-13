@@ -11,6 +11,7 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 | Panels | |
 |---|---|
 | `controlCenter` | Open or close the control centre |
+| `privacy` | Open what is using the microphone and the screen |
 | `calendar` | … the calendar |
 | `overview` | … the windows of each workspace |
 | `lyrics` | … the whole lyrics |

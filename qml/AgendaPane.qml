@@ -102,13 +102,6 @@ Item {
                 foreground: pane.shell.themeOnSurface
                 onClicked: pane.shell.calendarPage = pane.page === "account" ? "" : "account"
             }
-            IslandButton {
-                icon: "sliders"
-                iconSize: 18
-                label: pane.shell.tr("Control centre")
-                foreground: pane.shell.themeOnSurface
-                onClicked: pane.shell.openPanel("control")
-            }
         }
     }
 

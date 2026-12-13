@@ -5,7 +5,7 @@ import "tokens.js" as Tokens
 
 // At the end of the pill, like a phone's: orange while an app listens to the
 // microphone, violet while the screen is being shared. A ring calls the eye
-// when one lights up; then it stays still, as it can be there for hours.
+// once when one lights up; then it stays still, as it can be there for hours.
 Column {
     id: dots
 
@@ -59,7 +59,6 @@ Column {
             }
             ParallelAnimation {
                 id: call
-                loops: 2
                 NumberAnimation { target: ring; property: "scale"; from: 1; to: 3.4; duration: 900; easing.type: Easing.OutCubic }
                 NumberAnimation { target: ring; property: "opacity"; from: 0.55; to: 0; duration: 900; easing.type: Easing.OutCubic }
             }

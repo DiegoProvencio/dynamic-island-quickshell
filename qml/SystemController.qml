@@ -20,6 +20,8 @@ Scope {
     property var tr: text => text
 
     required property var config
+    // The battery's page is on screen.
+    property bool powerPageOpen: false
 
     // ── Optional programs ───────────────────────────────────────────────────
     // What is not installed is not offered, nor tried again and again.
@@ -152,12 +154,17 @@ Scope {
 
     // Programs capturing the screen, as Hyprland tells when one starts or stops.
     property int screenCaptures: 0
+    // The monitor or window last captured, as Hyprland calls it.
+    property string screenCaptureName: ""
     readonly property bool screenShared: config.privacy && screenCaptures > 0
     Connections {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name === "screencast")
                 controller.screenCaptures = Logic.countCaptures(controller.screenCaptures, event.data)
+            // The same event again, with a name: "1,0,eDP-1".
+            else if (event.name === "screencastv2" && event.data.startsWith("1,"))
+                controller.screenCaptureName = event.data.split(",").slice(2).join(",").trim()
         }
     }
 
@@ -189,6 +196,47 @@ Scope {
             : [PowerProfile.PowerSaver, PowerProfile.Balanced]
         PowerProfiles.profile = order[(order.indexOf(PowerProfiles.profile) + 1) % order.length]
     }
+
+    // ── Charge limit ────────────────────────────────────────────────────────
+    // What UPower can do with this battery, read when the power page opens:
+    // { supported, enabled, end }. UPower lets whoever sits here change it.
+    property string batteryPath: ""
+    property var chargeLimit: Logic.parseChargeLimit("")
+    readonly property bool chargeLimitBusy: limitWriter.running || limitReader.running
+    onPowerPageOpenChanged: {
+        if (!powerPageOpen || !hasBattery || !has("busctl"))
+            return
+        if (batteryPath === "")
+            batteryFinder.running = true
+        else
+            limitReader.running = true
+    }
+    function setChargeLimit(on) {
+        if (chargeLimitBusy || !chargeLimit.supported)
+            return
+        limitWriter.command = ["busctl", "call", "org.freedesktop.UPower", batteryPath,
+            "org.freedesktop.UPower.Device", "EnableChargeThreshold", "b", on ? "true" : "false"]
+        limitWriter.running = true
+    }
+    Process {
+        id: batteryFinder
+        command: ["busctl", "call", "org.freedesktop.UPower", "/org/freedesktop/UPower", "org.freedesktop.UPower", "EnumerateDevices"]
+        stdout: StdioCollector { id: batteryFound }
+        onExited: {
+            controller.batteryPath = Logic.upowerBattery(batteryFound.text)
+            if (controller.batteryPath !== "")
+                limitReader.running = true
+        }
+    }
+    Process {
+        id: limitReader
+        command: ["busctl", "get-property", "org.freedesktop.UPower", controller.batteryPath, "org.freedesktop.UPower.Device",
+            "ChargeThresholdSupported", "ChargeThresholdEnabled", "ChargeEndThreshold"]
+        stdout: StdioCollector { id: limitRead }
+        onExited: controller.chargeLimit = Logic.parseChargeLimit(limitRead.text)
+    }
+    // Whatever came of it, what counts is what UPower says next.
+    Process { id: limitWriter; onExited: limitReader.running = true }
 
     // ── Do not disturb and night light (quick-toggles.sh) ───────────────────
     // "on", "off" or "na" (the program is not there).

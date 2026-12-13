@@ -244,24 +244,14 @@ Item {
         }
         ThinSlider {
             id: volume
-            anchors.right: center.left
-            anchors.rightMargin: 12
+            anchors.right: parent.right
+            anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             width: 92
             label: player.shell.tr("Volume")
             value: player.shell.system.volumeMuted ? 0 : player.shell.system.volume
             color: player.shell.themeOnSurface
             onMoved: (level) => player.shell.system.setVolume(level)
-        }
-        IslandButton {
-            id: center
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            width: 30; height: 30
-            icon: "sliders"; iconSize: 18
-            label: player.shell.tr("Control centre")
-            foreground: player.shell.themeOnSurfaceVariant
-            onClicked: player.shell.openPanel("control")
         }
     }
 }

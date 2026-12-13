@@ -31,7 +31,7 @@ Item {
         return day.charAt(0).toUpperCase() + day.slice(1)
     }
     readonly property string detail: event === null ? ""
-        : Logic.eventWhen(item.entry, shell.tr, shell.formatClock) + (event.place !== "" ? " · " + event.place : "")
+        : Logic.eventWhen(item.entry, shell.tr, shell.formatClock) + (event.place !== "" ? " · " + Logic.shortPlace(event.place) : "")
 
     signal opened()
 

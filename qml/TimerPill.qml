@@ -66,7 +66,7 @@ Item {
             : pill.shell.themeSurfaceLow
 
         // As on the card: left opens its panel (the control centre, where the
-        // timer lives), right folds, middle plays or pauses, the wheel is the
+        // timer lives), as does right, middle plays or pauses, the wheel is the
         // volume. Without hover effects the first click widens it.
         MouseArea {
             anchors.fill: parent
@@ -74,7 +74,7 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: mouse => {
                 if (mouse.button === Qt.RightButton)
-                    pill.shell.collapseIsland()
+                    pill.shell.secondaryAction()
                 else if (mouse.button === Qt.MiddleButton)
                     pill.shell.togglePlayback()
                 else if (pill.shell.config.hoverEffects === false && !pill.open)
@@ -104,12 +104,13 @@ Item {
         Item {
             anchors.fill: parent
             // Gone before the pill is too narrow for it.
-            opacity: Math.max(0, Math.min(1, (pill.width - 0.6 * readout.width) / (0.5 * readout.width)))
+            opacity: Math.max(0, Math.min(1, 2 * (pill.width - Tokens.bubble.start) / Tokens.bubble.ring - 1))
 
             TimerReadout {
                 id: readout
                 shell: pill.shell
                 size: Tokens.bubble.ring
+                room: pill.width - Tokens.bubble.start
                 x: Tokens.bubble.start
                 anchors.verticalCenter: parent.verticalCenter
             }
