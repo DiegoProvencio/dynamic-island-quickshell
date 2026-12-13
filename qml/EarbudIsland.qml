@@ -77,10 +77,10 @@ Scope {
         : config.firstDayOfWeek === "monday" ? 1 : Qt.locale().firstDayOfWeek % 7
 
     // ── Controllers ─────────────────────────────────────────────────────────
-    // The non-visual logic lives in seven controllers, each owning one area
+    // The non-visual logic lives in eight controllers, each owning one area
     // (the header of each file says what): colours, workspaces, what the OSD
-    // reacts to, the countdown, the media player, the system's switches and
-    // the earbuds' own report.
+    // reacts to, the countdown, the media player, the system's switches, the
+    // earbuds' own report and Google Calendar.
     // This file keeps the state machine (which
     // view shows), the card's geometry and animations, the IPC and the window.
     // After each controller, its state and actions are forwarded under their
@@ -233,6 +233,16 @@ Scope {
                 root.showNotice(earbuds.kind, critical ? root.tr("Battery almost empty") : root.tr("Low battery"),
                     root.deviceLabel + " · " + root.tr("%1%", level), theme.chargeColorFor(level, false))
         }
+    }
+
+    // Google Calendar, for whoever set it up. The calendar reads it as
+    // `shell.agenda`.
+    readonly property CalendarController agenda: googleCalendar
+    CalendarController {
+        id: googleCalendar
+        tr: root.tr
+        now: root.now
+        open: root.mode === "calendar"
     }
 
     // ── Theme ───────────────────────────────────────────────────────────────
