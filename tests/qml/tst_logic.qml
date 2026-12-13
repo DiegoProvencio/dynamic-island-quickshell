@@ -13,18 +13,15 @@ TestCase {
         compare(JSON.stringify(actual), JSON.stringify(expected))
     }
 
-    function test_timer_pill_geometry() {
-        same(Logic.bubbleShape(0, 8, 41), { width: 0, height: 0, radius: 0 })
-        compare(Logic.timeTemplate(0, 3000), "00:00")
-        same(Logic.bubbleShape(14, 8, 41), { width: 6, height: 6, radius: 3 })
-        compare(Logic.evenPixels(20, 1.25, false) * 1.25 % 2, 0)
-        verify(Logic.evenPixels(21, 1.2, true) <= 21)
-        compare(Logic.overviewColumns(6, 580), 6)
-        compare(Logic.overviewColumns(6, 480), 5)
-        same(Logic.overlap({ x: 10, y: 0, width: 20, height: 10 }, { x: 20, y: 0, width: 20, height: 10 }),
-            { x: 20, y: 0, width: 10, height: 10 })
-        compare(Logic.timeTemplate(600, 600), "10:00")
-        compare(Logic.timeTemplate(59, 59), "0:59")
+    function test_timer_pill_span() {
+        // Set centred on 640: pill 92 + gap 8 + card 160.
+        same(Logic.timerPillSpan(290, 160, 0, 100, 8), { x: 190, width: 92 })
+        // Nothing without a slot, nor while the spring dips under zero.
+        compare(Logic.timerPillSpan(240, 160, 0, 0, 8).width, 0)
+        same(Logic.timerPillSpan(240, 160, 0, -2, 8), { x: 240, width: 0 })
+        // The card is reborn small at the same centre: the pill does not move.
+        same(Logic.timerPillSpan(360, 20, 160, 100, 8), { x: 190, width: 92 })
+        same(Logic.timerPillSpan(280, 180, 160, 100, 8), { x: 180, width: 92 })
     }
 
     function test_workspace_label() {

@@ -185,11 +185,14 @@ Scope {
     readonly property bool timerActive: countdown.timerActive
     readonly property bool timerPaused: countdown.timerPaused
     readonly property real timerFraction: countdown.timerFraction
-    readonly property real timerTotal: countdown.timerTotal
+    // Its pill stands to the left of the compact island, the two centred as a
+    // set. `timerSlot` is the pill and its gap: one value, moved by the card's
+    // own spring, gives the place of both and the pill's width.
     property real timerSlot: 0
+    readonly property real timerSlotTarget: timerPill.wanted ? snap(timerPill.fullWidth + Tokens.bubble.gap) : 0
+    onTimerSlotTargetChanged: applyCardGeometry()
+    // Width of the card that was cut, while the new one grows (see playRevival).
     property real revivalWidth: 0
-    readonly property real timerSlotTarget: timerActive && !expanded && !fullscreenApp && !disconnecting ? timerPill.slotWidth : 0
-    onTimerActiveChanged: applyCardGeometry()
 
     MediaController {
         id: media
@@ -347,6 +350,10 @@ Scope {
     onHoveredChanged: {
         if (hovered && expanded)
             pointerVisited = true
+        // As a panel opens the timer gives its place back, and the card may
+        // slide from under a pointer that has not moved: that is no visit.
+        else if (expanded && timerSlot > 0)
+            pointerVisited = false
         if (noticeTitle !== "" && !expanded) {
             // Coming out over a full-screen window it may land on a pointer
             // that was left there: its time runs all the same.
@@ -355,7 +362,7 @@ Scope {
             else
                 noticeTimer.restart()
         }
-        updateHoverPills(true)
+        updateHoverPills()
     }
 
     // ── Auto fold ───────────────────────────────────────────────────────────
@@ -548,16 +555,12 @@ Scope {
     // Follows the pointer only while the clock shows, so leaving the view does
     // not move the time it is leaving with.
     property bool clockPillOpen: false
-    // The separate timer pill widens after its own hover delay.
-    property bool timerPillOpen: false
-    onTimerPillOpenChanged: applyCardGeometry()
     // The earbuds', to say more of them; it also opens as they connect.
     property bool devicePillOpen: false
-    function updateHoverPills(arrived) {
+    function updateHoverPills() {
         const open = hovered && config.hoverEffects !== false
         if (mode === "clock")
             clockPillOpen = open
-        if (!timerPill.hovered) timerPillOpen = false
         if (mode === "device")
             devicePillOpen = open || connectionNotice
     }
@@ -623,6 +626,7 @@ Scope {
         swipeOffset = 0
         card.y = -88
         timerSlot = timerSlotTarget
+        timerPill.settle()
         card.width = 46
         card.height = 46
         card.radius = 23
@@ -743,7 +747,7 @@ Scope {
         entranceAnimation.stop()
         exitAnimation.stop()
         stopMorph()
-        revivalWidth = card.width
+        revivalWidth = card.width   // the timer's pill stays where it was
         const start = compactHeight * 0.5
         card.width = start
         card.height = start
@@ -777,7 +781,12 @@ Scope {
         const spring = special ? special
             : size.height > card.height + 8 ? Tokens.spring.open
             : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
-        const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius], [root, "timerSlot", root.timerSlotTarget]]
+        const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius]]
+        // The cut comes with the panel folded, but the timer waits for its end.
+        if (!disconnecting)
+            moves.push([root, "timerSlot", timerSlotTarget])
+        if (revivalWidth > 0)
+            moves.push([root, "revivalWidth", size.width])
         for (const traveller of travellers()) {
             // The lyric line only travels back to the pill: on the way in it
             // would cross the cover and the controls.
@@ -808,6 +817,7 @@ Scope {
     property real unfold: 1
     function stopMorph() {
         morph.halt()
+        revivalWidth = 0
         landTravellers()
         restingMode = mode
     }
@@ -825,7 +835,7 @@ Scope {
     }
 
     // Workspace overview: 84 px square tiles, 8 px apart, up to six per row.
-    readonly property int overviewColumns: Logic.overviewColumns(workspaceIds.length, island.width)
+    readonly property int overviewColumns: Math.max(1, Math.min(6, workspaceIds.length))
     readonly property int overviewRows: Math.ceil(workspaceIds.length / overviewColumns)
 
     // Waybar's pill: 15.5 px padding each side around the workspace row.
@@ -838,7 +848,8 @@ Scope {
     readonly property var viewSizes: {
         const pill = (width, height) => ({ width: snap(width), height: height, radius: height / 2 })
         const panel = (width, height) => ({ width: snap(width), height: snap(height), radius: Tokens.radius.panel })
-        const available = island.width > 24 ? island.width - 24 - timerSlotTarget : 10000
+        // Only the longest lyric beside an open timer has to give way to it.
+        const available = island.width > 24 ? Math.min(island.width - 24, island.width - 4 - timerSlotTarget) : 10000
         const sizes = {
             workspaces: pill(workspacePillWidth(), compactHeight),
             clock: pill(clockPillWidth, compactHeight),
@@ -1043,10 +1054,11 @@ Scope {
     }
 
     // From the notice that a countdown ended. The second click of a double one
-    // finds another view under the pointer: it is not for it.
-    property double noticePressedAt: 0
+    // finds another view under the pointer: it is not for it. The same goes for
+    // the button that cancels the timer.
+    property double strayClickAt: 0
     function runNoticeAction() {
-        noticePressedAt = Date.now()
+        strayClickAt = Date.now()
         if (noticeAction === "snooze")
             startTimer(300)
         dismissNotice()
@@ -1060,7 +1072,7 @@ Scope {
 
     // Left click on the compact island.
     function primaryAction() {
-        if (Date.now() - noticePressedAt < 400)
+        if (Date.now() - strayClickAt < 400)
             return
         if (mode === "notice")
             dismissNotice()
@@ -1538,12 +1550,12 @@ Scope {
     }
 
     onModeChanged: {
-        updateHoverPills(false)
+        updateHoverPills()
         applyCardGeometry()
     }
 
     // Once the mode has followed: a pill that is leaving keeps its width.
-    onConnectionNoticeChanged: Qt.callLater(updateHoverPills, false)
+    onConnectionNoticeChanged: Qt.callLater(updateHoverPills)
 
     onSystemPanelChanged: if (systemPanel) systemState.refreshToggles()
 
@@ -1592,8 +1604,7 @@ Scope {
     }
 
     onExpandedChanged: {
-        applyCardGeometry()
-        pointerVisited = false
+        pointerVisited = expanded && hovered
         if (!expanded)
             panel = ""
         if (!expanded && noticeTitle !== "")
@@ -1985,7 +1996,8 @@ Scope {
     SpringMorph {
         id: morph
         onSettled: {
-            root.timerSlot = Math.max(0, root.timerSlot)
+            root.revivalWidth = 0
+            timerPill.settle()
             root.landTravellers()
             if (root.cutQueued) {
                 root.cutQueued = false
@@ -1997,7 +2009,6 @@ Scope {
     ParallelAnimation {
         id: revival
         NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 110 }
-        NumberAnimation { target: root; property: "revivalWidth"; to: 0; duration: 520; easing.type: Easing.OutCubic }
         NumberAnimation { target: root; property: "revivalLight"; from: 1; to: 0; duration: 520; easing.type: Easing.InOutSine }
         SequentialAnimation {
             PauseAnimation { duration: 130 }
@@ -2159,8 +2170,9 @@ Scope {
         visible: root.shown || entranceAnimation.running || exitAnimation.running
             || island.disconnectEffect.active || card.opacity > 0
         mask: Region {
-            Region { item: card; radius: card.radius }
-            Region { item: timerPill; radius: timerPill.radius }
+            item: card
+            radius: card.radius
+            Region { item: timerPill; radius: timerPill.height / 2 }
         }
         // Normal: below Waybar's reserved space. Bar mode: on top of the bar.
         // With no bar there is nothing to sit on: it reserves its own strip.
@@ -2186,30 +2198,53 @@ Scope {
         // Compositor blur behind the glass, kept one pixel inside the outline
         // and following the hover scale. It is dropped while the card is off
         // screen or shattering, so no stray blurred rectangle is left behind.
-        readonly property bool blurActive: root.glassBlur && card.opacity > 0.02
+        readonly property bool cardBlurActive: root.glassBlur && card.opacity > 0.02
             && card.y + card.height > 4 && !island.disconnectEffect.holding
+        // The timer's pill is not cut: it keeps its own.
+        readonly property bool pillBlurActive: root.glassBlur && timerPill.visible && timerPill.opacity > 0.02
+            && timerPill.y + timerPill.height > 4
+        readonly property bool blurActive: cardBlurActive || pillBlurActive
         BackgroundEffect.blurRegion: blurActive ? glassBlurRegion : null
 
         property var blurTrail: []
         FrameAnimation {
             running: island.blurActive && (morph.running || entranceAnimation.running)
-            onTriggered: island.blurTrail = island.blurTrail.slice(-2).concat([{ width: card.width, bottom: card.y + card.height }])
+            onTriggered: island.blurTrail = island.blurTrail.slice(-2).concat([{
+                left: card.x, right: card.x + card.width, bottom: card.y + card.height,
+                pillLeft: timerPill.x, pillRight: timerPill.x + timerPill.width, pillBottom: timerPill.y + timerPill.height
+            }])
             onRunningChanged: if (!running) island.blurTrail = []
         }
 
         readonly property Region glassBlurRegions: Region {
             id: glassBlurRegion
             // The region reaches the screen a couple of frames before the card
-            // drawn with it: while growing it uses the size the card had then,
-            // or a blurred rim would run ahead of the edges.
-            readonly property real visualWidth: Math.min(card.width, island.blurTrail[0]?.width ?? card.width) * card.scale
-            readonly property real visualHeight: (Math.min(card.y + card.height, island.blurTrail[0]?.bottom ?? Infinity) - card.y) * card.scale
-            x: Math.ceil(card.x + (card.width - visualWidth) / 2 + 1)
+            // drawn with it: while it grows or moves, the region is what the
+            // card covers now and covered then, or a blurred rim would run
+            // ahead of the edges.
+            readonly property var past: island.blurTrail[0]
+            readonly property real centre: card.x + card.width / 2
+            readonly property real visualLeft: centre - (centre - Math.max(card.x, past?.left ?? card.x)) * card.scale
+            readonly property real visualWidth: !island.cardBlurActive ? 0
+                : centre + (Math.min(card.x + card.width, past?.right ?? Infinity) - centre) * card.scale - visualLeft
+            readonly property real visualHeight: (Math.min(card.y + card.height, past?.bottom ?? Infinity) - card.y) * card.scale
+            x: Math.ceil(visualLeft + 1)
             y: Math.ceil(card.y + 1)
             width: Math.max(0, Math.floor(visualWidth - 2))
             height: Math.max(0, Math.floor(visualHeight - 2))
             radius: Math.max(0, Math.floor(card.radius * card.scale - 1))
 
+            Region {
+                readonly property var past: glassBlurRegion.past
+                readonly property real left: Math.max(timerPill.x, past?.pillLeft ?? timerPill.x)
+                readonly property real right: Math.min(timerPill.x + timerPill.width, past?.pillRight ?? Infinity)
+                readonly property real bottom: Math.min(timerPill.y + timerPill.height, past?.pillBottom ?? Infinity)
+                x: Math.ceil(left + 1)
+                y: Math.ceil(timerPill.y + 1)
+                width: island.pillBlurActive ? Math.max(0, Math.floor(right - left - 2)) : 0
+                height: Math.max(0, Math.floor(bottom - timerPill.y - 2))
+                radius: Math.max(0, Math.floor(timerPill.height / 2 - 1))
+            }
             Region {
                 intersection: Intersection.Intersect
                 width: island.width
@@ -2234,15 +2269,16 @@ Scope {
         TimerPill {
             id: timerPill
             shell: root
-            slot: root.timerSlot
-            expanded: root.timerPillOpen
-            x: card.x - slot - Math.max(card.width, root.revivalWidth) * (card.scale - 1) / 2
-            y: card.y + (card.height - height) / 2
-            visible: root.timerActive && root.shown && !root.fullscreenApp && opacity > 0.01
-            opacity: root.timerActive && root.shown && !root.fullscreenApp ? card.opacity : 0
+            readonly property var span: Logic.timerPillSpan(card.x, card.width, root.revivalWidth, root.timerSlot, Tokens.bubble.gap)
+            x: span.x
+            width: span.width
+            height: Math.min(root.compactHeight, width)
+            // Level with the pills: a notice or a panel grows downwards.
+            y: card.y + (Math.min(card.height, root.compactHeight) - height) / 2
+            // It comes and goes with the island, but the cut is not for it.
+            opacity: root.disconnecting || root.reviving || revival.running ? 1 : card.opacity
         }
 
-        // Soft drop shadow: a wide ambient haze plus a tighter contact shadow.
         Item {
             id: cardShadow
             x: card.x
@@ -2259,27 +2295,12 @@ Scope {
             scale: card.scale
             transformOrigin: Item.Top
 
-            RectangularGlow {
-                x: 0; y: 10
-                width: parent.width; height: parent.height
-                glowRadius: 22
-                spread: 0
-                cornerRadius: card.radius + glowRadius
-                color: Qt.rgba(0, 0, 0, 0.34)
-            }
-            RectangularGlow {
-                x: 0; y: 3
-                width: parent.width; height: parent.height
-                glowRadius: 6
-                spread: 0.1
-                cornerRadius: card.radius + glowRadius
-                color: Qt.rgba(0, 0, 0, 0.42)
-            }
+            SoftShadow { anchors.fill: parent; radius: card.radius }
         }
 
         Rectangle {
             id: card
-            x: (parent.width - width + root.timerSlot) / 2
+            x: (parent.width - width + Math.max(0, root.timerSlot)) / 2
             y: -88
             width: 46
             height: 46
@@ -2304,8 +2325,6 @@ Scope {
             HoverHandler {
                 onHoveredChanged: {
                     root.hovered = hovered
-                    if (hovered && root.expanded)
-                        root.pointerVisited = true
                     // Keep a summoned island open while the pointer rests on it.
                     if (hovered) {
                         if (!root.connectionNotice || !root.fullscreenApp)

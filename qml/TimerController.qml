@@ -29,7 +29,6 @@ Scope {
 
     property int timerSeconds: 0
     readonly property bool timerActive: timerState.total > 0
-    readonly property real timerTotal: timerState.total
     readonly property bool timerPaused: timerActive && timerState.left > 0
     readonly property real timerFraction: timerActive ? timerSeconds / timerState.total : 0
 

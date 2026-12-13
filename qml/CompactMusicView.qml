@@ -93,7 +93,7 @@ ModeView {
         // It waits for the card to have room for it.
         property real shown: 0
         readonly property real over: lead + Math.min(contentWidth, width) + Tokens.pill.text - 2
- - (view.width - 2 * view.edge)
+            - (view.width - 2 * view.edge)
         opacity: shown * Math.max(0, Math.min(1, 1 - over / 24))
         color: view.shell.themeOnSurfaceVariant
         font.family: view.shell.uiFont

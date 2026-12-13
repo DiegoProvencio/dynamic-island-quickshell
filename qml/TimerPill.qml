@@ -1,66 +1,175 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
 import "tokens.js" as Tokens
 
-// A timer readout beside the island, outside the card's morphing content.
+// The countdown, in a pill of its own to the left of the compact island. It
+// has no logic: the time is the TimerController's, and its place and width
+// come from the one spring that moves the card (`timerSlot` in EarbudIsland).
+// When the pointer comes to it, it widens and its buttons join in.
 Item {
     id: pill
-    required property var shell
-    property real slot: 0
-    property bool hovered: false
-    property bool expanded: false
-    readonly property real gap: Math.round(Tokens.bubble.gap * shell.qtScale) / shell.qtScale
-    readonly property real slotWidth: readout.width + (expanded ? 98 : 16) + gap
-    readonly property real radius: height / 2
-    width: Math.max(0, slot - gap)
-    height: Math.min(shell.compactHeight, width)
-    opacity: width > 0 ? 1 : 0
 
-    Rectangle {
-        anchors.fill: parent
-        radius: pill.radius
-        color: pill.shell.themeSurfaceLow
-        border.width: 1
-        border.color: Qt.rgba(pill.shell.themeOnSurface.r, pill.shell.themeOnSurface.g, pill.shell.themeOnSurface.b, 0.12)
+    required property var shell
+
+    // Whether it has a place now: not with a panel open, nor in full screen.
+    readonly property bool wanted: shell.timerActive && !shell.expanded && !shell.fullscreenApp
+    // The width it asks for, snapped like the card's.
+    readonly property real fullWidth: shell.snap(open ? Tokens.bubble.start + readout.width + Tokens.bubble.gap + buttons.width + Tokens.bubble.buttonsEnd
+        : Tokens.bubble.start + readout.width + Tokens.bubble.end)
+
+    // It opens only for a pointer that comes to it once it is in place: one
+    // that was already there had just pressed something else, and its next
+    // click would land on a button.
+    property bool open: false
+    property bool settled: false
+    function settle() { settled = wanted }
+    onWantedChanged: {
+        if (wanted)
+            return
+        settled = false
+        open = false
+        openDelay.stop()
     }
-    TimerReadout {
-        id: readout
-        shell: pill.shell
-        size: Tokens.bubble.ring
-        anchors.left: parent.left
-        anchors.leftMargin: pill.expanded ? 12 : Math.max(4, (parent.width - width) / 2)
-        anchors.verticalCenter: parent.verticalCenter
-    }
-    Row {
-        anchors.right: parent.right
-        anchors.rightMargin: 5
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 0
-        visible: pill.expanded
-        z: 2
-        IslandButton { width: 30; height: 30; icon: "plus"; iconSize: 15; label: pill.shell.tr("Add five minutes"); onClicked: pill.shell.extendTimer(300) }
-        IslandButton { width: 30; height: 30; icon: pill.shell.timerPaused ? "play" : "pause"; iconSize: 16; label: pill.shell.timerPaused ? pill.shell.tr("Resume the timer") : pill.shell.tr("Pause the timer"); onClicked: pill.shell.toggleTimer() }
-        IslandButton { width: 30; height: 30; icon: "close"; iconSize: 15; label: pill.shell.tr("Cancel the timer"); onClicked: pill.shell.cancelTimer() }
-    }
+
+    visible: width > 0 && opacity > 0
+
     HoverHandler {
         onHoveredChanged: {
-            pill.hovered = hovered
-            if (hovered && pill.shell.config.hoverEffects !== false) openDelay.restart()
-            else { openDelay.stop(); pill.shell.timerPillOpen = false }
+            if (!hovered) {
+                openDelay.stop()
+                pill.open = false
+            } else if (pill.settled && pill.shell.config.hoverEffects !== false) {
+                openDelay.restart()
+            }
         }
     }
-    Timer { id: openDelay; interval: 140; onTriggered: if (pill.hovered) pill.shell.timerPillOpen = true }
-    MouseArea {
+    Timer {
+        id: openDelay
+        interval: Tokens.time.quick
+        onTriggered: pill.open = pill.wanted
+    }
+
+    // Only the opaque surface casts a shadow, as with the card.
+    SoftShadow {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        z: 1
-        onClicked: mouse => {
-            if (mouse.button === Qt.LeftButton && pill.shell.config.hoverEffects === false && !pill.expanded) pill.shell.timerPillOpen = true
-            else if (mouse.button === Qt.LeftButton) pill.shell.primaryAction()
-            else if (mouse.button === Qt.RightButton) pill.shell.collapseIsland()
-            else pill.shell.togglePlayback()
+        visible: pill.shell.glassOpacity >= 0.9
+        radius: surface.radius
+    }
+
+    Rectangle {
+        id: surface
+        anchors.fill: parent
+        radius: height / 2
+        antialiasing: true
+        clip: true
+        color: pill.shell.tideTheme
+            ? Qt.rgba(pill.shell.tidePanel.r, pill.shell.tidePanel.g, pill.shell.tidePanel.b, pill.shell.glassOpacity)
+            : pill.shell.themeSurfaceLow
+
+        // As on the card: left opens its panel (the control centre, where the
+        // timer lives), right folds, middle plays or pauses, the wheel is the
+        // volume. Without hover effects the first click widens it.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton)
+                    pill.shell.collapseIsland()
+                else if (mouse.button === Qt.MiddleButton)
+                    pill.shell.togglePlayback()
+                else if (pill.shell.config.hoverEffects === false && !pill.open)
+                    pill.open = pill.wanted
+                else if (pill.wanted)
+                    pill.shell.openPanel("control")
+            }
+            onWheel: wheel => {
+                if (wheel.angleDelta.y !== 0)
+                    pill.shell.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
+            }
         }
-        onWheel: wheel => pill.shell.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
+
+        // The card's sheen.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Math.max(0, parent.radius - 1)
+            antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: pill.shell.tideTheme ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(pill.shell.themeOnSurface.r, pill.shell.themeOnSurface.g, pill.shell.themeOnSurface.b, 0.07) }
+                GradientStop { position: 0.45; color: pill.shell.tideTheme ? Qt.rgba(1, 1, 1, 0.015) : "transparent" }
+                GradientStop { position: 1.0; color: pill.shell.tideTheme ? Qt.rgba(0, 0, 0, 0.05) : "transparent" }
+            }
+        }
+
+        Item {
+            anchors.fill: parent
+            // Gone before the pill is too narrow for it.
+            opacity: Math.max(0, Math.min(1, (pill.width - 0.6 * readout.width) / (0.5 * readout.width)))
+
+            TimerReadout {
+                id: readout
+                shell: pill.shell
+                size: Tokens.bubble.ring
+                x: Tokens.bubble.start
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Row {
+                id: buttons
+                anchors.right: parent.right
+                anchors.rightMargin: Tokens.bubble.buttonsEnd
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                enabled: pill.open
+                opacity: pill.open ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
+
+                Chip {
+                    shell: pill.shell
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 38; height: 26
+                    text: "+5"
+                    label: pill.shell.tr("Add five minutes")
+                    onClicked: pill.shell.extendTimer(300)
+                }
+                IslandButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 30; height: 30
+                    icon: pill.shell.timerPaused ? "play" : "pause"
+                    iconSize: 17
+                    label: pill.shell.timerPaused ? pill.shell.tr("Resume the timer") : pill.shell.tr("Pause the timer")
+                    foreground: pill.shell.themeOnSurface
+                    onClicked: pill.shell.toggleTimer()
+                }
+                IslandButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 30; height: 30
+                    icon: "close"
+                    iconSize: 16
+                    label: pill.shell.tr("Cancel the timer")
+                    foreground: pill.shell.themeOnSurface
+                    onClicked: {
+                        // The card comes under the pointer: a second click is not for it.
+                        pill.shell.strayClickAt = Date.now()
+                        pill.shell.cancelTimer()
+                    }
+                }
+            }
+        }
+
+        GlassRim {
+            anchors.fill: parent
+            radius: surface.radius
+            visible: pill.shell.tideTheme
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: surface.radius
+            visible: !pill.shell.tideTheme
+            color: "transparent"
+            antialiasing: true
+            border.width: 1
+            border.color: Qt.rgba(pill.shell.themeOnSurface.r, pill.shell.themeOnSurface.g, pill.shell.themeOnSurface.b, 0.09)
+        }
     }
 }
