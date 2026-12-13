@@ -24,10 +24,19 @@ Item {
         width: parent.width - 2 * x
         height: 38
 
+        LinkPlate {
+            shell: view.shell
+            x: -8
+            y: -4
+            width: Math.max(title.width + 18, doing.width) + 16
+            height: parent.height + 8
+            label: view.shell.tr("Other Bluetooth devices")
+            onClicked: view.shell.openControlPage("bluetooth")
+        }
         Text {
             id: title
             textFormat: Text.PlainText
-            width: Math.min(implicitWidth, header.width - release.width - 16)
+            width: Math.min(implicitWidth, header.width - release.width - 40)
             // On its way from the pill or back it is drawn by its Traveller.
             opacity: view.shell.nameFlying ? 0 : 1
             text: view.shell.deviceLabel
@@ -36,6 +45,16 @@ Item {
             font.pixelSize: Tokens.text.title
             font.weight: Font.DemiBold
             elide: Text.ElideRight
+        }
+        IslandIcon {
+            anchors.left: title.right
+            anchors.leftMargin: 4
+            anchors.verticalCenter: title.verticalCenter
+            anchors.verticalCenterOffset: 1
+            name: "chevronRight"
+            size: 13
+            color: view.shell.themeOnSurfaceVariant
+            transform: Rise { shell: view.shell }
         }
         NoteText {
             id: doing

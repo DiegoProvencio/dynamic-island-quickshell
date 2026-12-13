@@ -218,5 +218,12 @@ Item {
             foreground: calendar.shell.themeOnSurface
             onClicked: calendar.go(calendar.monthOffset + 1)
         }
+        IslandButton {
+            visible: !calendar.shell.agenda.configured
+            icon: "sliders"; iconSize: 18
+            label: calendar.shell.tr("Control centre")
+            foreground: calendar.shell.themeOnSurface
+            onClicked: calendar.shell.openPanel("control")
+        }
     }
 }

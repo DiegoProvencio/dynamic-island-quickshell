@@ -41,6 +41,8 @@ var es = {
     "Stop charging at %1%": "Parar la carga al %1 %",
     "The battery lasts more years": "La batería dura más años",
     "It will go down once unplugged": "Bajará cuando lo desenchufes",
+    "Control centre": "Centro de control",
+    "Other Bluetooth devices": "Otros dispositivos Bluetooth",
     "Listening": "Escuchando",
     "In %1 min": "En %1 min",
     "No sound outputs": "No hay salidas de sonido",
