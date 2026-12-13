@@ -16,6 +16,8 @@ Item {
     property real thickness: 3
     // 0 to 1: how much of their charge they show, to fill up from empty.
     property real filled: 1
+    // Only what goes in the middle.
+    property bool bare: false
 
     readonly property bool charging: first.charging || split && second.charging
 
@@ -24,6 +26,7 @@ Item {
 
     ChargeArc {
         anchors.fill: parent
+        visible: !ring.bare
         side: ring.split ? -1 : 0
         gap: 17
         thickness: ring.thickness
@@ -33,7 +36,7 @@ Item {
     }
     ChargeArc {
         anchors.fill: parent
-        visible: ring.split
+        visible: ring.split && !ring.bare
         side: 1
         gap: 17
         thickness: ring.thickness

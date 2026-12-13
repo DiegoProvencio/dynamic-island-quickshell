@@ -28,6 +28,8 @@
     "batteryWarnings": true,
     "privacy": true,
     "timerSound": true,
+    "eventNotice": 10,
+    "overviewPreviews": true,
     "nightTemperature": 4500,
     "colorsCss": "",
     "matugenConfig": ""

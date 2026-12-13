@@ -4,8 +4,8 @@ import Quickshell
 import QtQuick
 import "tokens.js" as Tokens
 
-// Expanded workspaces view: one tile per workspace with the icons of the apps
-// open on it. Click a tile to go to that workspace. The focused one wears the
+// Expanded workspaces view: one tile per workspace with its screen in small
+// (see WorkspacePreview) and the icons of the apps open on it. Click a tile to go to that workspace. The focused one wears the
 // compact pill's colours (pink while a special workspace is open on top, and
 // then clicking it closes the special workspace); the empty ones recede.
 Item {
@@ -14,6 +14,7 @@ Item {
     required property var shell
 
     readonly property var ids: shell.workspaceIds
+    readonly property var look: shell.overviewTile
 
     function iconFor(appId) {
         const entry = appId ? DesktopEntries.heuristicLookup(appId) : null
@@ -23,7 +24,7 @@ Item {
     Grid {
         anchors.centerIn: parent
         columns: overview.shell.overviewColumns
-        spacing: 8
+        spacing: Tokens.overview.gap
 
         // A count, not the ids array: the array is rebuilt on every switch,
         // and a new model would recreate the tiles under the pointer.
@@ -44,8 +45,8 @@ Item {
                 readonly property color ink: special ? overview.shell.specialAccentText
                     : current ? overview.shell.waybarActiveText : surfaceInk
 
-                width: 84
-                height: 84
+                width: overview.look.width
+                height: overview.look.height
                 radius: Tokens.radius.tile
                 antialiasing: true
                 color: flying ? "transparent" : special ? overview.shell.specialAccent
@@ -63,23 +64,50 @@ Item {
                 Accessible.name: empty ? overview.shell.tr("Workspace %1, empty", workspace)
                     : overview.shell.tr("Workspace %1: %2", workspace, apps.map(app => app.name).join(", "))
 
+                // Its windows, on a darker screen: the tile keeps its colour around.
+                Rectangle {
+                    visible: overview.shell.overviewPreviews
+                    x: overview.look.inset ?? 0
+                    y: x
+                    width: parent.width - 2 * x
+                    height: parent.height - y - (overview.look.strip ?? 0)
+                    radius: Tokens.radius.tile - x
+                    color: Qt.rgba(0, 0, 0, tile.current ? 0.55 : 0.2)
+                    // Its traveller brings the current one's.
+                    readonly property bool landed: !(tile.flying && tile.current)
+                    opacity: landed ? 1 : 0
+
+                    Loader {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width - 8, (parent.height - 8) * overview.shell.screenRatio)
+                        height: width / overview.shell.screenRatio
+                        opacity: parent.landed ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+                        active: overview.shell.overviewPreviews
+                        sourceComponent: WorkspacePreview {
+                            shell: overview.shell
+                            windows: overview.shell.workspaceWindows[tile.workspace] ?? []
+                        }
+                    }
+                }
                 Text {
-                    x: 12
-                    y: 7
+                    x: overview.look.x - width / 2
+                    y: overview.look.y - height / 2
                     textFormat: Text.PlainText
                     text: overview.shell.workspaceLabel(tile.workspace)
                     color: tile.ink
                     visible: !tile.flying
                     opacity: tile.current ? 1 : overview.shell.workspaceInkAlpha(tile.workspace)
                     font.family: overview.shell.labelFont
-                    font.pixelSize: Tokens.text.heading
+                    font.pixelSize: overview.look.label
                     font.weight: Font.Bold
                 }
 
                 Row {
-                    x: 10
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 11
+                    id: icons
+                    readonly property real size: overview.shell.overviewPreviews ? 17 : 21
+                    x: overview.shell.overviewPreviews ? tile.width - width - 11 : 10
+                    y: overview.shell.overviewPreviews ? overview.look.y - height / 2 : tile.height - height - 11
                     spacing: 2
                     transform: Rise { shell: overview.shell; step: 1 }
 
@@ -90,7 +118,7 @@ Item {
                             required property int index
                             readonly property var entry: tile.apps[index]
                             readonly property string source: entry ? overview.iconFor(entry.appId) : ""
-                            width: 21; height: 21
+                            width: icons.size; height: width
 
                             Image {
                                 anchors.fill: parent

@@ -6,7 +6,7 @@ import "logic.js" as Logic
 // The scrolling rows of a control centre page. They fade in and slide to their
 // new place, but keep their order while the pointer is among them: a scan
 // never moves a row from under a click.
-ListView {
+FadedList {
     id: list
 
     property var entries: []
@@ -15,9 +15,7 @@ ListView {
 
     anchors.bottomMargin: 8
     bottomMargin: Tokens.space.panel - 8
-    clip: true
     spacing: 2
-    boundsBehavior: Flickable.StopAtBounds
     // Keeps the rows, and the text being typed, when the order changes.
     model: ScriptModel { values: list.steady }
 

@@ -13,8 +13,9 @@ Your music, your earbuds, your notices and your quick settings in one pill at th
 - **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer. The active countdown also has its own pill beside the island.
 - **Calendar.** A month at a glance, with pages that turn.
 - **On-screen display.** Volume, brightness, charger and workspace, without a second program.
-- **Workspaces.** It can live in the middle of your bar and show them.
-- **Privacy.** An orange dot while something listens to the microphone, a violet one while something records the screen.
+- **Workspaces.** It can live in the middle of your bar and show them, and open into an overview with each screen in small.
+- **Privacy.** An orange dot while something listens to the microphone, a violet one while something records the screen. Click them to see which apps listen, and to mute the microphone.
+- **Next event.** With Google Calendar connected, a notice ten minutes before, with a button to join its video call.
 - **Manners.** It leaves while a window fills the screen, and rests at 0 % CPU when nothing happens.
 
 <p align="center">
@@ -60,7 +61,8 @@ Cover colours also use [Matugen](https://github.com/InioX/matugen) (`matugen-bin
 | Do this | And it |
 |---|---|
 | Click the pill | opens the panel that goes with what it shows |
-| Right click it, or move away | folds back |
+| Right click it | opens the control centre, or closes the panel that is open |
+| Move away | folds back |
 | Scroll over it | changes the volume |
 | Middle click it | plays or pauses |
 | Rest the pointer on it | says a little more |

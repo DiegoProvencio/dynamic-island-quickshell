@@ -14,7 +14,8 @@ ModeView {
     CoverArt {
         id: cover
         shell: view.shell
-        x: Tokens.pill.art + view.edge
+        // Beside the edge it would be cut by it if it drifted with the view.
+        x: Tokens.pill.art + view.edge - view.drift
         anchors.verticalCenter: parent.verticalCenter
         width: view.shell.musicCoverSize
         height: width
@@ -83,18 +84,23 @@ ModeView {
     Text {
         id: artist
         readonly property string wanted: view.shell.musicPillArtist
-        readonly property real start: view.shell.musicTextX + view.shell.musicTextRoom + Tokens.pill.gap
+        // Without one its place means nothing: following it would start the
+        // fade again and again.
+        readonly property real start: wanted === "" ? lead : view.shell.musicTextX + view.shell.musicTextRoom + Tokens.pill.gap
         property real lead: 0
         textFormat: Text.PlainText
         x: lead + view.edge
         anchors.verticalCenter: parent.verticalCenter
-        width: view.width - lead - Tokens.pill.text + 2
-        visible: opacity > 0 && !view.shell.titleFlying
+        width: view.width - lead - Tokens.pill.text + 2 - view.shell.dotRoom
+        visible: opacity > 0
         // It waits for the card to have room for it.
         property real shown: 0
         readonly property real over: lead + Math.min(contentWidth, width) + Tokens.pill.text - 2
             - (view.width - 2 * view.edge)
-        opacity: shown * Math.max(0, Math.min(1, 1 - over / 24))
+        // And it goes with the first steps of a card that opens or closes
+        // around it, as the title leaves its side.
+        readonly property real grown: view.parent ? view.parent.height - view.shell.compactHeight : 0
+        opacity: shown * Math.max(0, Math.min(1, 1 - over / 24)) * Math.max(0, Math.min(1, 1 - grown / 24))
         color: view.shell.themeOnSurfaceVariant
         font.family: view.shell.uiFont
         font.pixelSize: Tokens.text.body

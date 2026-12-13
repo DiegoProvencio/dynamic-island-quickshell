@@ -8,6 +8,8 @@ Item {
 
     required property var shell
     property real size: 22
+    // Width it can be seen in: the digits wait until they fit.
+    property real room: width
 
     width: row.width * row.scale
     height: size
@@ -49,8 +51,9 @@ Item {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: readout.shell.formatTime(readout.shell.timerSeconds)
-            opacity: readout.shell.timerPaused ? 0.6 : 1
-            Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
+            opacity: ink * Math.max(0, Math.min(1, 1 - (readout.width - readout.room) / 8))
+            property real ink: readout.shell.timerPaused ? 0.6 : 1
+            Behavior on ink { NumberAnimation { duration: Tokens.time.base } }
             color: readout.shell.toneFor(Tokens.tone.orange)
             font.family: readout.shell.uiFont
             font.pixelSize: Tokens.text.title

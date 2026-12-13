@@ -94,9 +94,18 @@ Item {
         font.weight: Font.Medium
     }
 
+    // For the line that comes from the pill (see EarbudIsland.slotFor).
+    readonly property real spot: {
+        const line = list.currentItem as Text
+        const middle = line ? list.y + line.y - list.contentY + line.height / 2 : -1
+        return line && line.lineCount === 1 && middle > list.y + 30 && middle < list.y + list.height - 30 ? middle : -1
+    }
+    onSpotChanged: shell.lyricSpot = spot
+    Component.onDestruction: shell.lyricSpot = -1
+
     ListView {
         id: list
-        anchors { left: parent.left; right: parent.right; top: headerBar.bottom; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; topMargin: 8; bottomMargin: 10 }
+        anchors { left: parent.left; right: parent.right; top: headerBar.bottom; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; topMargin: 14; bottomMargin: 10 }
         visible: lyrics.shell.lyricsSynced
         model: lyrics.shell.lyricLines
         currentIndex: lyrics.shell.lyricIndex
@@ -121,10 +130,13 @@ Item {
             required property var modelData
             readonly property bool current: index === lyrics.shell.lyricIndex
             width: list.width
+            // Its traveller draws it meanwhile.
+            visible: !(current && lyrics.shell.lyricFlying)
             text: modelData.text || "♪"
             wrapMode: Text.WordWrap
             color: lyrics.shell.themeOnSurface
-            opacity: current ? 1 : lineMouse.containsMouse ? 0.7 : 0.34
+            // The line on its way from the pill comes down over these.
+            opacity: lyrics.shell.lyricFlying && index < lyrics.shell.lyricIndex ? 0 : current ? 1 : lineMouse.containsMouse ? 0.7 : 0.34
             scale: current ? 1 : 0.95
             transformOrigin: Item.Left
             font.family: lyrics.shell.uiFont
@@ -149,8 +161,8 @@ Item {
         height: list.height
         visible: false
         gradient: Gradient {
-            GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 0.18; color: "white" }
+            GradientStop { position: 0.04; color: "transparent" }
+            GradientStop { position: 0.2; color: "white" }
             GradientStop { position: 0.8; color: "white" }
             GradientStop { position: 1; color: "transparent" }
         }

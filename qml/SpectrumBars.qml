@@ -1,12 +1,14 @@
-pragma ComponentBehavior: Bound
-
 import QtQuick
+import Quickshell
 
+// The bars of the spectrum, drawn by assets/shaders/spectrum.frag: one item
+// with one property to change per frame of CAVA, where a rectangle per bar
+// had its gradient rebuilt and its colours worked out again each time.
 Item {
     id: spectrum
 
     property var levels: []
-    property int barCount: 20
+    property int barCount: 12   // 16 at most: they travel in a matrix
     property real maxHeight: 18
     property real minimumHeight: 3
     property real amplitudeScale: 0.17
@@ -16,62 +18,40 @@ Item {
     property color tertiary: "#edb8cc"
 
     function valueAt(index) {
-        if (!levels || levels.length === 0 || barCount <= 0)
-            return 0
-        return Number(levels[Math.floor(index * levels.length / barCount)]) || 0
+        return index < barCount ? Number(levels[Math.floor(index * levels.length / barCount)]) || 0 : 0
     }
 
-    function mix(start, end, amount) {
-        const t = Math.max(0, Math.min(1, amount))
-        return Qt.rgba(
-            start.r * (1 - t) + end.r * t,
-            start.g * (1 - t) + end.g * t,
-            start.b * (1 - t) + end.b * t,
-            start.a * (1 - t) + end.a * t
-        )
+    // CAVA already smooths its frames: easing between them would redraw at
+    // the screen's rate. Only settling to rest glides.
+    onLevelsChanged: {
+        if (levels.length === 0) {
+            settle.restart()
+            return
+        }
+        settle.stop()
+        const v = valueAt
+        bars.bars = Qt.matrix4x4(v(0), v(1), v(2), v(3), v(4), v(5), v(6), v(7),
+            v(8), v(9), v(10), v(11), v(12), v(13), v(14), v(15))
+        bars.rest = 1
     }
+    NumberAnimation { id: settle; target: bars; property: "rest"; to: 0; duration: 260; easing.type: Easing.OutQuad }
 
-    function barColor(index) {
-        const t = barCount <= 1 ? 0.5 : index / (barCount - 1)
-        return t < 0.5
-            ? mix(primary, secondary, t * 2)
-            : mix(secondary, tertiary, (t - 0.5) * 2)
-    }
-
-    Row {
+    ShaderEffect {
         id: bars
         anchors.fill: parent
-        spacing: spectrum.gap
-
-        Repeater {
-            model: spectrum.barCount
-            delegate: Rectangle {
-                id: bar
-                required property int index
-                readonly property color tone: spectrum.barColor(index)
-                readonly property real energy: Math.max(0, Math.min(1,
-                    (height - spectrum.minimumHeight) / Math.max(1, spectrum.maxHeight - spectrum.minimumHeight)))
-
-                width: Math.max(1, (bars.width - (spectrum.barCount - 1) * bars.spacing) / spectrum.barCount)
-                height: Math.max(spectrum.minimumHeight,
-                    Math.min(spectrum.maxHeight, spectrum.valueAt(index) * spectrum.amplitudeScale))
-                y: (bars.height - height) / 2
-                radius: width / 2
-                antialiasing: true
-                // Quiet bars recede; loud ones brighten toward a lighter tip.
-                opacity: 0.55 + 0.45 * energy
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: Qt.lighter(bar.tone, 1.18) }
-                    GradientStop { position: 0.5; color: bar.tone }
-                    GradientStop { position: 1.0; color: Qt.lighter(bar.tone, 1.18) }
-                }
-                // CAVA already smooths its frames: easing between them would
-                // redraw at the screen's rate. Only settling to rest glides.
-                Behavior on height {
-                    enabled: spectrum.levels.length === 0
-                    NumberAnimation { duration: 260; easing.type: Easing.OutQuad }
-                }
-            }
-        }
+        anchors.margins: -margin
+        readonly property real margin: 1
+        readonly property size area: Qt.size(spectrum.width, spectrum.height)
+        readonly property real count: spectrum.barCount
+        readonly property real gap: spectrum.gap
+        readonly property real low: spectrum.minimumHeight
+        readonly property real high: spectrum.maxHeight
+        readonly property real gain: spectrum.amplitudeScale
+        readonly property color primary: spectrum.primary
+        readonly property color secondary: spectrum.secondary
+        readonly property color tertiary: spectrum.tertiary
+        property matrix4x4 bars
+        property real rest: 0
+        fragmentShader: "file://" + Quickshell.shellDir + "/assets/shaders/spectrum.frag.qsb"
     }
 }

@@ -131,6 +131,7 @@ Scope {
     readonly property color specialAccentText: theme.specialAccentText
     function toneFor(tone) { return theme.toneFor(tone) }
     function blendTint(base, accent, amount) { return theme.blendTint(base, accent, amount) }
+    function calendarTint(color) { return theme.calendarTint(color) }
     function batteryColorFor(level) { return theme.batteryColorFor(level) }
     function chargeColorFor(level, charging) { return theme.chargeColorFor(level, charging) }
 
@@ -146,6 +147,7 @@ Scope {
     readonly property bool specialOpen: workspaces.specialOpen
     readonly property bool fullscreenApp: workspaces.fullscreen
     readonly property var workspaceApps: workspaces.workspaceApps
+    readonly property var workspaceWindows: workspaces.workspaceWindows
     readonly property bool workspaceAppsReady: workspaces.workspaceAppsReady
     readonly property real barCenterY: workspaces.barCenterY
     readonly property bool hasWorkspaces: workspaces.available
@@ -224,6 +226,7 @@ Scope {
         id: systemState
         tr: root.tr
         config: root.config
+        powerPageOpen: root.mode === "control" && root.controlPage === "power"
     }
 
     // What the earbuds say of themselves. Their views read it as `shell.buds`.
@@ -253,6 +256,15 @@ Scope {
         tr: root.tr
         now: root.now
         open: root.mode === "calendar"
+        noticeMinutes: root.config.eventNotice
+        onEventNear: (event, minutes) => {
+            const calendar = calendars.find(entry => entry.id === event.calendar)
+            const place = Logic.shortPlace(event.place)
+            root.showNotice("calendar", event.title || root.tr("Untitled"),
+                root.tr("In %1 min", minutes) + (place !== "" ? " · " + place : ""),
+                calendar ? root.calendarTint(calendar.color) : root.themePrimary,
+                Logic.calendarLink(event.meet) !== "" ? "join" : "", event)
+        }
     }
 
     // ── Theme ───────────────────────────────────────────────────────────────
@@ -436,6 +448,8 @@ Scope {
     // Weeks of the month the calendar shows (4 to 6).
     property int calendarRows: 5
     property string calendarPage: ""
+    // The event it opens on, from its notice.
+    property var calendarEvent: null
     // One of its pages is turning: seen closer, it is wider than the card.
     property bool pageTurning: false
     // Switching panel (a shortcut, or a button inside one) is a new request:
@@ -453,8 +467,11 @@ Scope {
     property string noticeText: ""
     property string noticeDetail: ""
     property color noticeColor: "#ffffff"
-    // What its button offers: "snooze" (five more minutes) or nothing.
+    // What its button offers: "snooze" (five more minutes), "join" (the video
+    // call of `noticeEvent`) or nothing.
     property string noticeAction: ""
+    // The event of the calendar it is about, if any.
+    property var noticeEvent: null
     // Counts the notices, so the view notices one taking over from another.
     property int noticeSerial: 0
     // Those that arrived meanwhile, shown one after the other.
@@ -558,9 +575,12 @@ Scope {
         const artist = musicPillArtist !== "" ? Math.min(musicArtistRoom, Math.ceil(musicArtistMetrics.advanceWidth) + 2) + Tokens.pill.gap : 0
         const start = musicPillCover ? musicCoverEnd : Tokens.pill.text
         const width = start + text + artist + Tokens.pill.text
-        return musicPillCover ? Math.max(96, Math.min(360, width))
-            : Math.ceil(Math.max(120, Math.min(420, width)) / 8) * 8
+        return dotRoom + (musicPillCover ? Math.max(96, Math.min(360, width))
+            : Math.ceil(Math.max(120, Math.min(420, width)) / 8) * 8)
     }
+
+    // Room that the privacy dots take at the end of a pill.
+    readonly property real dotRoom: systemState.micHeard || systemState.screenShared ? Tokens.pill.dots : 0
 
     // ── Clock pill ──────────────────────────────────────────────────────────
     // Follows the pointer only while the clock shows, so leaving the view does
@@ -600,6 +620,10 @@ Scope {
     readonly property bool showLyrics: config.lyrics !== false && lyricsSynced && mediaAvailable
     // The lyrics of the current track are still being looked up.
     property bool lyricsPending: false
+
+    // Vertical centre of the current line in the lyrics panel, -1 if it takes
+    // more than one row or is out of sight (see LyricsView).
+    property real lyricSpot: -1
 
     // Optimistic play/pause: the button flips immediately and holds until
     // the player confirms or the prediction times out.
@@ -653,6 +677,11 @@ Scope {
     // What the device is called, or at least what it is.
     readonly property string deviceLabel: deviceName || (earbuds.kind === "speaker" ? tr("Speaker")
         : earbuds.kind === "earbuds" ? tr("Earbuds") : tr("Headphones"))
+    // An output's icon; the device the island follows shows what it really is.
+    function sinkIcon(node) {
+        const own = deviceAddress !== "" && String(node?.name ?? "").includes(deviceAddress.replace(/:/g, "_"))
+        return own ? earbuds.kind : systemState.sinkIcon(node)
+    }
     // How much the ring leans so that the blade falls between its halves.
     readonly property real bladeTilt: 90 - island.disconnectEffect.lean * 180 / Math.PI
     // The ring takes a moment to get there; the blade waits for it.
@@ -817,9 +846,10 @@ Scope {
     readonly property bool titleFlying: travelTitle.flying
     readonly property bool lyricFlying: travelLyric.flying
     readonly property bool nameFlying: travelName.flying
+    readonly property bool budsFlying: travelLeft.flying || travelRight.flying
     readonly property bool workspacesFlying: travelTiles.count > 0 && (travelTiles.itemAt(0) as Traveller)?.flying === true
     function travellers() {
-        const all = [travelCover, travelClock, travelTitle, travelLyric, travelName]
+        const all = [travelCover, travelClock, travelTitle, travelLyric, travelName, travelLeft, travelRight]
         for (let index = 0; index < travelTiles.count; index++)
             all.push(travelTiles.itemAt(index) as Traveller)
         return all
@@ -838,20 +868,23 @@ Scope {
     }
 
     function osdWidth() {
-        if (osdShownKind === "power")
-            return 216
         if (osdShownKind === "workspace")
             return workspacePillWidth()
-        return 248
+        return (osdShownKind === "power" ? 216 : 248) + dotRoom
     }
 
-    // Workspace overview: 84 px square tiles, 8 px apart, up to six per row.
-    readonly property int overviewColumns: Math.max(1, Math.min(6, workspaceIds.length))
+    // Workspace overview: each tile is its screen in small with its name and
+    // apps below, three to a row. Past nine, or without previews, square tiles
+    // up to six per row.
+    readonly property bool overviewPreviews: config.overviewPreviews !== false && workspaceIds.length <= 9
+    readonly property var overviewTile: overviewPreviews ? Tokens.overview.preview : Tokens.overview.plain
+    readonly property real screenRatio: workspaces.screenRatio
+    readonly property int overviewColumns: Math.max(1, Math.min(overviewTile.columns, workspaceIds.length))
     readonly property int overviewRows: Math.ceil(workspaceIds.length / overviewColumns)
 
     // Waybar's pill: 15.5 px padding each side around the workspace row.
     function workspacePillWidth() {
-        return (31 + 33 + 27 * Math.max(0, workspaceSlots - 1)) * wb
+        return (31 + 33 + 27 * Math.max(0, workspaceSlots - 1)) * wb + 2 * dotRoom
     }
 
     // Size of every view: the card morphs to the current one's and each view
@@ -867,10 +900,11 @@ Scope {
             music: pill(musicPillWidth, compactHeight),
             osd: pill(osdWidth(), compactHeight),
             device: pill(deviceView.contentWidth, compactHeight),
-            notice: pill(noticeAction !== "" ? 344 : 316, 60),
+            notice: pill(noticeView.contentWidth, 60),
             control: panel(420, controlPage === "" || controlPageHeight === 0 ? controlHeight : Math.min(controlHeight, controlPageHeight)),
             calendar: panel(agenda.configured ? 560 : 380, agenda.configured ? 312 : 96 + 36 * calendarRows),
-            overview: panel(overviewColumns * 92 + 28, overviewRows * 92 + 28),
+            overview: panel(overviewColumns * (overviewTile.width + Tokens.overview.gap) - Tokens.overview.gap + 2 * Tokens.overview.margin,
+                overviewRows * (overviewTile.height + Tokens.overview.gap) - Tokens.overview.gap + 2 * Tokens.overview.margin),
             player: panel(480, 190),
             // Just the header and a note when there are no lyrics to read.
             lyrics: panel(460, lyricsSynced ? 340 : 120),
@@ -910,25 +944,42 @@ Scope {
             },
             lyric: {
                 music: showingLyricLine ? { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom } : null,
-                // PlayerView's strip text: 40 (margins) + 180 (volume and
-                // control centre) + 35 (icon) + 14 (right margin) = 269.
-                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 269 }
+                // PlayerView's strip text: 40 (margins) + 144 (volume) +
+                // 35 (icon) + 14 (right margin) = 233.
+                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 233 },
+                // Where LyricsView has the line, if it takes one row.
+                lyrics: lyricSpot > 0 ? { x: 24, y: lyricSpot, size: Tokens.text.heading, width: width - 48 } : null
             },
             name: {
                 device: { x: deviceView.textX, y: compactHeight / 2, size: Tokens.text.body, width: deviceView.labelWidth + 2 },
                 details: { x: Tokens.space.panel, y: 30, size: Tokens.text.title, width: width - 2 * Tokens.space.panel - 140 }
-            }
+            },
+            budLeft: budSlots("left"),
+            budRight: budSlots("right")
         }
         const slot = kind.startsWith("workspace") ? workspaceSlot(Number(kind.slice(9)), view) : slots[kind][view]
         if (!slot)
             return null
         return Object.assign({}, slot, { x: slot.x - width / 2 })
     }
+    // An earbud: half of the ring in the pill and whole in its panel, unless it
+    // is put away. The ring goes to the middle for the katana, so not then.
+    function budSlots(part) {
+        const entry = earbuds[part]
+        if (!earbuds.detailed || entry.place === "case" || disconnecting)
+            return {}
+        const docked = other => other.place === "case" ? 1 : 0
+        const home = Logic.earbudStage(docked(earbuds.left), docked(earbuds.right))[part]
+        return {
+            device: { x: Tokens.pill.art + musicCoverSize / 2, y: compactHeight / 2, size: musicCoverSize },
+            details: { x: viewSizes.details.width / 2 + home.x, y: Tokens.earbuds.floor - 4 - home.size / 2, size: home.size }
+        }
+    }
     // Where the pill's text starts, and the room it has.
     readonly property real musicTextX: musicPillCover ? musicCoverEnd
         : Tokens.pill.text + Math.max(0, (viewSizes.music.width - 2 * Tokens.pill.text - musicTextMetrics.advanceWidth) / 2)
     readonly property real musicTextRoom: musicPillArtist !== "" ? Math.ceil(musicTextMetrics.advanceWidth) + 2
-        : viewSizes.music.width - musicTextX - Tokens.pill.text + 2
+        : viewSizes.music.width - musicTextX - Tokens.pill.text + 2 - (musicPillCover ? dotRoom : 0)
 
     // A workspace in the pill (its kanji) and in the overview (its tile).
     function workspaceSlot(index, view) {
@@ -937,8 +988,10 @@ Scope {
         if (view === "overview") {
             const column = index % overviewColumns
             const row = Math.floor(index / overviewColumns)
-            return { x: 18 + column * 92, y: 18 + row * 92 + 42, size: Tokens.text.heading, corner: Tokens.radius.tile,
-                width: 84, height: 84, inkX: 22, inkY: 22 }
+            const tile = overviewTile
+            return { x: Tokens.overview.margin + column * (tile.width + Tokens.overview.gap),
+                y: Tokens.overview.margin + row * (tile.height + Tokens.overview.gap) + tile.height / 2,
+                size: tile.label, corner: Tokens.radius.tile, width: tile.width, height: tile.height, inkX: tile.x, inkY: tile.y }
         }
         if (view !== "workspaces" && !(view === "osd" && osdShownKind === "workspace"))
             return null
@@ -1013,15 +1066,20 @@ Scope {
 
     // ── Notices ────────────────────────────────────────────────────────────
     // Returns whether the notice was shown (not during the katana cut).
-    function showNotice(icon, title, detail, tone, action) {
+    function showNotice(icon, title, detail, tone, action, event) {
         if (disconnecting || title === "")
             return false
-        if (noticeTitle !== "" && noticeTitle !== title) {
-            noticeQueue = noticeQueue.filter(next => next[1] !== title).concat([[icon, title, detail, tone, action]]).slice(-4)
+        // The same one again only brings it up to date. Two events may share
+        // their title.
+        const about = event?.id ?? ""
+        if (noticeTitle !== "" && (noticeTitle !== title || (noticeEvent?.id ?? "") !== about)) {
+            noticeQueue = noticeQueue.filter(next => next[1] !== title || (next[5]?.id ?? "") !== about)
+                .concat([[icon, title, detail, tone, action, event]]).slice(-4)
             return true
         }
         noticeSerial += 1
         noticeAction = action ?? ""
+        noticeEvent = event ?? null
         noticeTimer.interval = Logic.noticeDuration(title + detail, noticeAction !== "")
         noticeIcon = icon
         noticeText = title
@@ -1077,6 +1135,8 @@ Scope {
         strayClickAt = Date.now()
         if (noticeAction === "snooze")
             startTimer(300)
+        else if (noticeAction === "join")
+            Qt.openUrlExternally(Logic.calendarLink(noticeEvent?.meet))
         dismissNotice()
     }
 
@@ -1090,10 +1150,24 @@ Scope {
     function primaryAction() {
         if (strayClick())
             return
-        if (mode === "notice")
+        if (mode === "notice") {
+            const event = noticeEvent
+            if (event) {
+                calendarEvent = event
+                openPanel("calendar")
+            }
             dismissNotice()
-        else if (!expanded)
+        } else if (!expanded)
             openPanel(Logic.expansionPanelFor(mode, false))
+    }
+
+    // Right click: the control centre from any pill, and out of a panel or a
+    // notice.
+    function secondaryAction() {
+        if (expanded || mode === "notice")
+            collapseIsland()
+        else if (!strayClick())
+            openPanel("control")
     }
 
     function releaseIsland() {
@@ -1344,9 +1418,17 @@ Scope {
         shown = false
     }
 
+    // One line of CAVA, 60 times a second: a level per bar, each with its ";".
+    property string spectrumFrame: ""
     function updateSpectrum(frame) {
-        const values = frame.trim().split(";").filter(value => value.length > 0).map(value => Number(value))
-        cavaLevels = values
+        // In silence they are all the same.
+        if (frame === spectrumFrame && cavaLevels.length > 0)
+            return
+        spectrumFrame = frame
+        const levels = frame.split(";")
+        if (levels[levels.length - 1].trim() === "")
+            levels.pop()
+        cavaLevels = levels
     }
 
     // Charge of the earbuds, -1 when unknown.
@@ -1691,6 +1773,7 @@ Scope {
         function previewConnect() { root.previewConnection() }
         function previewDisconnect() { root.previewDisconnection() }
         function controlCenter() { root.togglePanel("control") }
+        function privacy() { root.openControlPage("privacy") }
         function calendar() { root.togglePanel("calendar") }
         function overview() { root.togglePanel("overview") }
         function lyrics() { root.togglePanel("lyrics") }
@@ -1775,6 +1858,7 @@ Scope {
                 osd.disarm()
             }
             const scanFailed = lines.includes("SCAN_ERROR")
+            root.failedPolls = scanFailed ? root.failedPolls + 1 : 0
             if (!scanFailed)
                 root.firstPoll = false
             for (const line of lines) {
@@ -1905,8 +1989,16 @@ Scope {
     readonly property string bluetoothConnected: Bluetooth.devices.values
         .filter(device => device.connected).map(device => device.address).sort().join(",")
     property int fastPolls: 0
+    // Scans in a row that Bluetooth did not answer.
+    property int failedPolls: 0
     onBluetoothConnectedChanged: {
         fastPolls = 4
+        if (failedPolls > 0) {
+            // It answers again: no need to wait for the slow turn.
+            failedPolls = 0
+            if (firstPoll && !watcher.running)
+                pollTimer.restart()
+        }
         if (disconnecting || watcher.running || firstPoll)
             return
         pollTimer.stop()
@@ -1919,7 +2011,7 @@ Scope {
     }
     Timer {
         id: pollTimer
-        interval: Bluetooth.defaultAdapter && (root.firstPoll || root.fastPolls > 0) ? 2500 : 60000
+        interval: Logic.scanDelay(!!Bluetooth.defaultAdapter && (root.firstPoll || root.fastPolls > 0), root.failedPolls)
         running: true
         repeat: false
         onTriggered: watcher.running = true
@@ -2285,7 +2377,7 @@ Scope {
         TimerPill {
             id: timerPill
             shell: root
-            readonly property var span: Logic.timerPillSpan(card.x, card.width, root.revivalWidth, root.timerSlot, Tokens.bubble.gap)
+            readonly property var span: Logic.timerPillSpan(card.x, card.width, root.revivalWidth, root.timerSlot, Tokens.bubble.gap, root.compactHeight)
             x: span.x
             width: span.width
             height: Math.min(root.compactHeight, width)
@@ -2353,9 +2445,12 @@ Scope {
                 }
             }
 
-            // Click to expand, right-click to fold, middle-click to play/pause,
+            // Click to expand, right-click for the control centre (or to
+            // fold), middle-click to play/pause,
             // scroll to change the volume. Buttons inside the player sit above
-            // this area and keep their own clicks.
+            // this area and keep their own clicks. Every wheel that a panel
+            // does not use ends here (its margins, a list at its end): only the
+            // player, where the volume is in sight, lets it be the volume.
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -2363,14 +2458,14 @@ Scope {
                 onPressedChanged: root.pressed = pressed
                 onClicked: (mouse) => {
                     if (mouse.button === Qt.RightButton)
-                        root.collapseIsland()
+                        root.secondaryAction()
                     else if (mouse.button === Qt.MiddleButton)
                         root.togglePlayback()
                     else
                         root.primaryAction()
                 }
                 onWheel: (wheel) => {
-                    if (wheel.angleDelta.y !== 0)
+                    if (wheel.angleDelta.y !== 0 && (!root.expanded || root.mode === "player"))
                         root.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
                 }
             }
@@ -2441,23 +2536,13 @@ Scope {
             }
 
             // Ambient light from the cover's accent, pooled around the artwork.
-            RadialGradient {
-                id: ambientGlow
+            AmbientGlow {
                 anchors.fill: parent
+                radius: card.radius
+                tint: root.accentPrimary
                 readonly property bool lit: root.tideTheme && root.musicPlaying
                     && (root.mode === "player" || root.mode === "lyrics" || root.mode === "music")
                 opacity: lit ? (root.mode === "music" ? 0.7 : 1) : 0
-                visible: opacity > 0
-                horizontalOffset: -width * 0.36
-                horizontalRadius: width * 0.62
-                verticalRadius: Math.max(height * 0.95, 60)
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(root.accentPrimary.r, root.accentPrimary.g, root.accentPrimary.b, 0.26) }
-                    GradientStop { position: 0.55; color: Qt.rgba(root.accentPrimary.r, root.accentPrimary.g, root.accentPrimary.b, 0.08) }
-                    GradientStop { position: 1; color: Qt.rgba(root.accentPrimary.r, root.accentPrimary.g, root.accentPrimary.b, 0) }
-                }
-                layer.enabled: visible
-                layer.effect: OpacityMask { maskSource: roundedViewportMask }
                 Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
             }
 
@@ -2488,7 +2573,7 @@ Scope {
                         CompactWorkspacesView { shell: root }
                         CompactClockView { shell: root }
                         CompactOsdView { shell: root }
-                        CompactNoticeView { shell: root }
+                        CompactNoticeView { id: noticeView; shell: root }
                         CompactDeviceView { id: deviceView; shell: root }
                         CompactMusicView { shell: root }
 
@@ -2528,6 +2613,8 @@ Scope {
                         }
                         TravellingText { id: travelTitle; shell: root; kind: "title"; text: root.trackTitle || root.tr("Now playing") }
                         TravellingText { id: travelLyric; shell: root; kind: "lyric"; text: root.currentLyric }
+                        TravellingBud { id: travelLeft; shell: root; kind: "budLeft"; part: "left" }
+                        TravellingBud { id: travelRight; shell: root; kind: "budRight"; part: "right" }
                         TravellingText { id: travelName; shell: root; kind: "name"; text: root.deviceLabel }
                         Repeater {
                             id: travelTiles
@@ -2559,11 +2646,21 @@ Scope {
                 }
             }
 
+            // The dots are small: what opens their page is the end of the pill.
+            MouseArea {
+                anchors.right: parent.right
+                width: 24
+                height: root.compactHeight
+                visible: root.dotRoom > 0 && !root.expanded && root.mode !== "notice"
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.openControlPage("privacy")
+            }
             PrivacyDots {
                 shell: root
                 anchors.right: parent.right
                 anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
+                // The pill's, not the card's: it would come down with a panel.
+                y: (root.compactHeight - height) / 2
             }
 
             // The light it is born out of after the cut: it spreads from the

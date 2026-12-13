@@ -7,9 +7,16 @@ ModeView {
     id: view
     modeName: "notice"
 
+    // The pill is as wide as this (see shell.viewSizes).
+    readonly property real contentWidth: Math.max(200, Math.min(344, words.x + Math.ceil(Math.max(title.implicitWidth, detail.implicitWidth)) + 1
+        + (offer.visible ? 10 + offer.width + offer.anchors.rightMargin : words.anchors.rightMargin)))
+
     readonly property int serial: shell.noticeSerial
     onSerialChanged: {
-        shake.restart()
+        shake.stop()
+        glyph.rotation = 0
+        if (shell.noticeIcon === "bell" || shell.noticeIcon === "timer")
+            shake.start()
         turn.restart()
     }
     // One notice giving way to the next.
@@ -30,14 +37,12 @@ ModeView {
             size: 20
             color: view.shell.noticeColor
         }
-        // Two short shakes, like a bell: enough to be seen from the side.
+        // A short shake, as a bell or an alarm clock does.
         SequentialAnimation {
             id: shake
-            loops: 2
             NumberAnimation { target: glyph; property: "rotation"; to: 14; duration: 90 }
             NumberAnimation { target: glyph; property: "rotation"; to: -14; duration: 160 }
             NumberAnimation { target: glyph; property: "rotation"; to: 0; duration: 110 }
-            PauseAnimation { duration: 500 }
         }
     }
     Chip {
@@ -47,8 +52,10 @@ ModeView {
         anchors.right: parent.right
         anchors.rightMargin: 15
         anchors.verticalCenter: parent.verticalCenter
-        text: "+5 min"
-        label: view.shell.tr("Five more minutes")
+        readonly property bool joins: view.shell.noticeAction === "join"
+        accented: joins
+        text: joins ? view.shell.tr("Join") : "+5 min"
+        label: joins ? view.shell.tr("Join the video call") : view.shell.tr("Five more minutes")
         onClicked: view.shell.runNoticeAction()
     }
     Column {
@@ -60,6 +67,7 @@ ModeView {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 1
         Text {
+            id: title
             width: parent.width
             text: view.shell.noticeText
             textFormat: Text.PlainText
@@ -70,6 +78,7 @@ ModeView {
             elide: Text.ElideRight
         }
         Text {
+            id: detail
             width: parent.width
             visible: text !== ""
             text: view.shell.noticeDetail

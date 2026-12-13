@@ -5,7 +5,7 @@ import "logic.js" as Logic
 
 // One list that scrolls: the day picked in the month and, after it, the next
 // ones with events.
-ListView {
+FadedList {
     id: list
 
     required property var shell
@@ -18,8 +18,6 @@ ListView {
 
     onDayChanged: Qt.callLater(positionViewAtBeginning)
 
-    clip: true
-    boundsBehavior: Flickable.StopAtBounds
     bottomMargin: Tokens.space.row
     // A sync only touches the rows that say something else: the one under the
     // pointer stays.

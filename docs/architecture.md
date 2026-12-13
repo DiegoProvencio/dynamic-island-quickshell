@@ -10,9 +10,10 @@ One window, one card, many views. A running timer has a pill of its own to the l
 | `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, earbuds and Google Calendar |
 | `qml/Compact*View.qml` | The pill's views, on top of `ModeView` |
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
-| `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage` | Pages of the control centre, on top of `ControlPage` |
+| `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
-| `Traveller`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
+| `WorkspacePreview` | The windows of a workspace in small, one capture each, in the overview |
+| `Traveller`, `Travelling*`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
 | `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
 | `qml/logic.js`, `qml/config.js`, `qml/i18n.js` | Pure functions, options and languages: no state, all tested |

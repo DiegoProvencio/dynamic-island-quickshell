@@ -15,8 +15,9 @@ var space = { panel: 20, row: 14 }
 
 // Collapsed views. From the end of the pill to a drawing (`art`: what leaves a
 // cover as far from the curve as from the straight edges) and to a text
-// (`text`), between what is in it (`gap`), and the size of a cover or a ring.
-var pill = { art: 11, text: 18, gap: 9, cover: 24 }
+// (`text`), between what is in it (`gap`), the size of a cover or a ring,
+// and what the privacy dots take.
+var pill = { art: 11, text: 18, gap: 9, cover: 24, dots: 10 }
 
 // The timer's pill: the gap to the island (and to its own buttons), its ring,
 // and the margins at its start, at its end and after its buttons.
@@ -25,13 +26,19 @@ var bubble = { gap: 8, ring: 20, start: 11, end: 14, buttonsEnd: 6 }
 // The earbuds in their panel: each one and their case, to scale, and where the
 // case stands, from the top.
 var earbuds = { bud: 78, box: 94, floor: 181 }
+// The tiles of the overview, how many go in a row and the middle of their label.
+var overview = {
+    gap: 8, margin: 18,
+    plain: { width: 84, height: 84, columns: 6, label: 20, x: 22, y: 22 },
+    preview: { width: 148, height: 112, columns: 3, label: 16, x: 18, y: 99, inset: 7, strip: 26 }
+}
 // Connected calendar: fixed two-column panel and compact agenda rows.
 var agenda = { month: 252, gap: 24, pane: 244, event: 38, heading: 22, note: 30, apart: 5, bar: 3, notice: 38 }
 
 // `out` old content leaves, `handover` the new one waits before entering,
 // `enter` it fades in and `unfold` its rows settle; `quick` hover and colour
 // feedback, `base` state changes; `page` a page of the calendar turning.
-var time = { out: 110, handover: 70, enter: 220, unfold: 520, quick: 140, base: 200, page: 400 }
+var time = { out: 110, handover: 50, enter: 200, unfold: 520, quick: 140, base: 200, page: 400 }
 
 // Springs for the card and what travels with it (see SpringMorph). Opening a
 // panel overshoots by under 2 %, folding it not at all; `adjust` is for one

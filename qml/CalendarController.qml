@@ -20,6 +20,11 @@ Scope {
     required property date now
     // The calendar is on screen.
     required property bool open
+    // How long before an event `eventNear` tells of it; 0 for never.
+    property int noticeMinutes: 10
+    // What it has told of (Logic.calendarNotices).
+    property var told: []
+    signal eventNear(var event, int minutes)
 
     // The state and reason of gcal.py's last answer (its header lists them);
     // "" until the first one.
@@ -80,7 +85,14 @@ Scope {
         if (task === "")
             start(["status"])
     }
-    onNowChanged: check()
+    onNowChanged: {
+        check()
+        const near = Logic.calendarNotices(events, now.getTime(), noticeMinutes, told)
+        if (near.length === 0)
+            return
+        told = told.concat(near.map(entry => entry.key)).slice(-64)
+        near.forEach(entry => eventNear(entry.event, entry.minutes))
+    }
     onOpenChanged: {
         if (!open)
             return

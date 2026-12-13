@@ -35,7 +35,8 @@ TestCase {
             { tag: "nightTemperature", low: 1000, high: 20000 },
             { tag: "barScale", low: 0.8, high: 1.6 },
             { tag: "foldDelayMs", low: 300, high: 60000 },
-            { tag: "foldUntouchedMs", low: 300, high: 60000 }
+            { tag: "foldUntouchedMs", low: 300, high: 60000 },
+            { tag: "eventNotice", low: 0, high: 60 }
         ]
     }
 

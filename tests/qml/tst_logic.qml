@@ -15,13 +15,22 @@ TestCase {
 
     function test_timer_pill_span() {
         // Set centred on 640: pill 92 + gap 8 + card 160.
-        same(Logic.timerPillSpan(290, 160, 0, 100, 8), { x: 190, width: 92 })
+        same(Logic.timerPillSpan(290, 160, 0, 100, 8, 34), { x: 190, width: 92 })
         // Nothing without a slot, nor while the spring dips under zero.
-        compare(Logic.timerPillSpan(240, 160, 0, 0, 8).width, 0)
-        same(Logic.timerPillSpan(240, 160, 0, -2, 8), { x: 240, width: 0 })
+        compare(Logic.timerPillSpan(240, 160, 0, 0, 8, 34).width, 0)
+        same(Logic.timerPillSpan(240, 160, 0, -2, 8, 34), { x: 240, width: 0 })
         // The card is reborn small at the same centre: the pill does not move.
-        same(Logic.timerPillSpan(360, 20, 160, 100, 8), { x: 190, width: 92 })
-        same(Logic.timerPillSpan(280, 180, 160, 100, 8), { x: 180, width: 92 })
+        same(Logic.timerPillSpan(360, 20, 160, 100, 8, 34), { x: 190, width: 92 })
+        same(Logic.timerPillSpan(280, 180, 160, 100, 8, 34), { x: 180, width: 92 })
+        // It comes out of the card: the gap opens as the drop grows to its height.
+        same(Logic.timerPillSpan(240, 160, 0, 21, 8, 34), { x: 219, width: 17 })
+        same(Logic.timerPillSpan(240, 160, 0, 42, 8, 34), { x: 198, width: 34 })
+    }
+
+    function test_short_place() {
+        compare(Logic.shortPlace("Dentist, 5 High Street"), "Dentist")
+        compare(Logic.shortPlace("Room 3"), "Room 3")
+        compare(Logic.shortPlace(undefined), "")
     }
 
     function test_calendar_notice_offline() {
@@ -761,6 +770,56 @@ TestCase {
         compare(Logic.calendarDue(now + minute, 0, now, false), true)
     }
 
+    function test_calendar_notices() {
+        const now = Date.UTC(2026, 2, 1, 10, 0)
+        const at = minutes => now + minutes * 60000
+        const events = [
+            { id: "soon", calendar: "a", start: at(6), allDay: false },
+            { id: "late", calendar: "a", start: at(4), allDay: false },
+            { id: "far", calendar: "a", start: at(11), allDay: false },
+            { id: "begun", calendar: "a", start: at(-1), allDay: false },
+            { id: "day", calendar: "a", start: at(5), allDay: true }
+        ]
+        const found = Logic.calendarNotices(events, now, 10, [])
+        same(found.map(entry => [entry.event.id, entry.minutes]), [["late", 4], ["soon", 6]])
+        const told = found.map(entry => entry.key)
+        compare(Logic.calendarNotices(events, now, 10, told).length, 0)
+        // Moved to another time, it is news.
+        events[0].start = at(8)
+        same(Logic.calendarNotices(events, now, 10, told).map(entry => entry.event.id), ["soon"])
+        compare(Logic.calendarNotices(events, now, 0, []).length, 0)
+    }
+
+    function test_workspace_windows() {
+        const screens = [{ id: 0, x: 0, y: 0, width: 1920, height: 1080, scale: 1, transform: 0 },
+            { id: 1, x: 1920, y: 0, width: 2160, height: 3840, scale: 2, transform: 1 }]
+        const client = (address, workspace, monitor, at, size, more) => Object.assign({ address: address, "class": "app",
+            workspace: { id: workspace }, monitor: monitor, at: at, size: size, mapped: true, hidden: false,
+            floating: false, fullscreen: 0, focusHistoryID: 0 }, more)
+        const read = rows => Logic.workspaceWindows(JSON.stringify(rows), screens)
+        same(read([client("0xa1", 2, 0, [480, 270], [960, 540])]),
+            { "2": [{ address: "a1", appId: "app", x: 0.25, y: 0.25, width: 0.5, height: 0.5 }] })
+        // Turned and scaled: 1920 x 1080 of the layout, next to the other one.
+        same(read([client("0xb", 3, 1, [1920, 0], [960, 1080])])["3"], [{ address: "b", appId: "app", x: 0, y: 0, width: 0.5, height: 1 }])
+        // Half out of its screen it is cut there; all of it out, nothing.
+        same(read([client("0xc", 1, 0, [-960, 0], [1920, 1080])])["1"], [{ address: "c", appId: "app", x: 0, y: 0, width: 0.5, height: 1 }])
+        same(read([client("0xd", 1, 0, [4000, 0], [100, 100])]), {})
+        // The last used on top of its kind, the floating ones over the rest.
+        same(read([client("0x1", 1, 0, [0, 0], [9, 9], { floating: true, focusHistoryID: 5 }), client("0x2", 1, 0, [0, 0], [9, 9]),
+            client("0x3", 1, 0, [0, 0], [9, 9], { focusHistoryID: 3 })])["1"].map(entry => entry.address), ["3", "2", "1"])
+        same(read([client("0x1", -98, 0, [0, 0], [9, 9]), client("0x2", 1, 7, [0, 0], [9, 9]), client("0x3", 1, 0, [0, 0], [9, 9], { hidden: true })]), {})
+        same(Logic.workspaceWindows("no", screens), {})
+    }
+
+    function test_charge_limit() {
+        compare(Logic.upowerBattery('ao 3 "/org/freedesktop/UPower/devices/line_power_AC" "/org/freedesktop/UPower/devices/mouse_dev_1" "/org/freedesktop/UPower/devices/battery_BAT1"'),
+            "/org/freedesktop/UPower/devices/battery_BAT1")
+        compare(Logic.upowerBattery("ao 0"), "")
+        same(Logic.parseChargeLimit("b true\nb false\nu 80\n"), { supported: true, enabled: false, end: 80 })
+        same(Logic.parseChargeLimit("b false\nb false\nu 0\n"), { supported: false, enabled: false, end: 0 })
+        compare(Logic.parseChargeLimit("").supported, false)
+    }
+
     function test_year_of_events() {
         const events = []
         for (let count = 0; count < 4000; count++) {
@@ -770,5 +829,12 @@ TestCase {
         const calendar = calendarOf(events)
         compare(Object.keys(calendar.index).length, 365)
         compare(calendar.index["2026-01-01"].length, 11)
+    }
+
+    function test_scanDelay() {
+        compare(Logic.scanDelay(false, 0), 60000)
+        compare(Logic.scanDelay(false, 3), 60000)
+        compare([0, 1, 2, 3, 4, 5, 50].map(failures => Logic.scanDelay(true, failures)),
+            [2500, 5000, 10000, 20000, 40000, 60000, 60000])
     }
 }

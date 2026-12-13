@@ -20,6 +20,8 @@ var defaults = {
     privacy: true,
     earbudDetails: true,
     timerSound: true,
+    eventNotice: 10,
+    overviewPreviews: true,
     nightTemperature: 4500,
     barScale: 1.15,
     barMode: true,
@@ -40,7 +42,8 @@ var ranges = {
     nightTemperature: [1000, 20000],
     barScale: [0.8, 1.6],
     foldDelayMs: [300, 60000],
-    foldUntouchedMs: [300, 60000]
+    foldUntouchedMs: [300, 60000],
+    eventNotice: [0, 60]
 }
 
 var themes = ["tide", "matugen"]

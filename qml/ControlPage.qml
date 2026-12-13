@@ -17,8 +17,10 @@ Item {
     property string emptyIcon: ""
     property real contentHeight: 0
     readonly property real wanted: emptyText !== "" ? 176 : body.y + contentHeight + Tokens.space.panel
-    onWantedChanged: report()
-    Component.onCompleted: report()
+    onWantedChanged: if (!settling.running) report()
+    // The card takes the page's height once the main one has gone: before, it
+    // would be seen cut through its rows.
+    Timer { id: settling; interval: Tokens.time.handover; running: true; onTriggered: page.report() }
     // Not while it slides out; and again if it is called back before it is gone.
     function report() {
         if (shell.controlPage !== "")
@@ -26,7 +28,7 @@ Item {
     }
     Connections {
         target: page.shell
-        function onControlPageChanged() { page.report() }
+        function onControlPageChanged() { if (!settling.running) page.report() }
     }
     default property alias content: body.data
 
@@ -50,7 +52,7 @@ Item {
         text: page.title
         color: page.shell.themeOnSurface
         font.family: page.shell.uiFont
-        font.pixelSize: Tokens.text.heading
+        font.pixelSize: Tokens.text.title
         font.weight: Font.DemiBold
         MouseArea {
             anchors.fill: parent

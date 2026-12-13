@@ -15,10 +15,8 @@ Item {
     property string selected: Logic.dayKey(shell.now)
     property var tints: {
         const out = ({})
-        const onDark = shell.themeOnSurface.hslLightness > 0.5
         for (const entry of shell.agenda.calendars) {
-            const own = Qt.color(entry.color)
-            out[entry.color] = Qt.hsla(Math.max(0, own.hslHue), own.hslSaturation, Logic.calendarLightness(own.hslLightness, onDark), 1)
+            out[entry.color] = shell.calendarTint(entry.color)
         }
         return out
     }
@@ -26,8 +24,22 @@ Item {
     function pickToday() { selected = Qt.binding(() => Logic.dayKey(shell.now)) }
     onVisibleChanged: {
         shell.calendarPage = ""
-        if (visible)
+        if (visible) {
             pickToday()
+            showAsked()
+        }
+    }
+    // From its notice: the event, on its day.
+    function showAsked() {
+        const event = shell.calendarEvent
+        shell.calendarEvent = null
+        if (!event)
+            return
+        const day = new Date(event.start)
+        selected = Logic.dayKey(day)
+        go((day.getFullYear() - shell.now.getFullYear()) * 12 + day.getMonth() - shell.now.getMonth())
+        pane.event = event
+        shell.calendarPage = "event"
     }
 
     // The two months on the pages, as offsets from this one, and where the
@@ -67,9 +79,14 @@ Item {
         return turn.running && !clear ? Math.max(upper.layout.rows, lower.layout.rows) : stays
     }
     onRowsChanged: if (!shell.agenda.configured) shell.calendarRows = rows
-    Component.onCompleted: if (!shell.agenda.configured) shell.calendarRows = rows
+    Component.onCompleted: {
+        if (!shell.agenda.configured)
+            shell.calendarRows = rows
+        showAsked()
+    }
 
     AgendaPane {
+        id: pane
         visible: calendar.shell.agenda.configured
         x: 296
         y: 0
@@ -78,6 +95,7 @@ Item {
         shell: calendar.shell
         day: calendar.selected
         tints: calendar.tints
+        transform: Rise { shell: calendar.shell; step: 1 }
     }
 
     MouseArea {
@@ -176,6 +194,7 @@ Item {
         y: 18
         height: 32
         spacing: 2
+        transform: Rise { shell: calendar.shell; step: 1 }
         Chip {
             shell: calendar.shell
             anchors.verticalCenter: parent.verticalCenter
