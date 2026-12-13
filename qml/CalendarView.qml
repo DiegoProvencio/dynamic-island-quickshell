@@ -15,8 +15,11 @@ Item {
     property string selected: Logic.dayKey(shell.now)
     property var tints: {
         const out = ({})
-        for (const c of shell.agenda.calendars)
-            out[c.color] = shell.toneFor(c.color)
+        const onDark = shell.themeOnSurface.hslLightness > 0.5
+        for (const entry of shell.agenda.calendars) {
+            const own = Qt.color(entry.color)
+            out[entry.color] = Qt.hsla(Math.max(0, own.hslHue), own.hslSaturation, Logic.calendarLightness(own.hslLightness, onDark), 1)
+        }
         return out
     }
     onVisibleChanged: if (visible) { selected = Logic.dayKey(shell.now); shell.calendarPage = "" }
@@ -162,7 +165,8 @@ Item {
     }
 
     Row {
-        x: calendar.shell.agenda.configured ? 172 : parent.width - width - Tokens.space.panel
+        // The arrows stay put: "Today" comes in at their left.
+        x: (calendar.shell.agenda.configured ? Tokens.space.panel + Tokens.agenda.month + Tokens.agenda.gap / 2 : parent.width - Tokens.space.panel) - width
         y: 18
         height: 32
         spacing: 2

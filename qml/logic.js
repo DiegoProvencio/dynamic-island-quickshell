@@ -765,6 +765,12 @@ function agendaRows(index, covers, calendars, selected, max, shell, tints, opene
     return rows.slice(0, max)
 }
 
+// The colour a calendar is drawn in: its own, which tells it from the others in
+// any theme, with the lightness that reads over a dark or a light surface.
+function calendarLightness(lightness, onDark) {
+    return onDark ? Math.max(0.5, lightness) : Math.min(0.45, lightness)
+}
+
 function calendarLink(url) {
     return /^https:\/\/(meet\.google\.com\/|calendar\.google\.com\/|www\.google\.com\/calendar\/)/.test(String(url || "")) ? url : ""
 }
