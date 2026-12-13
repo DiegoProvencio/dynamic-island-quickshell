@@ -334,9 +334,7 @@ Scope {
         const views = []
         if (musicEngaged)
             views.push("music")
-        // The bar has its own.
-        if (!barMode || !hasWorkspaces)
-            views.push("clock")
+        views.push("clock")
         if (hasDevice)
             views.push("device")
         if (barMode && hasWorkspaces)
