@@ -12,6 +12,17 @@ function timerPillSpan(cardX, cardWidth, heldWidth, slot, gap) {
     return { x: edge - room, width: Math.max(0, room - gap) }
 }
 
+// Whether a new brightness is worth announcing: not when the screen dims with
+// nobody there (`idle`), nor when it then goes back to where it was.
+// `undimmed` is that level, -1 if it has not dimmed by itself.
+function brightnessChange(level, last, undimmed, idle) {
+    if (last < 0 || Math.abs(level - last) <= 0.001)
+        return { announce: false, undimmed: undimmed }
+    if (idle)
+        return { announce: false, undimmed: undimmed < 0 ? last : undimmed }
+    return { announce: undimmed < 0 || Math.abs(level - undimmed) > 0.01, undimmed: -1 }
+}
+
 // lyrics.py output: a first line with the kind, then the lyrics. Only
 // "SYNCED" (LRC) text yields lines; one line may carry several time tags.
 function parseLyricsText(text) {

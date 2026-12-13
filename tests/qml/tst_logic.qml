@@ -24,6 +24,20 @@ TestCase {
         same(Logic.timerPillSpan(280, 180, 160, 100, 8), { x: 180, width: 92 })
     }
 
+    function test_brightness_change() {
+        // The first reading and the same level say nothing; a key does.
+        same(Logic.brightnessChange(0.6, -1, -1, false), { announce: false, undimmed: -1 })
+        same(Logic.brightnessChange(0.6, 0.6, -1, false), { announce: false, undimmed: -1 })
+        same(Logic.brightnessChange(0.7, 0.6, -1, false), { announce: true, undimmed: -1 })
+        // Dims alone, in one step or two, and comes back with the user.
+        same(Logic.brightnessChange(0.3, 0.6, -1, true), { announce: false, undimmed: 0.6 })
+        same(Logic.brightnessChange(0.02, 0.3, 0.6, true), { announce: false, undimmed: 0.6 })
+        same(Logic.brightnessChange(0.6, 0.02, 0.6, false), { announce: false, undimmed: -1 })
+        // After that, or instead of it, the keys are announced again.
+        same(Logic.brightnessChange(0.7, 0.6, -1, false), { announce: true, undimmed: -1 })
+        same(Logic.brightnessChange(0.1, 0.02, 0.6, false), { announce: true, undimmed: -1 })
+    }
+
     function test_workspace_label() {
         compare(Logic.workspaceLabel(3, "numbers"), "3")
         compare(Logic.workspaceLabel(3, "kanji"), "三")

@@ -36,7 +36,7 @@ hl.bind("SUPER + C", hl.dsp.exec_cmd(island .. "calendar"))
 hl.bind("SUPER + TAB", hl.dsp.exec_cmd(island .. "overview"))
 ```
 
-The island announces volume and brightness whoever changes them, so your usual keys need nothing. If your scripts also send a notification for that, you can drop it.
+The island announces volume and brightness whoever changes them (except a screen that dims, and comes back, because nobody is using it), so your usual keys need nothing. If your scripts also send a notification for that, you can drop it.
 
 ## Touchpad gestures
 
