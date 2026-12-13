@@ -1547,8 +1547,12 @@ Scope {
     onIdleClockEnabledChanged: {
         if (idleClockEnabled && !shown && !fullscreenApp)
             shown = true
-        else if (!idleClockEnabled && shown && mode === "clock" && !manualRequested)
-            shown = false
+        else if (!idleClockEnabled)
+            Qt.callLater(leaveIdleClock)   // `restingVisible` may not have followed yet
+    }
+    function leaveIdleClock() {
+        if (!idleClockEnabled && shown && mode === "clock" && !manualRequested && !musicStays)
+            releaseIsland()
     }
 
     onTrackTitleChanged: lyricsDebounce.restart()
