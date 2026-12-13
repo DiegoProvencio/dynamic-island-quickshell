@@ -2,7 +2,7 @@
 
 check: lint
 	bash -n install.sh scripts/*.sh tests/*.sh
-	python3 -I -c "import ast; [ast.parse(open(f).read()) for f in ('scripts/lyrics.py', 'scripts/earbuds.py')]"
+	python3 -I -c "import ast; [ast.parse(open(f).read()) for f in ('scripts/lyrics.py', 'scripts/earbuds.py', 'scripts/gcal.py')]"
 	git diff --check
 
 lint:
@@ -13,6 +13,7 @@ test: check
 	tests/test-earbuds.sh
 	tests/test-album-color.sh
 	tests/test-lyrics.sh
+	bash tests/test-gcal.sh
 	tests/test-player-position.sh
 	tests/test-quick-toggles.sh
 	tests/test-shaders.sh

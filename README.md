@@ -10,7 +10,7 @@ Your music, your earbuds, your notices and your quick settings in one pill at th
 
 - **Music.** Cover, title and synced lyrics in the pill; controls, spectrum and the whole lyrics when you open it. Any MPRIS player works.
 - **Earbuds.** A card as they connect, the charge of each one, and a katana that cuts the island in two when they leave.
-- **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer.
+- **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer. The active countdown also has its own pill beside the island.
 - **Calendar.** A month at a glance, with pages that turn.
 - **On-screen display.** Volume, brightness, charger and workspace, without a second program.
 - **Workspaces.** It can live in the middle of your bar and show them.
@@ -73,6 +73,8 @@ bind = SUPER, C, exec, qs -c island-shell ipc call island calendar
 ```
 
 There are [many more commands](docs/ipc.md), and [touchpad gestures](docs/hyprland.md#touchpad-gestures) too.
+
+Connect a personal Google Calendar client with the [calendar setup guide](docs/google-calendar.md).
 
 ## Make it yours
 

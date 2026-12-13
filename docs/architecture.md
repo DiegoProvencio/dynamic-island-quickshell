@@ -1,16 +1,17 @@
 # How it is built
 
-One window, one card, many views. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
+One window, one card, many views. A running timer has a pill of its own to the left of the card (`TimerPill.qml`), the two centred as a set: `timerSlot`, its width plus the gap, moves with the card's spring. It leaves while a panel is open. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
 
 ## The map
 
 | Where | What |
 |---|---|
 | `qml/EarbudIsland.qml` | What shows, the card and its motion, gestures, commands, the window |
-| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, earbuds |
+| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, earbuds and Google Calendar |
 | `qml/Compact*View.qml` | The pill's views, on top of `ModeView` |
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage` | Pages of the control centre, on top of `ControlPage` |
+| `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `Traveller`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
 | `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
@@ -28,7 +29,7 @@ The first that applies wins:
 2. an open panel;
 3. a notice;
 4. the volume, brightness, charger or workspace;
-5. the view you picked, or else music, timer, and the workspaces or the clock.
+5. the view you picked, or else music and the workspaces or the clock. The timer is drawn beside the card when it is compact.
 
 ## Adding a view
 

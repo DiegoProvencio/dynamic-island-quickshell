@@ -1,10 +1,13 @@
 pragma ComponentBehavior: Bound
 
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import Quickshell.Wayland
 import QtQuick
+import "logic.js" as Logic
 
 // Owns what the OSD and the battery warnings react to: volume changes on the
 // default output, the screen backlight (and setting its level), the power
@@ -37,6 +40,8 @@ Scope {
     // Backlight device under /sys/class/backlight, "" without one.
     property string backlightDevice: ""
     property real lastBrightness: -1
+    // Level from before the screen dimmed by itself, -1 when it has not.
+    property real undimmedBrightness: -1
     // Level waiting for the last change to end, -1 when none.
     property real pendingBrightness: -1
     // Lowest threshold already warned about (100: none) while discharging.
@@ -171,10 +176,47 @@ Scope {
             if (maximum <= 0 || !Number.isFinite(value))
                 return
             const level = value / maximum
-            if (controller.lastBrightness >= 0 && Math.abs(level - controller.lastBrightness) > 0.001)
-                controller.requested("brightness", level, false)
+            const change = Logic.brightnessChange(level, controller.lastBrightness, controller.undimmedBrightness, idleMonitor.isIdle)
+            controller.undimmedBrightness = change.undimmed
             controller.lastBrightness = level
+            if (controller.keysOnly ? Date.now() - controller.brightnessKeyAt < 1500 : change.announce)
+                controller.requested("brightness", level, false)
         }
+    }
+
+    // With `osd.brightness` set to "keys", only the laptop's brightness keys are
+    // announced: not a script, nor the screen that dims. Hyprland tells of each
+    // press with a bind that leaves yours alone; it is added while the island
+    // runs, never to a file, and again when the configuration is read anew.
+    // Without Hyprland's Lua configuration it counts as `true`.
+    readonly property bool keysOnly: Hyprland.usingLua && config.osd?.brightness === "keys"
+    property double brightnessKeyAt: 0
+    onKeysOnlyChanged: bindBrightnessKeys()
+    Component.onCompleted: if (keysOnly) bindBrightnessKeys()
+    function bindBrightnessKeys() {
+        if (!Hyprland.usingLua)
+            return
+        const bind = key => "hl.bind(\"" + key + "\", hl.dsp.event(\"island-brightness\"), { non_consuming = true, locked = true, repeating = true })"
+        Hyprland.dispatch("function() for _, b in ipairs(island_brightness_binds or {}) do b:remove() end island_brightness_binds = "
+            + (keysOnly ? "{ " + bind("XF86MonBrightnessUp") + ", " + bind("XF86MonBrightnessDown") + " }" : "nil") + " end")
+    }
+    Connections {
+        target: Hyprland
+        enabled: controller.keysOnly
+        function onRawEvent(event) {
+            if (event.name === "custom" && event.data === "island-brightness")
+                controller.brightnessKeyAt = Date.now()
+            else if (event.name === "configreloaded")
+                controller.bindBrightnessKeys()
+        }
+    }
+
+    // Nobody at the keyboard or the pointer: whatever changes the brightness
+    // now is the system saving power, even with a video holding the screen on.
+    IdleMonitor {
+        id: idleMonitor
+        timeout: 5
+        respectInhibitors: false
     }
 
     Process { id: brightnessProcess; onExited: Qt.callLater(controller.flushBrightness) }

@@ -94,6 +94,9 @@ function sanitize(raw) {
     result.osd = {}
     for (const kind in defaults.osd)
         result.osd[kind] = booleanOr(osd[kind], defaults.osd[kind])
+    // Only what its keys do (see OsdController).
+    if (osd.brightness === "keys")
+        result.osd.brightness = "keys"
     return result
 }
 

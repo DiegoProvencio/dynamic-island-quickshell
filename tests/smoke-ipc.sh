@@ -41,7 +41,8 @@ step 'Earbuds pill, if earbuds are known (else automatic view)' view device
 step 'Workspace pill, in bar mode only (else automatic view)' view workspaces
 step 'Back to the automatic view ("")' view ''
 step 'Notice "Prueba / Smoke"' notice Prueba Smoke
-step 'One-minute timer starts (seen once the notice ends)' startTimer 1
+step 'One-minute timer starts in its independent pill (seen once the notice ends)' startTimer 1
+step 'Legacy timer view request is accepted without changing the view' view timer
 step 'Timer goes away' cancelTimer
 step 'Katana cut of the earbuds' previewDisconnect
 step 'Island hides (bar mode: rests as the workspace pill)' hide

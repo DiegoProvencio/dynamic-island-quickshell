@@ -3,6 +3,26 @@
 // Pure helpers used by EarbudIsland.qml: no QML objects, no state, so they
 // can be tested on their own (tests/qml/tst_logic.qml).
 
+// The timer's pill, to the left of the card: `slot` is its width plus the gap.
+// After the katana cut the card is born small; meanwhile the pill keeps to the
+// edge of the one that was cut (`heldWidth`), or it would jump.
+function timerPillSpan(cardX, cardWidth, heldWidth, slot, gap) {
+    const room = Math.max(0, slot)
+    const edge = cardX + cardWidth / 2 - Math.max(cardWidth, heldWidth) / 2
+    return { x: edge - room, width: Math.max(0, room - gap) }
+}
+
+// Whether a new brightness is worth announcing: not when the screen dims with
+// nobody there (`idle`), nor when it then goes back to where it was.
+// `undimmed` is that level, -1 if it has not dimmed by itself.
+function brightnessChange(level, last, undimmed, idle) {
+    if (last < 0 || Math.abs(level - last) <= 0.001)
+        return { announce: false, undimmed: undimmed }
+    if (idle)
+        return { announce: false, undimmed: undimmed < 0 ? last : undimmed }
+    return { announce: undimmed < 0 || Math.abs(level - undimmed) > 0.01, undimmed: -1 }
+}
+
 // lyrics.py output: a first line with the kind, then the lyrics. Only
 // "SYNCED" (LRC) text yields lines; one line may carry several time tags.
 function parseLyricsText(text) {
@@ -525,4 +545,303 @@ function lowBatteryStep(level, warned) {
 function keepOrder(previous, next) {
     const kept = previous.filter(entry => next.includes(entry))
     return kept.concat(next.filter(entry => !kept.includes(entry)))
+}
+
+// ── Agenda ─────────────────────────────────────────────────────────────────
+// What scripts/gcal.py says and keeps (its header has the format). A day is
+// its text, "YYYY-MM-DD", in local time: such texts sort and compare as days
+// do. Days are counted on the calendar, never in milliseconds: with summer
+// time some last 23 or 25 hours.
+
+function dayKey(date) {
+    const pad = (value, size) => String(value).padStart(size, "0")
+    return pad(date.getFullYear(), 4) + "-" + pad(date.getMonth() + 1, 2) + "-" + pad(date.getDate(), 2)
+}
+
+// The day `count` days after (or before) `key`. UTC only does the sums here:
+// it has no summer time.
+function addDays(key, count) {
+    const [year, month, day] = key.split("-").map(Number)
+    return new Date(Date.UTC(year, month - 1, day + count)).toISOString().slice(0, 10)
+}
+
+// The moment the day begins, as a Date.
+function dayStart(key) {
+    const [year, month, day] = key.split("-").map(Number)
+    return new Date(year, month - 1, day)
+}
+
+function isDay(text) {
+    return /^\d{4}-\d\d-\d\d$/.test(text) && addDays(text, 0) === text
+}
+
+// An event of the cache, ready to use, or null if it makes no sense. `first`
+// and `last` are the days it takes, both included: one that ends at midnight
+// does not take the next. `start` and `end` are milliseconds, and 0 for an
+// all-day event: that one is days, not moments.
+function calendarEvent(raw, color) {
+    const allDay = raw.allDay === true
+    let start = 0, end = 0, first = raw.start, last = raw.start
+    if (allDay) {
+        if (!isDay(raw.start) || !isDay(raw.end) || raw.end < raw.start)
+            return null
+        if (raw.end > raw.start)
+            last = addDays(raw.end, -1)
+    } else {
+        const moment = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/
+        if (!moment.test(raw.start) || !moment.test(raw.end))
+            return null
+        start = Date.parse(raw.start)
+        end = Date.parse(raw.end)
+        if (!(end >= start))
+            return null
+        first = dayKey(new Date(start))
+        last = end > start ? dayKey(new Date(end - 1)) : first
+    }
+    const text = value => typeof value === "string" ? value : ""
+    const link = value => text(value).startsWith("https://") ? value : ""
+    return { id: text(raw.id), calendar: raw.calendar, color: color, title: text(raw.title), place: text(raw.place),
+        meet: link(raw.meet), link: link(raw.link), allDay: allDay, start: start, end: end, first: first, last: last }
+}
+
+// The cache file → { syncedAt, covers, calendars, events }, null if it is not
+// one. What is wrong inside it is left out.
+function parseCalendar(text) {
+    let cache
+    try {
+        cache = JSON.parse(text)
+    } catch (error) {
+        return null
+    }
+    if (cache?.version !== 1 || !isDay(cache.covers?.from) || !isDay(cache.covers.to)
+            || !Array.isArray(cache.calendars) || !Array.isArray(cache.events))
+        return null
+    const calendars = cache.calendars.filter(calendar => typeof calendar?.id === "string").map(calendar => ({
+        id: calendar.id,
+        name: typeof calendar.name === "string" ? calendar.name : "",
+        color: /^#[0-9a-f]{6}$/i.test(calendar.color) ? calendar.color : "#4285f4",
+        primary: calendar.primary === true,
+        loaded: calendar.loaded !== false
+    }))
+    const events = []
+    for (const raw of cache.events) {
+        const calendar = calendars.find(entry => entry.id === raw?.calendar)
+        const event = calendar ? calendarEvent(raw, calendar.color) : null
+        if (event)
+            events.push(event)
+    }
+    return { syncedAt: Number.isFinite(cache.syncedAt) ? cache.syncedAt : 0,
+        covers: { from: cache.covers.from, to: cache.covers.to }, calendars: calendars, events: events }
+}
+
+// { day: [event, …] } for the days in `covers` that have any. Worked out once
+// for the whole cache; everything about one day is then a look-up.
+function eventsByDay(events, covers) {
+    const index = {}
+    if (!covers)
+        return index
+    for (const event of events) {
+        let day = event.first > covers.from ? event.first : covers.from
+        for (; day <= event.last && day < covers.to; day = addDays(day, 1))
+            (index[day] || (index[day] = [])).push(event)
+    }
+    return index
+}
+
+// Which part of an event falls on a day it takes: "all" of the day, the
+// event "whole", or only its "start" or its "end".
+function dayPart(event, key) {
+    if (event.allDay || (event.start <= dayStart(key).getTime() && event.end >= dayStart(addDays(key, 1)).getTime()))
+        return "all"
+    return event.first < key ? "end" : event.last > key ? "start" : "whole"
+}
+
+// What takes the whole day first, then by time.
+function agendaOrder(a, b) {
+    return (b.part === "all") - (a.part === "all") || a.event.start - b.event.start
+        || a.event.end - b.event.end || a.event.title.localeCompare(b.event.title)
+}
+
+// The events of a day in order, as [{ event, key, part }] (see dayPart).
+function dayAgenda(index, key) {
+    return (index[key] || []).map(event => ({ event: event, key: key, part: dayPart(event, key) })).sort(agendaOrder)
+}
+
+// What is on or still to come at `from` (a Date), in the `days` days that
+// start with that one: at most `max`, like dayAgenda's, each event once, on
+// its first day there.
+function upcoming(events, from, days, max) {
+    const today = dayKey(from)
+    const limit = addDays(today, days)
+    const now = from.getTime()
+    return events.filter(event => event.first < limit && event.last >= today
+            && (event.allDay || event.end > now || event.start >= now))
+        .map(event => {
+            const key = event.first > today ? event.first : today
+            return { event: event, key: key, part: dayPart(event, key) }
+        })
+        .sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : agendaOrder(a, b))
+        .slice(0, max)
+}
+
+// Colours of the calendars with something on a day: up to three different
+// ones, in the order of `calendars` so each keeps its place.
+function dayMarks(index, key, calendars) {
+    const events = index[key]
+    if (!events)
+        return []
+    const colors = []
+    for (const calendar of calendars)
+        if (!colors.includes(calendar.color) && events.some(event => event.calendar === calendar.id))
+            colors.push(calendar.color)
+    return colors.slice(0, 3)
+}
+
+// What is known of a day: "full", "partial" (some calendar could not be read)
+// or "none". Only a "full" day without events is free.
+function dayCoverage(covers, calendars, key) {
+    if (!covers || key < covers.from || key >= covers.to)
+        return "none"
+    const loaded = calendars.filter(calendar => calendar.loaded).length
+    return loaded === calendars.length ? "full" : loaded > 0 ? "partial" : "none"
+}
+
+// When an entry of dayAgenda or upcoming is. `clock` writes the time of a
+// Date (12 or 24 h) and `tr` translates.
+function eventWhen(entry, tr, clock) {
+    const { event, part } = entry
+    if (part === "all")
+        return tr("All day")
+    if (part === "start")
+        return tr("From %1", clock(new Date(event.start)))
+    if (part === "end")
+        return tr("Until %1", clock(new Date(event.end)))
+    const start = clock(new Date(event.start))
+    return event.end > event.start ? start + "–" + clock(new Date(event.end)) : start
+}
+
+// "1 h 30 min"; "" for an all-day event or one that takes no time.
+function eventDuration(event) {
+    return formatDuration((event.end - event.start) / 1000)
+}
+
+function eventDays(event, tr, formatDate) {
+    const first = event.allDay ? event.first : dayKey(new Date(event.start))
+    const last = event.allDay ? event.last : dayKey(new Date(Math.max(event.start, event.end - 1)))
+    const label = key => {
+        const date = dayStart(key)
+        const text = formatDate(date, tr("dddd, d MMMM"))
+        return text.charAt(0).toUpperCase() + text.slice(1)
+    }
+    return first === last ? label(first) : label(first) + " – " + label(last)
+}
+
+function eventHours(event, tr, clock) {
+    if (event.allDay) return tr("All day")
+    const duration = eventDuration(event)
+    const hours = clock(new Date(event.start)) + (event.end > event.start ? "–" + clock(new Date(event.end)) : "")
+    return duration ? hours + " · " + duration : hours
+}
+
+// Flatten one chosen day and the following days that have events into a
+// stable keyed model for the agenda ListView.
+function agendaRows(index, covers, calendars, selected, max, shell, tints, opened, width) {
+    const rows = []
+    let key = selected
+    for (let day = 0; day < 370 && rows.length < max; day++, key = addDays(key, 1)) {
+        const events = dayAgenda(index, key)
+        if (day > 0 && events.length === 0) continue
+        rows.push({ id: "day:" + key, kind: "day", key: key, shell: shell, first: rows.length === 0,
+            tint: shell?.themeOnSurface, open: opened, width: width })
+        if (events.length) {
+            for (const entry of events) rows.push({ id: "event:" + entry.event.calendar + ":" + entry.event.id + ":" + key, kind: "event", key: key,
+                entry: entry, shell: shell, first: false, tint: tints?.[entry.event.color] ?? shell?.themeOnSurface, open: opened, width: width })
+        } else {
+            const coverage = dayCoverage(covers, calendars, key)
+            rows.push({ id: "note:" + key, kind: "note", key: key, shell: shell, first: false, tint: shell?.themeOnSurface, open: opened, width: width,
+                note: coverage === "full" ? "free" : coverage === "partial" ? "partial" : "unknown" })
+        }
+    }
+    return rows.slice(0, max)
+}
+
+// The colour a calendar is drawn in: its own, which tells it from the others in
+// any theme, with the lightness that reads over a dark or a light surface.
+function calendarLightness(lightness, onDark) {
+    return onDark ? Math.max(0.5, lightness) : Math.min(0.45, lightness)
+}
+
+function calendarLink(url) {
+    return /^https:\/\/(meet\.google\.com\/|calendar\.google\.com\/|www\.google\.com\/calendar\/)/.test(String(url || "")) ? url : ""
+}
+
+function calendarNotice(account, signingIn, loaded, calendars, tr) {
+    if (signingIn) return { text: tr("Waiting for browser sign-in"), action: "", label: "" }
+    if (account.state === "nokeyring") return { text: tr("Secret Service is unavailable"), action: "", label: "" }
+    if (!account.configured) return { text: tr("Connect your Google Calendar"), action: "login", label: tr("Connect") }
+    if (account.state === "locked") return { text: tr("Keyring is locked"), action: "unlock", label: tr("Unlock") }
+    if (account.state === "expired") return { text: tr("Sign in again to continue"), action: "login", label: tr("Sign in") }
+    if (account.state === "signedout") return { text: tr("Sign in to Google Calendar"), action: "login", label: tr("Sign in") }
+    if (account.state === "offline") return loaded ? null : { text: tr("Offline"), action: "sync", label: tr("Sync now") }
+    if (account.state === "error") {
+        const text = account.reason === "apidisabled" ? tr("Enable the Google Calendar API")
+            : account.reason === "scope" ? tr("Calendar access is missing")
+            : account.reason === "client" ? tr("Check the Google client setup") : tr("Calendar could not be loaded")
+        return { text: text, action: account.reason === "scope" ? "login" : "", label: account.reason === "scope" ? tr("Sign in") : "" }
+    }
+    if (loaded && calendars.some(calendar => !calendar.loaded))
+        return { text: tr("Some calendars could not be loaded"), action: "sync", label: tr("Sync now") }
+    if (!loaded && account.state !== "ok") return { text: tr("Calendar is not loaded"), action: "", label: "" }
+    return null
+}
+
+// A line of gcal.py → { state, reason, syncedAt }, with 0 when there is no
+// cache; null if it is no such line.
+function parseCalendarAnswer(line) {
+    let answer
+    try {
+        answer = JSON.parse(line)
+    } catch (error) {
+        return null
+    }
+    const states = ["unset", "signedout", "ok", "offline", "expired", "locked", "nokeyring", "error"]
+    if (!states.includes(answer?.state))
+        return null
+    return { state: answer.state, reason: typeof answer.reason === "string" ? answer.reason : "",
+        syncedAt: Number.isFinite(answer.syncedAt) ? answer.syncedAt : 0 }
+}
+
+// What is known of the account, { state, reason, syncedAt, configured,
+// connected }, after gcal.py answered `answer` to `command`. An answer that
+// says nothing of the client or the session leaves them as they were; at the
+// first one, a cache tells there was a session.
+function calendarAfter(known, command, answer) {
+    const { state, reason, syncedAt } = answer
+    // `status` does not ask Google: it knows nothing of a session that ended,
+    // unless someone signed in meanwhile.
+    if (command === "status" && state === "ok" && known.state === "expired" && syncedAt <= known.syncedAt)
+        return known
+    const assumed = known.state === "" && syncedAt > 0
+    let configured = known.configured || assumed
+    let connected = known.connected || assumed
+    if (state === "unset")
+        configured = false
+    else if (state !== "nokeyring" && state !== "error")
+        configured = true
+    if (state === "ok" || (state === "offline" && command === "sync"))
+        connected = true
+    else if (["unset", "signedout", "expired"].includes(state))
+        connected = false
+    return { state: state, reason: reason, syncedAt: syncedAt, configured: configured, connected: connected }
+}
+
+// Whether to sync by itself: data over 5 minutes old as the panel opens, or
+// over 6 hours at any time, then not within 30 minutes of a failure. All in
+// milliseconds, 0 for never; a moment still to come (the clock was set back)
+// tells nothing.
+function calendarDue(syncedAt, failedAt, now, opening) {
+    const age = moment => moment > 0 && moment <= now ? now - moment : Infinity
+    const minute = 60000
+    return opening ? age(syncedAt) > 5 * minute
+        : age(syncedAt) > 360 * minute && age(failedAt) > 30 * minute
 }

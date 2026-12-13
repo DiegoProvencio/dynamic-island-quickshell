@@ -77,10 +77,10 @@ Scope {
         : config.firstDayOfWeek === "monday" ? 1 : Qt.locale().firstDayOfWeek % 7
 
     // ── Controllers ─────────────────────────────────────────────────────────
-    // The non-visual logic lives in seven controllers, each owning one area
+    // The non-visual logic lives in eight controllers, each owning one area
     // (the header of each file says what): colours, workspaces, what the OSD
-    // reacts to, the countdown, the media player, the system's switches and
-    // the earbuds' own report.
+    // reacts to, the countdown, the media player, the system's switches, the
+    // earbuds' own report and Google Calendar.
     // This file keeps the state machine (which
     // view shows), the card's geometry and animations, the IPC and the window.
     // After each controller, its state and actions are forwarded under their
@@ -185,10 +185,20 @@ Scope {
     readonly property bool timerActive: countdown.timerActive
     readonly property bool timerPaused: countdown.timerPaused
     readonly property real timerFraction: countdown.timerFraction
+    // Its pill stands to the left of the compact island, the two centred as a
+    // set. `timerSlot` is the pill and its gap: one value, moved by the card's
+    // own spring, gives the place of both and the pill's width.
+    property real timerSlot: 0
+    readonly property real timerSlotTarget: timerPill.wanted ? snap(timerPill.fullWidth + Tokens.bubble.gap) : 0
+    onTimerSlotTargetChanged: applyCardGeometry()
+    // Width of the card that was cut, while the new one grows (see playRevival).
+    property real revivalWidth: 0
 
     MediaController {
         id: media
         suspended: root.disconnecting
+        // Not `lyricsOnScreen`: each change forgets the correction, and a volume
+        // OSD would put the lyrics of a player that publishes late behind.
         exact: root.lyricsSynced && root.shown
         onTrackUpdated: root.adoptTrack()
         onPositionSampled: root.adoptPosition()
@@ -233,6 +243,16 @@ Scope {
                 root.showNotice(earbuds.kind, critical ? root.tr("Battery almost empty") : root.tr("Low battery"),
                     root.deviceLabel + " · " + root.tr("%1%", level), theme.chargeColorFor(level, false))
         }
+    }
+
+    // Google Calendar, for whoever set it up. The calendar reads it as
+    // `shell.agenda`.
+    readonly property CalendarController agenda: googleCalendar
+    CalendarController {
+        id: googleCalendar
+        tr: root.tr
+        now: root.now
+        open: root.mode === "calendar"
     }
 
     // ── Theme ───────────────────────────────────────────────────────────────
@@ -289,11 +309,11 @@ Scope {
         ? viewChoice : autoView
     readonly property string autoView: musicEngaged ? "music"
         : (manualRequested || pinnedOpen) && hasDevice ? "device"
-        : timerActive ? "timer" : barMode && hasWorkspaces ? "workspaces" : "clock"
+        : barMode && hasWorkspaces ? "workspaces" : "clock"
 
     // ── Collapsed views ─────────────────────────────────────────────────────
     // A three-finger horizontal swipe steps through the views available right
-    // now (music, timer, clock, earbuds, workspaces), so the clock or the
+    // now (music, clock, earbuds, workspaces), so the clock or the
     // earbuds' battery can stay on screen while music plays. "" follows the
     // automatic choice above; a picked view lasts until it is unavailable.
     // Changing track takes Super + three fingers, on the music view only.
@@ -302,8 +322,6 @@ Scope {
         const views = []
         if (musicEngaged)
             views.push("music")
-        if (timerActive)
-            views.push("timer")
         views.push("clock")
         if (hasDevice)
             views.push("device")
@@ -342,6 +360,10 @@ Scope {
     onHoveredChanged: {
         if (hovered && expanded)
             pointerVisited = true
+        // As a panel opens the timer gives its place back, and the card may
+        // slide from under a pointer that has not moved: that is no visit.
+        else if (expanded && timerSlot > 0)
+            pointerVisited = false
         if (noticeTitle !== "" && !expanded) {
             // Coming out over a full-screen window it may land on a pointer
             // that was left there: its time runs all the same.
@@ -350,7 +372,7 @@ Scope {
             else
                 noticeTimer.restart()
         }
-        updateHoverPills(true)
+        updateHoverPills()
     }
 
     // ── Auto fold ───────────────────────────────────────────────────────────
@@ -413,6 +435,7 @@ Scope {
     onControlPageChanged: if (controlPage === "") controlPageHeight = 0
     // Weeks of the month the calendar shows (4 to 6).
     property int calendarRows: 5
+    property string calendarPage: ""
     // One of its pages is turning: seen closer, it is wider than the card.
     property bool pageTurning: false
     // Switching panel (a shortcut, or a button inside one) is a new request:
@@ -535,29 +558,22 @@ Scope {
         const artist = musicPillArtist !== "" ? Math.min(musicArtistRoom, Math.ceil(musicArtistMetrics.advanceWidth) + 2) + Tokens.pill.gap : 0
         const start = musicPillCover ? musicCoverEnd : Tokens.pill.text
         const width = start + text + artist + Tokens.pill.text
-        const timer = timerActive ? 32 : 0
-        return musicPillCover ? Math.max(96, Math.min(360, width)) + timer
-            : Math.ceil((Math.max(120, Math.min(420, width)) + timer) / 8) * 8
+        return musicPillCover ? Math.max(96, Math.min(360, width))
+            : Math.ceil(Math.max(120, Math.min(420, width)) / 8) * 8
     }
 
     // ── Clock pill ──────────────────────────────────────────────────────────
     // Follows the pointer only while the clock shows, so leaving the view does
     // not move the time it is leaving with.
     property bool clockPillOpen: false
-    // The timer's does the same, to show its buttons; but only when the
-    // pointer comes to it. If it was already there, it has just pressed
-    // something else, and a second click would land on them.
-    property bool timerPillOpen: false
-    // The earbuds', to say more of them; it also opens as they connect.
+    // The earbuds' says what they are doing as they connect, and only then.
     property bool devicePillOpen: false
-    function updateHoverPills(arrived) {
+    function updateHoverPills() {
         const open = hovered && config.hoverEffects !== false
         if (mode === "clock")
             clockPillOpen = open
-        if (mode === "timer")
-            timerPillOpen = open && arrived
         if (mode === "device")
-            devicePillOpen = open || connectionNotice
+            devicePillOpen = connectionNotice
     }
     readonly property string clockPillDate: formatDate(now, "ddd d MMM").replace(/\./g, "")
     TextMetrics {
@@ -620,6 +636,8 @@ Scope {
         swipeRequestGeneration += 1
         swipeOffset = 0
         card.y = -88
+        timerSlot = timerSlotTarget
+        timerPill.settle()
         card.width = 46
         card.height = 46
         card.radius = 23
@@ -740,6 +758,7 @@ Scope {
         entranceAnimation.stop()
         exitAnimation.stop()
         stopMorph()
+        revivalWidth = card.width   // the timer's pill stays where it was
         const start = compactHeight * 0.5
         card.width = start
         card.height = start
@@ -774,6 +793,11 @@ Scope {
             : size.height > card.height + 8 ? Tokens.spring.open
             : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
         const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius]]
+        // The cut comes with the panel folded, but the timer waits for its end.
+        if (!disconnecting)
+            moves.push([root, "timerSlot", timerSlotTarget])
+        if (revivalWidth > 0)
+            moves.push([root, "revivalWidth", size.width])
         for (const traveller of travellers()) {
             // The lyric line only travels back to the pill: on the way in it
             // would cross the cover and the controls.
@@ -804,6 +828,7 @@ Scope {
     property real unfold: 1
     function stopMorph() {
         morph.halt()
+        revivalWidth = 0
         landTravellers()
         restingMode = mode
     }
@@ -834,17 +859,17 @@ Scope {
     readonly property var viewSizes: {
         const pill = (width, height) => ({ width: snap(width), height: height, radius: height / 2 })
         const panel = (width, height) => ({ width: snap(width), height: snap(height), radius: Tokens.radius.panel })
-        const available = island.width > 24 ? island.width - 24 : 10000
+        // Only the longest lyric beside an open timer has to give way to it.
+        const available = island.width > 24 ? Math.min(island.width - 24, island.width - 4 - timerSlotTarget) : 10000
         const sizes = {
             workspaces: pill(workspacePillWidth(), compactHeight),
             clock: pill(clockPillWidth, compactHeight),
-            timer: pill(timerPillOpen ? 252 : 128, compactHeight),
             music: pill(musicPillWidth, compactHeight),
             osd: pill(osdWidth(), compactHeight),
             device: pill(deviceView.contentWidth, compactHeight),
             notice: pill(noticeAction !== "" ? 344 : 316, 60),
             control: panel(420, controlPage === "" || controlPageHeight === 0 ? controlHeight : Math.min(controlHeight, controlPageHeight)),
-            calendar: panel(380, 96 + 36 * calendarRows),
+            calendar: panel(agenda.configured ? 560 : 380, agenda.configured ? 312 : 96 + 36 * calendarRows),
             overview: panel(overviewColumns * 92 + 28, overviewRows * 92 + 28),
             player: panel(480, 190),
             // Just the header and a note when there are no lyrics to read.
@@ -885,7 +910,9 @@ Scope {
             },
             lyric: {
                 music: showingLyricLine ? { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom } : null,
-                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 259 }
+                // PlayerView's strip text: 40 (margins) + 180 (volume and
+                // control centre) + 35 (icon) + 14 (right margin) = 269.
+                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 269 }
             },
             name: {
                 device: { x: deviceView.textX, y: compactHeight / 2, size: Tokens.text.body, width: deviceView.labelWidth + 2 },
@@ -899,9 +926,9 @@ Scope {
     }
     // Where the pill's text starts, and the room it has.
     readonly property real musicTextX: musicPillCover ? musicCoverEnd
-        : Tokens.pill.text + Math.max(0, (viewSizes.music.width - 2 * Tokens.pill.text - (timerActive ? 32 : 0) - musicTextMetrics.advanceWidth) / 2)
+        : Tokens.pill.text + Math.max(0, (viewSizes.music.width - 2 * Tokens.pill.text - musicTextMetrics.advanceWidth) / 2)
     readonly property real musicTextRoom: musicPillArtist !== "" ? Math.ceil(musicTextMetrics.advanceWidth) + 2
-        : viewSizes.music.width - musicTextX - Tokens.pill.text + 2 - (timerActive ? 32 : 0)
+        : viewSizes.music.width - musicTextX - Tokens.pill.text + 2
 
     // A workspace in the pill (its kanji) and in the overview (its tile).
     function workspaceSlot(index, view) {
@@ -940,6 +967,8 @@ Scope {
         manualRequested = false
         connectionNotice = false   // otherwise mode stays "device" over the panel
         pinnedOpen = true
+        if (target === "calendar")
+            calendarPage = ""
         if (target !== "control" || panel !== "control")
             controlPage = ""
         panel = target
@@ -976,6 +1005,8 @@ Scope {
     function goBack() {
         if (mode === "control" && controlPage !== "")
             controlPage = ""
+        else if (mode === "calendar" && calendarPage !== "")
+            calendarPage = ""
         else
             closePanel()
     }
@@ -1038,10 +1069,12 @@ Scope {
     }
 
     // From the notice that a countdown ended. The second click of a double one
-    // finds another view under the pointer: it is not for it.
-    property double noticePressedAt: 0
+    // finds another view under the pointer: it is not for it. The same goes for
+    // the button that cancels the timer.
+    property double strayClickAt: 0
+    function strayClick() { return Date.now() - strayClickAt < 400 }
     function runNoticeAction() {
-        noticePressedAt = Date.now()
+        strayClickAt = Date.now()
         if (noticeAction === "snooze")
             startTimer(300)
         dismissNotice()
@@ -1055,7 +1088,7 @@ Scope {
 
     // Left click on the compact island.
     function primaryAction() {
-        if (Date.now() - noticePressedAt < 400)
+        if (strayClick())
             return
         if (mode === "notice")
             dismissNotice()
@@ -1150,13 +1183,25 @@ Scope {
         positionSampledAt = 0
         cavaLevels = []
     }
+    // Out of sight the line stays put, so the island is not redrawn for it.
+    readonly property bool lyricsOnScreen: shown && (mode === "music" || mode === "player" || mode === "lyrics")
+    // Back in sight: catch up before the first frame. lyricIndexFrom only holds
+    // on to the old line if it is less than 1.2 s ahead.
+    onLyricsOnScreenChanged: {
+        if (!lyricsOnScreen)
+            return
+        media.samplePosition()
+        updateLyricIndex()
+    }
+
     function adoptPosition() {
         const position = media.position()
         if (position < 0)
             return
         trackPosition = position
         positionSampledAt = Date.now()
-        updateLyricIndex()
+        if (lyricsOnScreen)
+            updateLyricIndex()
     }
 
     function estimatedPosition() {
@@ -1521,20 +1566,24 @@ Scope {
     }
 
     onModeChanged: {
-        updateHoverPills(false)
+        updateHoverPills()
         applyCardGeometry()
     }
 
     // Once the mode has followed: a pill that is leaving keeps its width.
-    onConnectionNoticeChanged: Qt.callLater(updateHoverPills, false)
+    onConnectionNoticeChanged: Qt.callLater(updateHoverPills)
 
     onSystemPanelChanged: if (systemPanel) systemState.refreshToggles()
 
     onIdleClockEnabledChanged: {
         if (idleClockEnabled && !shown && !fullscreenApp)
             shown = true
-        else if (!idleClockEnabled && shown && mode === "clock" && !manualRequested)
-            shown = false
+        else if (!idleClockEnabled)
+            Qt.callLater(leaveIdleClock)   // `restingVisible` may not have followed yet
+    }
+    function leaveIdleClock() {
+        if (!idleClockEnabled && shown && mode === "clock" && !manualRequested && !musicStays)
+            releaseIsland()
     }
 
     onTrackTitleChanged: lyricsDebounce.restart()
@@ -1657,10 +1706,11 @@ Scope {
         }
         function focusWorkspace(id: int) { root.focusWorkspace(id) }
         function toggleSpecial(name: string) { root.toggleSpecial(name) }
-        // Collapsed view: music, timer, clock, device, workspaces, or "" (automatic).
+        // Collapsed view: music, clock, device, workspaces, or "" (automatic).
         // An unknown name changes nothing: `view ?` just reports the current view.
         function view(name: string): string {
-            if (name === "" || ["music", "timer", "clock", "device", "workspaces"].includes(name))
+            if (name === "timer") return root.mode
+            if (name === "" || ["music", "clock", "device", "workspaces"].includes(name))
                 root.viewChoice = name
             return root.mode
         }
@@ -1962,6 +2012,8 @@ Scope {
     SpringMorph {
         id: morph
         onSettled: {
+            root.revivalWidth = 0
+            timerPill.settle()
             root.landTravellers()
             if (root.cutQueued) {
                 root.cutQueued = false
@@ -2103,7 +2155,7 @@ Scope {
         id: lyricTicker
         interval: 150
         repeat: true
-        running: root.lyricsSynced && media.raw === "playing" && root.shown
+        running: root.lyricsSynced && media.raw === "playing" && root.lyricsOnScreen
         onTriggered: root.updateLyricIndex()
     }
 
@@ -2133,7 +2185,11 @@ Scope {
         // do not let a transient opacity value unmap the surface mid-exit.
         visible: root.shown || entranceAnimation.running || exitAnimation.running
             || island.disconnectEffect.active || card.opacity > 0
-        mask: Region { item: card; radius: card.radius }
+        mask: Region {
+            item: card
+            radius: card.radius
+            Region { item: timerPill; radius: timerPill.height / 2 }
+        }
         // Normal: below Waybar's reserved space. Bar mode: on top of the bar.
         // With no bar there is nothing to sit on: it reserves its own strip.
         exclusionMode: root.barMode && strip === 0 ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -2158,30 +2214,53 @@ Scope {
         // Compositor blur behind the glass, kept one pixel inside the outline
         // and following the hover scale. It is dropped while the card is off
         // screen or shattering, so no stray blurred rectangle is left behind.
-        readonly property bool blurActive: root.glassBlur && card.opacity > 0.02
+        readonly property bool cardBlurActive: root.glassBlur && card.opacity > 0.02
             && card.y + card.height > 4 && !island.disconnectEffect.holding
+        // The timer's pill is not cut: it keeps its own.
+        readonly property bool pillBlurActive: root.glassBlur && timerPill.visible && timerPill.opacity > 0.02
+            && timerPill.y + timerPill.height > 4
+        readonly property bool blurActive: cardBlurActive || pillBlurActive
         BackgroundEffect.blurRegion: blurActive ? glassBlurRegion : null
 
         property var blurTrail: []
         FrameAnimation {
             running: island.blurActive && (morph.running || entranceAnimation.running)
-            onTriggered: island.blurTrail = island.blurTrail.slice(-2).concat([{ width: card.width, bottom: card.y + card.height }])
+            onTriggered: island.blurTrail = island.blurTrail.slice(-2).concat([{
+                left: card.x, right: card.x + card.width, bottom: card.y + card.height,
+                pillLeft: timerPill.x, pillRight: timerPill.x + timerPill.width, pillBottom: timerPill.y + timerPill.height
+            }])
             onRunningChanged: if (!running) island.blurTrail = []
         }
 
         readonly property Region glassBlurRegions: Region {
             id: glassBlurRegion
             // The region reaches the screen a couple of frames before the card
-            // drawn with it: while growing it uses the size the card had then,
-            // or a blurred rim would run ahead of the edges.
-            readonly property real visualWidth: Math.min(card.width, island.blurTrail[0]?.width ?? card.width) * card.scale
-            readonly property real visualHeight: (Math.min(card.y + card.height, island.blurTrail[0]?.bottom ?? Infinity) - card.y) * card.scale
-            x: Math.ceil(card.x + (card.width - visualWidth) / 2 + 1)
+            // drawn with it: while it grows or moves, the region is what the
+            // card covers now and covered then, or a blurred rim would run
+            // ahead of the edges.
+            readonly property var past: island.blurTrail[0]
+            readonly property real centre: card.x + card.width / 2
+            readonly property real visualLeft: centre - (centre - Math.max(card.x, past?.left ?? card.x)) * card.scale
+            readonly property real visualWidth: !island.cardBlurActive ? 0
+                : centre + (Math.min(card.x + card.width, past?.right ?? Infinity) - centre) * card.scale - visualLeft
+            readonly property real visualHeight: (Math.min(card.y + card.height, past?.bottom ?? Infinity) - card.y) * card.scale
+            x: Math.ceil(visualLeft + 1)
             y: Math.ceil(card.y + 1)
             width: Math.max(0, Math.floor(visualWidth - 2))
             height: Math.max(0, Math.floor(visualHeight - 2))
             radius: Math.max(0, Math.floor(card.radius * card.scale - 1))
 
+            Region {
+                readonly property var past: glassBlurRegion.past
+                readonly property real left: Math.max(timerPill.x, past?.pillLeft ?? timerPill.x)
+                readonly property real right: Math.min(timerPill.x + timerPill.width, past?.pillRight ?? Infinity)
+                readonly property real bottom: Math.min(timerPill.y + timerPill.height, past?.pillBottom ?? Infinity)
+                x: Math.ceil(left + 1)
+                y: Math.ceil(timerPill.y + 1)
+                width: island.pillBlurActive ? Math.max(0, Math.floor(right - left - 2)) : 0
+                height: Math.max(0, Math.floor(bottom - timerPill.y - 2))
+                radius: Math.max(0, Math.floor(timerPill.height / 2 - 1))
+            }
             Region {
                 intersection: Intersection.Intersect
                 width: island.width
@@ -2203,7 +2282,19 @@ Scope {
             onCleared: if (root.systemPanel) root.closePanel()
         }
 
-        // Soft drop shadow: a wide ambient haze plus a tighter contact shadow.
+        TimerPill {
+            id: timerPill
+            shell: root
+            readonly property var span: Logic.timerPillSpan(card.x, card.width, root.revivalWidth, root.timerSlot, Tokens.bubble.gap)
+            x: span.x
+            width: span.width
+            height: Math.min(root.compactHeight, width)
+            // Level with the pills: a notice or a panel grows downwards.
+            y: card.y + (Math.min(card.height, root.compactHeight) - height) / 2
+            // It comes and goes with the island, but the cut is not for it.
+            opacity: root.disconnecting || root.reviving || revival.running ? 1 : card.opacity
+        }
+
         Item {
             id: cardShadow
             x: card.x
@@ -2220,27 +2311,12 @@ Scope {
             scale: card.scale
             transformOrigin: Item.Top
 
-            RectangularGlow {
-                x: 0; y: 10
-                width: parent.width; height: parent.height
-                glowRadius: 22
-                spread: 0
-                cornerRadius: card.radius + glowRadius
-                color: Qt.rgba(0, 0, 0, 0.34)
-            }
-            RectangularGlow {
-                x: 0; y: 3
-                width: parent.width; height: parent.height
-                glowRadius: 6
-                spread: 0.1
-                cornerRadius: card.radius + glowRadius
-                color: Qt.rgba(0, 0, 0, 0.42)
-            }
+            SoftShadow { anchors.fill: parent; radius: card.radius }
         }
 
         Rectangle {
             id: card
-            x: (parent.width - width) / 2
+            x: (parent.width - width + Math.max(0, root.timerSlot)) / 2
             y: -88
             width: 46
             height: 46
@@ -2412,7 +2488,6 @@ Scope {
                         CompactWorkspacesView { shell: root }
                         CompactClockView { shell: root }
                         CompactOsdView { shell: root }
-                        CompactTimerView { shell: root }
                         CompactNoticeView { shell: root }
                         CompactDeviceView { id: deviceView; shell: root }
                         CompactMusicView { shell: root }

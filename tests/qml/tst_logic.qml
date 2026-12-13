@@ -13,6 +13,45 @@ TestCase {
         compare(JSON.stringify(actual), JSON.stringify(expected))
     }
 
+    function test_timer_pill_span() {
+        // Set centred on 640: pill 92 + gap 8 + card 160.
+        same(Logic.timerPillSpan(290, 160, 0, 100, 8), { x: 190, width: 92 })
+        // Nothing without a slot, nor while the spring dips under zero.
+        compare(Logic.timerPillSpan(240, 160, 0, 0, 8).width, 0)
+        same(Logic.timerPillSpan(240, 160, 0, -2, 8), { x: 240, width: 0 })
+        // The card is reborn small at the same centre: the pill does not move.
+        same(Logic.timerPillSpan(360, 20, 160, 100, 8), { x: 190, width: 92 })
+        same(Logic.timerPillSpan(280, 180, 160, 100, 8), { x: 180, width: 92 })
+    }
+
+    function test_calendar_notice_offline() {
+        const tr = text => text
+        const account = { state: "offline", configured: true }
+        // What is kept stays with no strip over it; with nothing kept, it says why.
+        compare(Logic.calendarNotice(account, false, true, [], tr), null)
+        compare(Logic.calendarNotice(account, false, false, [], tr).action, "sync")
+    }
+
+    function test_calendar_lightness() {
+        compare(Logic.calendarLightness(0.28, true), 0.5)
+        compare(Logic.calendarLightness(0.6, true), 0.6)
+        compare(Logic.calendarLightness(0.6, false), 0.45)
+    }
+
+    function test_brightness_change() {
+        // The first reading and the same level say nothing; a key does.
+        same(Logic.brightnessChange(0.6, -1, -1, false), { announce: false, undimmed: -1 })
+        same(Logic.brightnessChange(0.6, 0.6, -1, false), { announce: false, undimmed: -1 })
+        same(Logic.brightnessChange(0.7, 0.6, -1, false), { announce: true, undimmed: -1 })
+        // Dims alone, in one step or two, and comes back with the user.
+        same(Logic.brightnessChange(0.3, 0.6, -1, true), { announce: false, undimmed: 0.6 })
+        same(Logic.brightnessChange(0.02, 0.3, 0.6, true), { announce: false, undimmed: 0.6 })
+        same(Logic.brightnessChange(0.6, 0.02, 0.6, false), { announce: false, undimmed: -1 })
+        // After that, or instead of it, the keys are announced again.
+        same(Logic.brightnessChange(0.7, 0.6, -1, false), { announce: true, undimmed: -1 })
+        same(Logic.brightnessChange(0.1, 0.02, 0.6, false), { announce: true, undimmed: -1 })
+    }
+
     function test_workspace_label() {
         compare(Logic.workspaceLabel(3, "numbers"), "3")
         compare(Logic.workspaceLabel(3, "kanji"), "三")
@@ -506,5 +545,230 @@ TestCase {
         compare(Logic.keepOrder(["a", "b", "c"], ["c", "d", "a"]), ["a", "c", "d"])
         compare(Logic.keepOrder([], ["b", "a"]), ["b", "a"])
         compare(Logic.keepOrder(["a"], []), [])
+    }
+
+    // ── Agenda ──────────────────────────────────────────────────────────────
+    // Moments are built in local time, so this holds in any time zone.
+
+    function moment(day, hour, minute) { return new Date(2026, 11, day, hour, minute ?? 0) }
+    function timed(title, start, end, calendar) {
+        return { id: title, calendar: calendar ?? "a", title: title, start: start.toISOString(),
+            end: end.toISOString(), allDay: false, place: "", meet: "", link: "" }
+    }
+    function days(title, start, end, calendar) {
+        return { id: title, calendar: calendar ?? "a", title: title, start: start, end: end, allDay: true }
+    }
+    function calendarOf(events, covers) {
+        const cache = Logic.parseCalendar(JSON.stringify({ version: 1, syncedAt: 5,
+            covers: covers ?? { from: "2026-01-01", to: "2028-01-01" },
+            calendars: [{ id: "a", name: "A", color: "#111111", loaded: true }, { id: "b", name: "B", color: "#222222", loaded: true },
+                { id: "c", name: "C", color: "#111111", loaded: true }, { id: "d", name: "D", color: "#444444", loaded: true },
+                { id: "e", name: "E", color: "#555555", loaded: true }],
+            events: events }))
+        cache.index = Logic.eventsByDay(cache.events, cache.covers)
+        return cache
+    }
+    function daysOf(event) { return Object.keys(calendarOf([event]).index).sort() }
+    function clock(date) { return date.getHours() + ":" + String(date.getMinutes()).padStart(2, "0") }
+
+    function test_days() {
+        compare(Logic.dayKey(new Date(2026, 0, 5, 23, 59)), "2026-01-05")
+        compare(Logic.addDays("2026-12-31", 1), "2027-01-01")
+        compare(Logic.addDays("2028-03-01", -1), "2028-02-29")
+        compare(Logic.dayStart("2026-12-14").getTime(), new Date(2026, 11, 14).getTime())
+        compare(Logic.isDay("2026-02-30"), false)
+        compare(Logic.isDay("2026-2-3"), false)
+        compare(Logic.isDay(undefined), false)
+    }
+
+    function test_days_of_an_event() {
+        compare(daysOf(days("one", "2026-12-14", "2026-12-15")), ["2026-12-14"])
+        compare(daysOf(days("three", "2026-12-30", "2027-01-02")), ["2026-12-30", "2026-12-31", "2027-01-01"])
+        compare(daysOf(days("empty", "2026-12-14", "2026-12-14")), ["2026-12-14"])
+        compare(daysOf(timed("night", moment(14, 22), moment(15, 2))), ["2026-12-14", "2026-12-15"])
+        compare(daysOf(timed("to midnight", moment(14, 22), moment(15, 0))), ["2026-12-14"])
+        compare(daysOf(timed("no time", moment(14, 9), moment(14, 9))), ["2026-12-14"])
+        compare(daysOf(timed("no time, midnight", moment(15, 0), moment(15, 0))), ["2026-12-15"])
+        // Only what was loaded.
+        const index = calendarOf([days("long", "2026-11-01", "2027-03-01")], { from: "2026-12-14", to: "2026-12-16" }).index
+        compare(Object.keys(index).sort(), ["2026-12-14", "2026-12-15"])
+        compare(Object.keys(Logic.eventsByDay([], null)).length, 0)
+    }
+
+    function test_offset_of_an_event() {
+        const event = calendarOf([{ id: "x", calendar: "a", title: "x", allDay: false,
+            start: "2026-12-14T09:30:00+01:00", end: "2026-12-14T09:00:00Z" }]).events[0]
+        compare(event.start, Date.UTC(2026, 11, 14, 8, 30))
+        compare(event.end, Date.UTC(2026, 11, 14, 9))
+    }
+
+    // Every day with a change of hour here, if the time zone has any.
+    function test_days_of_other_lengths() {
+        for (let key = "2026-01-01"; key < "2027-01-01"; key = Logic.addDays(key, 1)) {
+            const start = Logic.dayStart(key), end = Logic.dayStart(Logic.addDays(key, 1))
+            if (end - start === 24 * 3600000)
+                continue
+            const calendar = calendarOf([timed("day", start, end), timed("last hour", new Date(end - 3600000), end)])
+            compare(Object.keys(calendar.index), [key])
+            compare(Logic.dayAgenda(calendar.index, key).map(entry => entry.part), ["all", "whole"])
+            const around = days("around", Logic.addDays(key, -1), Logic.addDays(key, 2))
+            compare(daysOf(around), [Logic.addDays(key, -1), key, Logic.addDays(key, 1)])
+        }
+    }
+
+    function test_invalid_calendar() {
+        for (const text of ["", "null", "[]", "{}", '{"version": 2}', '{"version": 1, "covers": {"from": "x", "to": "y"}}'])
+            compare(Logic.parseCalendar(text), null, text)
+        const good = timed("good", moment(14, 9), moment(14, 10))
+        const calendar = calendarOf([null, 3, {}, good,
+            timed("backwards", moment(14, 10), moment(14, 9)),
+            timed("stranger", moment(14, 9), moment(14, 10), "z"),
+            days("backwards", "2026-12-15", "2026-12-14"),
+            days("no such day", "2026-02-30", "2026-03-02"),
+            Object.assign({}, good, { start: "soon" }),
+            Object.assign({}, good, { start: "2026-12-14" }),
+            Object.assign({}, good, { allDay: true })])
+        compare(calendar.events.map(event => event.title), ["good"])
+        const odd = calendarOf([Object.assign({}, good, { title: 3, link: "file:///etc/passwd", meet: "https://meet.google.com/x" })]).events[0]
+        compare([odd.title, odd.link, odd.meet], ["", "", "https://meet.google.com/x"])
+    }
+
+    function test_day_agenda() {
+        const index = calendarOf([
+            timed("late", moment(14, 22), moment(15, 2)),
+            timed("early", moment(14, 9, 30), moment(14, 10)),
+            timed("same, longer", moment(14, 9, 30), moment(14, 11)),
+            timed("long", moment(13, 20), moment(16, 0)),
+            timed("from before", moment(13, 23), moment(14, 1)),
+            days("trip", "2026-12-14", "2026-12-16")]).index
+        compare(Logic.dayAgenda(index, "2026-12-14").map(entry => entry.event.title + " " + entry.part),
+            ["trip all", "long all", "from before end", "early whole", "same, longer whole", "late start"])
+        compare(Logic.dayAgenda(index, "2026-12-15").map(entry => entry.event.title + " " + entry.part),
+            ["trip all", "long all", "late end"])
+        compare(Logic.dayAgenda(index, "2026-12-16").length, 0)
+        compare(Logic.dayAgenda(index, "2026-12-14")[0].key, "2026-12-14")
+    }
+
+    function test_agenda_rows_and_safe_links() {
+        const data = calendarOf([days("one", "2026-12-14", "2026-12-15")])
+        const rows = Logic.agendaRows(data.index, data.covers, data.calendars, "2026-12-14", 20)
+        compare(rows.map(row => row.kind), ["day", "event"])
+        compare(Logic.calendarLink("https://meet.google.com/abc"), "https://meet.google.com/abc")
+        compare(Logic.calendarLink("https://evil.example/"), "")
+    }
+
+    function test_upcoming() {
+        const events = calendarOf([
+            timed("over", moment(14, 8), moment(14, 9)),
+            timed("on", moment(14, 9), moment(14, 13)),
+            timed("now", moment(14, 12), moment(14, 12)),
+            timed("just over", moment(14, 11), moment(14, 12)),
+            days("trip", "2026-12-12", "2026-12-17"),
+            days("ended yesterday", "2026-12-12", "2026-12-14"),
+            timed("tomorrow", moment(15, 9), moment(15, 10)),
+            days("tomorrow's day", "2026-12-15", "2026-12-16"),
+            timed("sixth day", moment(20, 23), moment(21, 1)),
+            timed("seventh day", moment(21, 0), moment(21, 1))]).events
+        const titles = (max, days) => Logic.upcoming(events, moment(14, 12), days ?? 7, max)
+            .map(entry => entry.key.slice(8) + " " + entry.event.title)
+        compare(titles(20), ["14 trip", "14 on", "14 now", "15 tomorrow's day", "15 tomorrow", "20 sixth day"])
+        compare(titles(2), ["14 trip", "14 on"])
+        compare(titles(20, 1), ["14 trip", "14 on", "14 now"])
+    }
+
+    function test_day_marks() {
+        const calendar = calendarOf([
+            days("e", "2026-12-14", "2026-12-15", "e"), days("d", "2026-12-14", "2026-12-15", "d"),
+            days("c", "2026-12-14", "2026-12-16", "c"), days("b", "2026-12-14", "2026-12-15", "b"),
+            days("a", "2026-12-14", "2026-12-16", "a"), days("a again", "2026-12-14", "2026-12-15", "a")])
+        compare(Logic.dayMarks(calendar.index, "2026-12-14", calendar.calendars), ["#111111", "#222222", "#444444"])
+        // Two calendars of one colour are one mark.
+        compare(Logic.dayMarks(calendar.index, "2026-12-15", calendar.calendars), ["#111111"])
+        compare(Logic.dayMarks(calendar.index, "2026-12-16", calendar.calendars), [])
+    }
+
+    function test_day_coverage() {
+        const covers = { from: "2026-12-01", to: "2027-01-01" }
+        const yes = { loaded: true }, no = { loaded: false }
+        compare(Logic.dayCoverage(covers, [yes, yes], "2026-12-01"), "full")
+        compare(Logic.dayCoverage(covers, [yes, yes], "2026-11-30"), "none")
+        compare(Logic.dayCoverage(covers, [yes, yes], "2027-01-01"), "none")
+        compare(Logic.dayCoverage(covers, [yes, no], "2026-12-31"), "partial")
+        compare(Logic.dayCoverage(covers, [no], "2026-12-31"), "none")
+        compare(Logic.dayCoverage(covers, [], "2026-12-31"), "full")
+        compare(Logic.dayCoverage(null, [], "2026-12-31"), "none")
+    }
+
+    function test_event_when() {
+        const index = calendarOf([timed("short", moment(14, 9, 30), moment(14, 10)),
+            timed("late", moment(14, 22), moment(15, 2)), timed("no time", moment(14, 23), moment(14, 23)),
+            days("trip", "2026-12-14", "2026-12-15")]).index
+        const when = (key, tr) => Logic.dayAgenda(index, key).map(entry => Logic.eventWhen(entry, tr, clock))
+        compare(when("2026-12-14", spanish), ["Todo el día", "9:30–10:00", "Desde 22:00", "23:00"])
+        compare(when("2026-12-15", spanish), ["Hasta 2:00"])
+        compare(when("2026-12-15", english), ["Until 2:00"])
+        const twelve = date => Qt.formatTime(date, "h:mm ap").toLowerCase()
+        compare(Logic.eventWhen(Logic.dayAgenda(index, "2026-12-15")[0], english, twelve), "Until 2:00 am")
+    }
+
+    function test_event_duration() {
+        const events = calendarOf([timed("a", moment(14, 9, 30), moment(14, 11)), timed("b", moment(14, 9), moment(14, 9)),
+            days("c", "2026-12-14", "2026-12-16")]).events
+        compare(events.map(event => Logic.eventDuration(event)), ["1 h 30 min", "", ""])
+    }
+
+    function test_calendar_answer() {
+        compare(Logic.parseCalendarAnswer('{"state": "ok", "reason": "", "syncedAt": 7}'), { state: "ok", reason: "", syncedAt: 7 })
+        compare(Logic.parseCalendarAnswer('{"state": "unset", "syncedAt": null}'), { state: "unset", reason: "", syncedAt: 0 })
+        for (const line of ["", "null", "Traceback", '{"state": "other"}'])
+            compare(Logic.parseCalendarAnswer(line), null, line)
+    }
+
+    function test_calendar_after() {
+        const none = { state: "", reason: "", syncedAt: 0, configured: false, connected: false }
+        const after = (known, command, state, syncedAt) => {
+            const now = Logic.calendarAfter(known, command, { state: state, reason: "", syncedAt: syncedAt })
+            return [now.state, now.configured, now.connected]
+        }
+        compare(after(none, "status", "unset", 0), ["unset", false, false])
+        compare(after(none, "status", "signedout", 0), ["signedout", true, false])
+        compare(after(none, "status", "ok", 0), ["ok", true, true])
+        // Nothing is known of the session, but a cache tells there was one.
+        compare(after(none, "status", "nokeyring", 0), ["nokeyring", false, false])
+        compare(after(none, "status", "nokeyring", 9), ["nokeyring", true, true])
+        compare(after(none, "status", "locked", 0), ["locked", true, false])
+        const signedOut = { state: "signedout", reason: "", syncedAt: 0, configured: true, connected: false }
+        compare(after(signedOut, "login", "offline", 0), ["offline", true, false])
+        compare(after(signedOut, "login", "error", 0), ["error", true, false])
+        const expired = { state: "expired", reason: "", syncedAt: 9, configured: true, connected: false }
+        compare(after(expired, "status", "ok", 9), ["expired", true, false])
+        compare(after(expired, "status", "ok", 10), ["ok", true, true])
+        compare(after(expired, "login", "ok", 9), ["ok", true, true])
+    }
+
+    function test_calendar_due() {
+        const minute = 60000, now = 1e12
+        const due = (age, failed, opening) => Logic.calendarDue(now - age * minute, failed < 0 ? 0 : now - failed * minute, now, opening)
+        compare(due(4, -1, true), false)
+        compare(due(6, -1, true), true)
+        compare(due(6, 1, true), true)
+        compare(due(6, -1, false), false)
+        compare(due(361, -1, false), true)
+        compare(due(361, 29, false), false)
+        compare(due(361, 31, false), true)
+        // Never synced, or a clock set back.
+        compare(Logic.calendarDue(0, 0, now, false), true)
+        compare(Logic.calendarDue(now + minute, 0, now, false), true)
+    }
+
+    function test_year_of_events() {
+        const events = []
+        for (let count = 0; count < 4000; count++) {
+            const start = new Date(2026, 0, 1 + count % 365, 8 + count % 12)
+            events.push(timed("event " + count, start, new Date(start.getTime() + 1800000)))
+        }
+        const calendar = calendarOf(events)
+        compare(Object.keys(calendar.index).length, 365)
+        compare(calendar.index["2026-01-01"].length, 11)
     }
 }

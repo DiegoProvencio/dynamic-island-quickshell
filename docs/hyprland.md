@@ -36,13 +36,13 @@ hl.bind("SUPER + C", hl.dsp.exec_cmd(island .. "calendar"))
 hl.bind("SUPER + TAB", hl.dsp.exec_cmd(island .. "overview"))
 ```
 
-The island announces volume and brightness whoever changes them, so your usual keys need nothing. If your scripts also send a notification for that, you can drop it.
+The island announces volume and brightness whoever changes them (except a screen that dims, and comes back, because nobody is using it), so your usual keys need nothing. If your scripts also send a notification for that, you can drop it.
 
 ## Touchpad gestures
 
 | Three fingers | |
 |---|---|
-| Sideways | Another view of the pill: music, timer, clock, earbuds, workspaces |
+| Sideways | Another view of the pill: music, clock, earbuds, workspaces; the timer has its own pill |
 | `SUPER` + sideways | Another track, while the island shows the music |
 | Down | Brings the island out; a long one opens its panel |
 | Up | Folds it; a long one sends it away |

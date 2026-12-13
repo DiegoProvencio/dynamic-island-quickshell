@@ -51,6 +51,12 @@ TestCase {
         compare(ConfigLogic.sanitize({ nightTemperature: 4500.6 }).nightTemperature, 4501)
     }
 
+    function test_osd_brightness_keys() {
+        compare(ConfigLogic.sanitize({ osd: { brightness: "keys" } }).osd.brightness, "keys")
+        compare(ConfigLogic.sanitize({ osd: { brightness: "other" } }).osd.brightness, true)
+        compare(ConfigLogic.sanitize({ osd: { volume: "keys" } }).osd.volume, true)
+    }
+
     function test_unknown_keys_and_theme() {
         const values = ConfigLogic.sanitize({ extra: 1, theme: "neon", osd: { extra: true } })
         compare(values.extra, undefined)

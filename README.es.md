@@ -10,7 +10,7 @@ Tu música, tus auriculares, tus avisos y tus ajustes rápidos en una píldora e
 
 - **Música.** Portada, título y letra sincronizada en la píldora; controles, espectro y la letra entera al abrirla. Funciona con cualquier reproductor MPRIS.
 - **Auriculares.** Una tarjeta al conectarse, la carga de cada uno y una katana que parte la isla en dos cuando se van.
-- **Centro de control.** Wi-Fi, Bluetooth, salida de sonido, energía, volumen, brillo, luz nocturna, no molestar y un temporizador.
+- **Centro de control.** Wi-Fi, Bluetooth, salida de sonido, energía, volumen, brillo, luz nocturna, no molestar y un temporizador. La cuenta activa también tiene su propia píldora junto a la isla.
 - **Calendario.** El mes de un vistazo, con páginas que se pasan.
 - **Indicadores.** Volumen, brillo, cargador y espacio de trabajo, sin otro programa.
 - **Espacios de trabajo.** Puede vivir en el centro de tu barra y mostrarlos.
@@ -73,6 +73,8 @@ bind = SUPER, C, exec, qs -c island-shell ipc call island calendar
 ```
 
 Hay [muchas más órdenes](docs/ipc.md), y también [gestos del panel táctil](docs/hyprland.md#touchpad-gestures).
+
+Conecta tu Google Calendar personal con la [guía de configuración](docs/google-calendar.es.md).
 
 ## A tu gusto
 

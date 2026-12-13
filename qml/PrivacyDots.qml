@@ -12,7 +12,7 @@ Column {
     required property var shell
     // Not where something else takes the end of the pill. In the control
     // centre it is the microphone's button that tells.
-    property real shade: shell.expanded || shell.mode === "notice" || shell.mode === "timer" && shell.timerPillOpen ? 0 : 1
+    property real shade: shell.expanded || shell.mode === "notice" ? 0 : 1
     Behavior on shade { NumberAnimation { duration: Tokens.time.quick } }
 
     opacity: shade * shell.detailsBaseOpacity
