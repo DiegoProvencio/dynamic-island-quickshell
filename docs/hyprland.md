@@ -42,7 +42,7 @@ The island announces volume and brightness whoever changes them, so your usual k
 
 | Three fingers | |
 |---|---|
-| Sideways | Another view of the pill: music, timer, clock, earbuds, workspaces |
+| Sideways | Another view of the pill: music, clock, earbuds, workspaces; the timer has its own pill |
 | `SUPER` + sideways | Another track, while the island shows the music |
 | Down | Brings the island out; a long one opens its panel |
 | Up | Folds it; a long one sends it away |

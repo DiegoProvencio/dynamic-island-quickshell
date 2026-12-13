@@ -13,6 +13,20 @@ TestCase {
         compare(JSON.stringify(actual), JSON.stringify(expected))
     }
 
+    function test_timer_pill_geometry() {
+        same(Logic.bubbleShape(0, 8, 41), { width: 0, height: 0, radius: 0 })
+        compare(Logic.timeTemplate(0, 3000), "00:00")
+        same(Logic.bubbleShape(14, 8, 41), { width: 6, height: 6, radius: 3 })
+        compare(Logic.evenPixels(20, 1.25, false) * 1.25 % 2, 0)
+        verify(Logic.evenPixels(21, 1.2, true) <= 21)
+        compare(Logic.overviewColumns(6, 580), 6)
+        compare(Logic.overviewColumns(6, 480), 5)
+        same(Logic.overlap({ x: 10, y: 0, width: 20, height: 10 }, { x: 20, y: 0, width: 20, height: 10 }),
+            { x: 20, y: 0, width: 10, height: 10 })
+        compare(Logic.timeTemplate(600, 600), "10:00")
+        compare(Logic.timeTemplate(59, 59), "0:59")
+    }
+
     function test_workspace_label() {
         compare(Logic.workspaceLabel(3, "numbers"), "3")
         compare(Logic.workspaceLabel(3, "kanji"), "三")

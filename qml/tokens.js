@@ -18,6 +18,9 @@ var space = { panel: 20, row: 14 }
 // (`text`), between what is in it (`gap`), and the size of a cover or a ring.
 var pill = { art: 11, text: 18, gap: 9, cover: 24 }
 
+// Independent countdown pill: the gap belongs to its animated slot.
+var bubble = { gap: 8, ring: 20 }
+
 // The earbuds in their panel: each one and their case, to scale, and where the
 // case stands, from the top.
 var earbuds = { bud: 78, box: 94, floor: 181 }

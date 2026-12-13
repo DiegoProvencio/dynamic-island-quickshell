@@ -1,5 +1,6 @@
 import QtQuick
 import "tokens.js" as Tokens
+import "logic.js" as Logic
 
 // The countdown's ring and the time left, in the pill and the control centre.
 // `size` is the ring's diameter; the text follows it.
@@ -8,6 +9,7 @@ Item {
 
     required property var shell
     property real size: 22
+    property real textSize: Tokens.text.title
 
     width: row.width * row.scale
     height: size
@@ -48,12 +50,12 @@ Item {
         Text {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
-            text: readout.shell.formatTime(readout.shell.timerSeconds)
+            text: Logic.timeTemplate(readout.shell.timerSeconds, readout.shell.timerTotal)
             opacity: readout.shell.timerPaused ? 0.6 : 1
             Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
             color: readout.shell.toneFor(Tokens.tone.orange)
             font.family: readout.shell.uiFont
-            font.pixelSize: Tokens.text.title
+            font.pixelSize: readout.textSize
             font.weight: Font.DemiBold
             font.features: { "tnum": 1 }
         }

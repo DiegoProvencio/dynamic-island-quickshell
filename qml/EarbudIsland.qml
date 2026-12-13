@@ -185,6 +185,11 @@ Scope {
     readonly property bool timerActive: countdown.timerActive
     readonly property bool timerPaused: countdown.timerPaused
     readonly property real timerFraction: countdown.timerFraction
+    readonly property real timerTotal: countdown.timerTotal
+    property real timerSlot: 0
+    property real revivalWidth: 0
+    readonly property real timerSlotTarget: timerActive && !expanded && !fullscreenApp && !disconnecting ? timerPill.slotWidth : 0
+    onTimerActiveChanged: applyCardGeometry()
 
     MediaController {
         id: media
@@ -291,11 +296,11 @@ Scope {
         ? viewChoice : autoView
     readonly property string autoView: musicEngaged ? "music"
         : (manualRequested || pinnedOpen) && hasDevice ? "device"
-        : timerActive ? "timer" : barMode && hasWorkspaces ? "workspaces" : "clock"
+        : barMode && hasWorkspaces ? "workspaces" : "clock"
 
     // ── Collapsed views ─────────────────────────────────────────────────────
     // A three-finger horizontal swipe steps through the views available right
-    // now (music, timer, clock, earbuds, workspaces), so the clock or the
+    // now (music, clock, earbuds, workspaces), so the clock or the
     // earbuds' battery can stay on screen while music plays. "" follows the
     // automatic choice above; a picked view lasts until it is unavailable.
     // Changing track takes Super + three fingers, on the music view only.
@@ -304,8 +309,6 @@ Scope {
         const views = []
         if (musicEngaged)
             views.push("music")
-        if (timerActive)
-            views.push("timer")
         views.push("clock")
         if (hasDevice)
             views.push("device")
@@ -537,27 +540,24 @@ Scope {
         const artist = musicPillArtist !== "" ? Math.min(musicArtistRoom, Math.ceil(musicArtistMetrics.advanceWidth) + 2) + Tokens.pill.gap : 0
         const start = musicPillCover ? musicCoverEnd : Tokens.pill.text
         const width = start + text + artist + Tokens.pill.text
-        const timer = timerActive ? 32 : 0
-        return musicPillCover ? Math.max(96, Math.min(360, width)) + timer
-            : Math.ceil((Math.max(120, Math.min(420, width)) + timer) / 8) * 8
+        return musicPillCover ? Math.max(96, Math.min(360, width))
+            : Math.ceil(Math.max(120, Math.min(420, width)) / 8) * 8
     }
 
     // ── Clock pill ──────────────────────────────────────────────────────────
     // Follows the pointer only while the clock shows, so leaving the view does
     // not move the time it is leaving with.
     property bool clockPillOpen: false
-    // The timer's does the same, to show its buttons; but only when the
-    // pointer comes to it. If it was already there, it has just pressed
-    // something else, and a second click would land on them.
+    // The separate timer pill widens after its own hover delay.
     property bool timerPillOpen: false
+    onTimerPillOpenChanged: applyCardGeometry()
     // The earbuds', to say more of them; it also opens as they connect.
     property bool devicePillOpen: false
     function updateHoverPills(arrived) {
         const open = hovered && config.hoverEffects !== false
         if (mode === "clock")
             clockPillOpen = open
-        if (mode === "timer")
-            timerPillOpen = open && arrived
+        if (!timerPill.hovered) timerPillOpen = false
         if (mode === "device")
             devicePillOpen = open || connectionNotice
     }
@@ -622,6 +622,7 @@ Scope {
         swipeRequestGeneration += 1
         swipeOffset = 0
         card.y = -88
+        timerSlot = timerSlotTarget
         card.width = 46
         card.height = 46
         card.radius = 23
@@ -742,6 +743,7 @@ Scope {
         entranceAnimation.stop()
         exitAnimation.stop()
         stopMorph()
+        revivalWidth = card.width
         const start = compactHeight * 0.5
         card.width = start
         card.height = start
@@ -775,7 +777,7 @@ Scope {
         const spring = special ? special
             : size.height > card.height + 8 ? Tokens.spring.open
             : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
-        const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius]]
+        const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius], [root, "timerSlot", root.timerSlotTarget]]
         for (const traveller of travellers()) {
             // The lyric line only travels back to the pill: on the way in it
             // would cross the cover and the controls.
@@ -823,7 +825,7 @@ Scope {
     }
 
     // Workspace overview: 84 px square tiles, 8 px apart, up to six per row.
-    readonly property int overviewColumns: Math.max(1, Math.min(6, workspaceIds.length))
+    readonly property int overviewColumns: Logic.overviewColumns(workspaceIds.length, island.width)
     readonly property int overviewRows: Math.ceil(workspaceIds.length / overviewColumns)
 
     // Waybar's pill: 15.5 px padding each side around the workspace row.
@@ -836,11 +838,10 @@ Scope {
     readonly property var viewSizes: {
         const pill = (width, height) => ({ width: snap(width), height: height, radius: height / 2 })
         const panel = (width, height) => ({ width: snap(width), height: snap(height), radius: Tokens.radius.panel })
-        const available = island.width > 24 ? island.width - 24 : 10000
+        const available = island.width > 24 ? island.width - 24 - timerSlotTarget : 10000
         const sizes = {
             workspaces: pill(workspacePillWidth(), compactHeight),
             clock: pill(clockPillWidth, compactHeight),
-            timer: pill(timerPillOpen ? 252 : 128, compactHeight),
             music: pill(musicPillWidth, compactHeight),
             osd: pill(osdWidth(), compactHeight),
             device: pill(deviceView.contentWidth, compactHeight),
@@ -903,9 +904,9 @@ Scope {
     }
     // Where the pill's text starts, and the room it has.
     readonly property real musicTextX: musicPillCover ? musicCoverEnd
-        : Tokens.pill.text + Math.max(0, (viewSizes.music.width - 2 * Tokens.pill.text - (timerActive ? 32 : 0) - musicTextMetrics.advanceWidth) / 2)
+        : Tokens.pill.text + Math.max(0, (viewSizes.music.width - 2 * Tokens.pill.text - musicTextMetrics.advanceWidth) / 2)
     readonly property real musicTextRoom: musicPillArtist !== "" ? Math.ceil(musicTextMetrics.advanceWidth) + 2
-        : viewSizes.music.width - musicTextX - Tokens.pill.text + 2 - (timerActive ? 32 : 0)
+        : viewSizes.music.width - musicTextX - Tokens.pill.text + 2
 
     // A workspace in the pill (its kanji) and in the overview (its tile).
     function workspaceSlot(index, view) {
@@ -1591,7 +1592,8 @@ Scope {
     }
 
     onExpandedChanged: {
-        pointerVisited = expanded && hovered
+        applyCardGeometry()
+        pointerVisited = false
         if (!expanded)
             panel = ""
         if (!expanded && noticeTitle !== "")
@@ -1677,10 +1679,11 @@ Scope {
         }
         function focusWorkspace(id: int) { root.focusWorkspace(id) }
         function toggleSpecial(name: string) { root.toggleSpecial(name) }
-        // Collapsed view: music, timer, clock, device, workspaces, or "" (automatic).
+        // Collapsed view: music, clock, device, workspaces, or "" (automatic).
         // An unknown name changes nothing: `view ?` just reports the current view.
         function view(name: string): string {
-            if (name === "" || ["music", "timer", "clock", "device", "workspaces"].includes(name))
+            if (name === "timer") return root.mode
+            if (name === "" || ["music", "clock", "device", "workspaces"].includes(name))
                 root.viewChoice = name
             return root.mode
         }
@@ -1982,6 +1985,7 @@ Scope {
     SpringMorph {
         id: morph
         onSettled: {
+            root.timerSlot = Math.max(0, root.timerSlot)
             root.landTravellers()
             if (root.cutQueued) {
                 root.cutQueued = false
@@ -1993,6 +1997,7 @@ Scope {
     ParallelAnimation {
         id: revival
         NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 110 }
+        NumberAnimation { target: root; property: "revivalWidth"; to: 0; duration: 520; easing.type: Easing.OutCubic }
         NumberAnimation { target: root; property: "revivalLight"; from: 1; to: 0; duration: 520; easing.type: Easing.InOutSine }
         SequentialAnimation {
             PauseAnimation { duration: 130 }
@@ -2153,7 +2158,10 @@ Scope {
         // do not let a transient opacity value unmap the surface mid-exit.
         visible: root.shown || entranceAnimation.running || exitAnimation.running
             || island.disconnectEffect.active || card.opacity > 0
-        mask: Region { item: card; radius: card.radius }
+        mask: Region {
+            Region { item: card; radius: card.radius }
+            Region { item: timerPill; radius: timerPill.radius }
+        }
         // Normal: below Waybar's reserved space. Bar mode: on top of the bar.
         // With no bar there is nothing to sit on: it reserves its own strip.
         exclusionMode: root.barMode && strip === 0 ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -2223,6 +2231,17 @@ Scope {
             onCleared: if (root.systemPanel) root.closePanel()
         }
 
+        TimerPill {
+            id: timerPill
+            shell: root
+            slot: root.timerSlot
+            expanded: root.timerPillOpen
+            x: card.x - slot - Math.max(card.width, root.revivalWidth) * (card.scale - 1) / 2
+            y: card.y + (card.height - height) / 2
+            visible: root.timerActive && root.shown && !root.fullscreenApp && opacity > 0.01
+            opacity: root.timerActive && root.shown && !root.fullscreenApp ? card.opacity : 0
+        }
+
         // Soft drop shadow: a wide ambient haze plus a tighter contact shadow.
         Item {
             id: cardShadow
@@ -2260,7 +2279,7 @@ Scope {
 
         Rectangle {
             id: card
-            x: (parent.width - width) / 2
+            x: (parent.width - width + root.timerSlot) / 2
             y: -88
             width: 46
             height: 46
@@ -2285,6 +2304,8 @@ Scope {
             HoverHandler {
                 onHoveredChanged: {
                     root.hovered = hovered
+                    if (hovered && root.expanded)
+                        root.pointerVisited = true
                     // Keep a summoned island open while the pointer rests on it.
                     if (hovered) {
                         if (!root.connectionNotice || !root.fullscreenApp)
@@ -2432,7 +2453,6 @@ Scope {
                         CompactWorkspacesView { shell: root }
                         CompactClockView { shell: root }
                         CompactOsdView { shell: root }
-                        CompactTimerView { shell: root }
                         CompactNoticeView { shell: root }
                         CompactDeviceView { id: deviceView; shell: root }
                         CompactMusicView { shell: root }

@@ -3,6 +3,33 @@
 // Pure helpers used by EarbudIsland.qml: no QML objects, no state, so they
 // can be tested on their own (tests/qml/tst_logic.qml).
 
+// Geometry for the independent timer pill.
+function bubbleShape(slot, gap, height) {
+    const width = Math.max(0, Number(slot) - Number(gap))
+    const h = Math.min(Math.max(0, Number(height)), width)
+    return { width: width, height: h, radius: h / 2 }
+}
+function evenPixels(size, scale, down) {
+    const physical = Math.max(0, Number(size) * Number(scale))
+    let pixels = down ? Math.floor(physical / 2) * 2 : Math.round(physical / 2) * 2
+    return pixels / Number(scale)
+}
+function overviewColumns(count, room) {
+    return Math.max(1, Math.min(6, Number(count), Math.floor(Math.max(1, Number(room)) / 92)))
+}
+function overlap(now, before) {
+    const left = Math.max(now.x, before.x), top = Math.max(now.y, before.y)
+    const right = Math.min(now.x + now.width, before.x + before.width)
+    const bottom = Math.min(now.y + now.height, before.y + before.height)
+    return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
+}
+function timeTemplate(secondsLeft, total) {
+    const value = Math.max(0, Math.floor(Number(secondsLeft) || 0))
+    const minutes = Math.floor(value / 60), seconds = value % 60
+    const totalMinutes = Math.floor(Math.max(0, Number(total) || 0) / 60)
+    return String(minutes).padStart(Math.max(1, String(totalMinutes).length), "0") + ":" + String(seconds).padStart(2, "0")
+}
+
 // lyrics.py output: a first line with the kind, then the lyrics. Only
 // "SYNCED" (LRC) text yields lines; one line may carry several time tags.
 function parseLyricsText(text) {

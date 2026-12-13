@@ -36,7 +36,7 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 
 | The pill | |
 |---|---|
-| `view clock` | Keep a view: `music`, `timer`, `clock`, `device`, `workspaces`, or `""` to let it choose |
+| `view clock` | Keep a view: `music`, `clock`, `device`, `workspaces`, or `""` to let it choose. `timer` is accepted for compatibility and has no effect; the countdown appears in its own pill. |
 | `view ?` | Say which one is on screen |
 | `stepView 1` | Next view; `-1` for the previous one |
 

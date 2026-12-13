@@ -1,6 +1,6 @@
 # How it is built
 
-One window, one card, many views. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
+One window, one card, many views, and an independent timer pill. The timer pill hides while a panel is open and returns when it folds. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
 
 ## The map
 
@@ -28,7 +28,7 @@ The first that applies wins:
 2. an open panel;
 3. a notice;
 4. the volume, brightness, charger or workspace;
-5. the view you picked, or else music, timer, and the workspaces or the clock.
+5. the view you picked, or else music and the workspaces or the clock. The timer is drawn beside the card when it is compact.
 
 ## Adding a view
 

@@ -61,9 +61,9 @@ ModeView {
         property real lead: covered ? view.shell.musicCoverEnd : Tokens.pill.text
         x: lead + (covered ? view.edge : 0)
         width: covered ? view.shell.musicTextRoom
-            : view.width - 2 * Tokens.pill.text - (pillTimer.visible ? 32 : 0)
+            : view.width - 2 * Tokens.pill.text
         widest: 384
-        room: view.width - 2 * view.edge - lead - Tokens.pill.text + 6 - (pillTimer.visible ? 32 : 0)
+        room: view.width - 2 * view.edge - lead - Tokens.pill.text + 6
         anchors.verticalCenter: parent.verticalCenter
         height: 18
         visible: !view.shell.titleFlying && !view.shell.lyricFlying
@@ -88,12 +88,12 @@ ModeView {
         textFormat: Text.PlainText
         x: lead + view.edge
         anchors.verticalCenter: parent.verticalCenter
-        width: view.width - lead - Tokens.pill.text + 2 - (pillTimer.visible ? 32 : 0)
+        width: view.width - lead - Tokens.pill.text + 2
         visible: opacity > 0 && !view.shell.titleFlying
         // It waits for the card to have room for it.
         property real shown: 0
         readonly property real over: lead + Math.min(contentWidth, width) + Tokens.pill.text - 2
-            + (pillTimer.visible ? 32 : 0) - (view.width - 2 * view.edge)
+ - (view.width - 2 * view.edge)
         opacity: shown * Math.max(0, Math.min(1, 1 - over / 24))
         color: view.shell.themeOnSurfaceVariant
         font.family: view.shell.uiFont
@@ -123,16 +123,5 @@ ModeView {
             target: view.shell
             function onDisplayPlayingChanged() { follow.restart() }
         }
-    }
-
-    LevelRing {
-        id: pillTimer
-        visible: view.shell.timerActive
-        x: view.width - view.edge - Tokens.pill.text - width
-        anchors.verticalCenter: parent.verticalCenter
-        width: 20; height: 20
-        thickness: 3
-        value: view.shell.timerFraction
-        color: view.shell.toneFor(Tokens.tone.orange)
     }
 }
