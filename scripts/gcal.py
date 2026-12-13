@@ -13,7 +13,9 @@ keyring answers `locked`. (`setup` writes to the keyring, which may ask too.)
 
 The client and the refresh token live in the keyring (secret-tool) and nowhere
 else; the access token only in memory. No secret, account address or server
-answer is ever printed or written to a file.
+answer is ever printed or written to a file. One exception: an event's `link`
+is kept as Google sends it, and its `eid` may carry an email address, encoded.
+It is never printed, only written to the cache, which is 0600.
 
 OUTPUT: always one line of JSON on stdout, with every field present:
 
@@ -237,6 +239,10 @@ def store_secret(kind: str, value: dict) -> None:
                        secret=json.dumps(value), wait=PROMPT_WAIT)
     if done.returncode:
         read_secret(kind)       # says whether it is locked or not there
+        # With nothing stored no lock shows: a dismissed dialog says so, or nothing.
+        complaint = done.stderr.decode("utf-8", "replace").strip().lower()
+        if not complaint or "locked" in complaint or "dismiss" in complaint:
+            raise Failure("locked")
         raise Failure("error", "keyring")
 
 
@@ -337,6 +343,8 @@ def write_cache(data: dict) -> None:
     try:
         remove_partials()
         body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+        if len(body) > MAX_BYTES:       # read_cache would not take it
+            raise Failure("error", "toobig")
         handle = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(handle, "wb") as cached:
             cached.write(body)
@@ -394,8 +402,11 @@ class Google:
     """One conversation with Google: an access token and a time limit."""
 
     def __init__(self):
-        self.deadline = time.monotonic() + SYNC_LIMIT
+        self.restart_clock()
         self.access, self.scopes = "", set()
+
+    def restart_clock(self) -> None:
+        self.deadline = time.monotonic() + SYNC_LIMIT
 
     def time_left(self) -> float:
         left = self.deadline - time.monotonic()
@@ -506,6 +517,7 @@ class Google:
         return True
 
     def pages(self, path: str, params: dict):
+        kind = "calendar#calendarList" if path == "users/me/calendarList" else "calendar#events"
         for _ in range(MAX_PAGES):
             try:
                 page = self.parse(self.request(f"{API_URL}/{path}?{urllib.parse.urlencode(params)}"))
@@ -518,7 +530,12 @@ class Google:
                     raise Failure("error", "scope") from None
                 raise
             items = page.get("items")
-            for item in items if isinstance(items, list) else []:
+            if items is None and "items" not in page and page.get("kind") == kind:
+                items = []
+            # Anything else taken for an empty list would look like free days.
+            if not isinstance(items, list):
+                raise Failure("error", "badanswer")
+            for item in items:
                 if isinstance(item, dict):
                     yield item
             following = page.get("nextPageToken")
@@ -586,7 +603,7 @@ def list_calendars(google: Google) -> list:
     found = []
     for entry in google.pages("users/me/calendarList", {
             "minAccessRole": "reader", "maxResults": 250,
-            "fields": "nextPageToken,items(id,summary,summaryOverride,backgroundColor,"
+            "fields": "kind,nextPageToken,items(id,summary,summaryOverride,backgroundColor,"
                       "selected,primary,accessRole)"}):
         if (entry.get("selected") is not True or not isinstance(entry.get("id"), str)
                 or entry.get("accessRole") == "freeBusyReader"):
@@ -649,7 +666,7 @@ def update(google: Google) -> None:
         "singleEvents": "true", "orderBy": "startTime", "maxResults": 2500, "maxAttendees": 1,
         "timeMin": midnight(first - margin).isoformat(),
         "timeMax": midnight(last + margin).isoformat(),
-        "fields": "nextPageToken,items(id,status,eventType,summary,location,start,end,"
+        "fields": "kind,nextPageToken,items(id,status,eventType,summary,location,start,end,"
                   "hangoutLink,htmlLink,attendees(self,responseStatus))"}
 
     calendars, events = [], []
@@ -776,8 +793,9 @@ def ask_browser(client: dict) -> tuple:
 
 def wait_for_answer(server: Callback, url: str) -> None:
     try:
-        # The address has no secret in it: without the verifier, which stays
-        # here, whoever reads the arguments can do nothing with them.
+        # Arguments are visible to other users, so they can read `state` and
+        # `code_challenge`. Neither is a secret, and without the verifier, which
+        # stays here, our code cannot be traded, but they could spoil this sign-in.
         opener = subprocess.Popen(["xdg-open", url], stdin=subprocess.DEVNULL, start_new_session=True,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
@@ -821,7 +839,7 @@ def setup(path: str) -> dict:
         previous = None         # storing is what unlocks it
     # The addresses in the file are ignored: ours are constant.
     store_secret("client", {"client_id": client_id, "client_secret": secret})
-    if previous and previous.get("client_id") != client_id:
+    if not previous or previous.get("client_id") != client_id:
         with cache_lock():
             remove_cache()      # another project may mean another account
     return {"state": local_state(),
@@ -836,6 +854,7 @@ def login(ask: bool) -> dict:
     with cache_lock():
         google = Google()
         store_secret("token", google.exchange(client, code, verifier, redirect))
+        google.restart_clock()  # the keyring may have waited for a password
         update(google)
     return UP_TO_DATE
 
@@ -863,18 +882,24 @@ def status() -> dict:
 def disconnect(ask: bool, forget: bool) -> dict:
     if ask:
         read_secret("token", ask=True)
+    token, failure = None, None
     with cache_lock():
         # Here first and at Google later: it has to work without network.
         try:
-            token = read_secret("token")
-            erase_secret("token")
-            if forget:
-                erase_secret("client")
-        finally:
-            remove_cache()
+            try:
+                token = read_secret("token")
+                erase_secret("token")
+                if forget:
+                    erase_secret("client")
+            finally:
+                remove_cache()
+        except Failure as problem:
+            failure = problem   # reported once Google has been told
     revoked = True
     if token and isinstance(token.get("refresh_token"), str):
         revoked = Google().revoke(token["refresh_token"])
+    if failure:
+        raise failure
     if not revoked:
         return {"state": local_state(), "reason": "notrevoked"}
     return {"state": local_state(), "message": "Disconnected."}

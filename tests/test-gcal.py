@@ -53,7 +53,7 @@ OTHER_MAIL = "colleague@example.org"
 BOTH = f"{gcal.EVENTS_SCOPE} {gcal.LIST_SCOPE}"
 
 FAKE_SECRET_TOOL = r'''#!%s -I
-import json, os, sys
+import json, os, sys, time
 home = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 action, args = sys.argv[1], [a for a in sys.argv[2:] if not a.startswith("--")]
 with open(home + "/calls", "a") as log:
@@ -76,6 +76,8 @@ if action in ("lookup", "store") and flag("locked"):
         sys.exit(1)
     os.unlink(home + "/locked")
 if action == "store":
+    if flag("slowstore"):
+        time.sleep(1.5)
     vault[key] = sys.stdin.read()
     save()
 elif action == "lookup":
@@ -83,7 +85,7 @@ elif action == "lookup":
         sys.exit(1)
     sys.stdout.write(vault[key])
 elif action == "clear":
-    if not flag("locked"):
+    if not flag("locked") and not flag("stuck"):
         vault.pop(key, None)
         save()
 elif action == "search" and key in vault:
@@ -390,6 +392,21 @@ class Setup(GcalTest):
         self.expect(["setup", self.download(other)], "signedout")
         self.assertFalse(os.path.exists(gcal.cache_path()))
 
+    def test_unconfirmed_client_forgets_the_calendar(self):
+        self.sign_in()
+        self.expect(["sync"], "ok")
+        self.expect(["setup", self.download()], "ok")           # known to be the same
+        self.assertTrue(os.path.exists(gcal.cache_path()))
+        self.flag("locked")
+        self.flag("password")
+        self.expect(["setup", self.download()], "ok")
+        self.assertFalse(os.path.exists(gcal.cache_path()))
+
+    def test_dismissed_dialog(self):
+        self.flag("locked")
+        self.expect(["setup", self.download()], "locked", code=1)
+        self.assertEqual(self.vault(), {})
+
     def test_usage_does_not_repeat_what_it_was_given(self):
         for args in ([], ["nothing"], ["login", CLIENT_SECRET], ["sync", "--ask", REFRESH], ["setup"]):
             self.expect(args, "error", "usage", 1)
@@ -455,6 +472,23 @@ class Login(GcalTest):
         self.assertEqual((result["state"], result["reason"], code), ("error", "timeout", 1))
         self.assertNotIn("token", self.vault())
         self.assertEqual(self.google.requests, [])
+
+    def test_every_login_has_its_own_state(self):
+        states = []
+
+        def visit(redirect, state, _):
+            states.append(state)
+            self.visit(redirect + "/", state=state, error="access_denied")
+        for _ in range(2):
+            self.login(visit)
+            os.unlink(os.path.join(self.folder, "opened"))
+        self.assertEqual(len(set(states)), 2)
+
+    def test_waiting_for_the_password_is_not_sync_time(self):
+        self.replace(SYNC_LIMIT=1)
+        self.flag("slowstore")
+        result, _ = self.login(lambda redirect, state, _: self.visit(redirect + "/", state=state, code=CODE))
+        self.assertEqual(result["state"], "ok", result)
 
     def test_denied(self):
         result, _ = self.login(lambda redirect, state, _: self.visit(
@@ -656,6 +690,32 @@ class Sync(GcalTest):
         self.replace(MAX_BYTES=4096)
         self.failing("/users", [(200, b"x" * 5000)], "error", "toobig", 1)
 
+    def test_cache_too_large_to_read_back(self):
+        self.google.events[MAIL] = [[whole_day("kept", "2026-12-14", "2026-12-15")]]
+        good = self.expect(["sync"], "ok")
+        self.replace(MAX_BYTES=4096)
+        self.google.events[MAIL] = [[whole_day(f"e{page}-{n}", "2026-12-14", "2026-12-15") for n in range(15)]
+                                    for page in range(3)]
+        result = self.expect(["sync"], "error", "toobig", 1)
+        self.assertEqual(result["syncedAt"], good["syncedAt"])
+        self.assertEqual(list(self.events()), ["kept"])
+
+    def test_not_a_list(self):
+        for path, body in (("/users", {}), ("/calendars", {}), ("/calendars", {"items": None}),
+                           ("/calendars", {"kind": "calendar#calendarList"}),
+                           ("/calendars", {"kind": "calendar#events", "items": {}})):
+            with self.subTest(path=path, body=body):
+                self.google.fail = {}
+                self.failing(path, [(200, body, ())], "error", "badanswer", 1)
+
+    def test_empty_list_without_items(self):
+        self.google.events[MAIL] = [[whole_day("gone", "2026-12-14", "2026-12-15")]]
+        self.expect(["sync"], "ok")
+        self.google.fail = {"/calendars": [(200, {"kind": "calendar#events"}, ())]}
+        self.expect(["sync"], "ok")
+        self.assertEqual(self.events(), {})
+        self.assertIn("kind", self.google.requests[-1][2]["fields"].split(","))
+
     def test_redirects_are_not_followed(self):
         trap = Google()
         threading.Thread(target=trap.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
@@ -786,6 +846,12 @@ class Disconnect(GcalTest):
             self.replace(REVOKE_URL=f"http://127.0.0.1:{closed.getsockname()[1]}/revoke")
             self.expect(["disconnect"], "signedout", "notrevoked")
         self.assertEqual(set(self.vault()), {"client"})
+        self.assertFalse(os.path.exists(gcal.cache_path()))
+
+    def test_revokes_even_if_the_keyring_keeps_the_token(self):
+        self.flag("stuck")
+        self.expect(["disconnect"], "error", "keyring", 1)
+        self.assertEqual(self.google.requests, [("POST", "/revoke", {"token": REFRESH})])
         self.assertFalse(os.path.exists(gcal.cache_path()))
 
     def test_locked(self):
