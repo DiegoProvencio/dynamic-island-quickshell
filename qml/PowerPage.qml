@@ -93,7 +93,13 @@ ControlPage {
                 font.pixelSize: Tokens.text.body
                 font.weight: Font.DemiBold
             }
-            NoteText { shell: page.shell; text: page.shell.tr("The battery lasts more years") }
+            // The limit only stops a charge: what is above it stays there
+            // for as long as the cable is in.
+            NoteText {
+                shell: page.shell
+                text: limit.rule.enabled && page.shell.system.batteryLevel > limit.rule.end + 1
+                    ? page.shell.tr("It will go down once unplugged") : page.shell.tr("The battery lasts more years")
+            }
         }
         IslandSwitch {
             shell: page.shell

@@ -40,6 +40,7 @@ var es = {
     "Nothing uses the microphone or the screen": "Nada usa el micrófono ni la pantalla",
     "Stop charging at %1%": "Parar la carga al %1 %",
     "The battery lasts more years": "La batería dura más años",
+    "It will go down once unplugged": "Bajará cuando lo desenchufes",
     "Listening": "Escuchando",
     "In %1 min": "En %1 min",
     "No sound outputs": "No hay salidas de sonido",
