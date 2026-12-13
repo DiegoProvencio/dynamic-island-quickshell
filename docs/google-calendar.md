@@ -1,13 +1,15 @@
 # Google Calendar
 
+[Español](google-calendar.es.md)
+
 Optional, and read only: the island asks for your events and the names of your calendars, and cannot change them. Without it the calendar is the plain month.
 
 Google has no key to share for this, so you make your own, once:
 
 1. Install `secret-tool` (package `libsecret`) and have a keyring running: GNOME Keyring, or any other with the Secret Service.
-2. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), with the account whose calendar you want to see, create an OAuth client for a **desktop app**. If Google offers the **Personal** mode, take it: only you can sign in, and it needs no verification. With an external project in testing, Google ends the session every seven days.
-3. Enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) in that same project.
-4. Download the client's JSON and, from the island's folder, hand it over:
+2. Open Google's [Personal mode page](https://console.cloud.google.com/auth/overview/personal) with the account whose calendar you want to see. Leave the project it suggests, choose **Desktop app**, accept the terms and press **Continue**; then **Download JSON**. Only you can sign in with it, and it needs no verification. (An external project in testing also works, but Google ends its session every seven days.)
+3. Enable the [Google Calendar API](https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com) in that same project.
+4. From the island's folder, hand over the file you downloaded:
 
    ```sh
    scripts/gcal.py setup ~/Downloads/client_secret_….json
