@@ -189,7 +189,7 @@ Scope {
     MediaController {
         id: media
         suspended: root.disconnecting
-        exact: root.lyricsSynced && root.shown
+        exact: root.lyricsSynced && root.lyricsOnScreen
         onTrackUpdated: root.adoptTrack()
         onPositionSampled: root.adoptPosition()
         // The time it was paused does not count as played.
@@ -1150,13 +1150,25 @@ Scope {
         positionSampledAt = 0
         cavaLevels = []
     }
+    // Out of sight the line stays put, so the island is not redrawn for it.
+    readonly property bool lyricsOnScreen: shown && (mode === "music" || mode === "player" || mode === "lyrics")
+    // Back in sight: catch up before the first frame. lyricIndexFrom only holds
+    // on to the old line if it is less than 1.2 s ahead.
+    onLyricsOnScreenChanged: {
+        if (!lyricsOnScreen)
+            return
+        media.samplePosition()
+        updateLyricIndex()
+    }
+
     function adoptPosition() {
         const position = media.position()
         if (position < 0)
             return
         trackPosition = position
         positionSampledAt = Date.now()
-        updateLyricIndex()
+        if (lyricsOnScreen)
+            updateLyricIndex()
     }
 
     function estimatedPosition() {
@@ -2103,7 +2115,7 @@ Scope {
         id: lyricTicker
         interval: 150
         repeat: true
-        running: root.lyricsSynced && media.raw === "playing" && root.shown
+        running: root.lyricsSynced && media.raw === "playing" && root.lyricsOnScreen
         onTriggered: root.updateLyricIndex()
     }
 
