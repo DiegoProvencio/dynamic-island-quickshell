@@ -885,7 +885,9 @@ Scope {
             },
             lyric: {
                 music: showingLyricLine ? { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom } : null,
-                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 259 }
+                // PlayerView's strip text: 40 (margins) + 180 (volume and
+                // control centre) + 35 (icon) + 14 (right margin) = 269.
+                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 269 }
             },
             name: {
                 device: { x: deviceView.textX, y: compactHeight / 2, size: Tokens.text.body, width: deviceView.labelWidth + 2 },
