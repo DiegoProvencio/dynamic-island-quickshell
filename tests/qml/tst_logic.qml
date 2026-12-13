@@ -830,4 +830,11 @@ TestCase {
         compare(Object.keys(calendar.index).length, 365)
         compare(calendar.index["2026-01-01"].length, 11)
     }
+
+    function test_scanDelay() {
+        compare(Logic.scanDelay(false, 0), 60000)
+        compare(Logic.scanDelay(false, 3), 60000)
+        compare([0, 1, 2, 3, 4, 5, 50].map(failures => Logic.scanDelay(true, failures)),
+            [2500, 5000, 10000, 20000, 40000, 60000, 60000])
+    }
 }

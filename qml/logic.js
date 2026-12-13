@@ -826,6 +826,13 @@ function calendarLightness(lightness, onDark) {
     return onDark ? Math.max(0.5, lightness) : Math.min(0.45, lightness)
 }
 
+// Milliseconds until the next look at the Bluetooth devices: soon after a
+// change or before the first answer, else once a minute. While the service
+// does not answer it waits twice as long each time, up to that minute.
+function scanDelay(soon, failures) {
+    return soon ? Math.min(60000, 2500 * Math.pow(2, Math.max(0, Math.min(5, failures)))) : 60000
+}
+
 // The events about to start that have not been told yet (`told`, their keys):
 // [{ event, key, minutes }], the first to start first. The key has the start
 // in it, so one that is moved is told again. A computer that wakes up late

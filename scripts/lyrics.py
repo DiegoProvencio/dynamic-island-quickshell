@@ -33,6 +33,8 @@ MAX_BYTES = 1024 * 1024
 MISS_TTL = 3 * 24 * 3600
 # A *.tmp this old was left by a killed lookup; no write takes this long.
 TMP_TTL = 10 * 60
+# About 10 MB: years of songs, but not for ever.
+MAX_ENTRIES = 2000
 
 SPOTIFY_TRACK = re.compile(
     r"^(?:spotify:track:|https?://open\.spotify\.com/(?:intl-[a-z-]+/)?track/)"
@@ -138,7 +140,7 @@ def cache_path(key: str) -> str:
     return os.path.join(directory, hashlib.sha1(key.encode("utf-8")).hexdigest() + ".txt")
 
 
-def remove_stale_partials(directory: str) -> None:
+def tidy_cache(directory: str) -> None:
     limit = time.time() - TMP_TTL
     try:
         names = os.listdir(directory)
@@ -152,6 +154,17 @@ def remove_stale_partials(directory: str) -> None:
                     os.unlink(path)
             except OSError:
                 pass  # Already gone, or not ours to remove.
+
+    # One more than fits is about to be written: the oldest make room for it.
+    entries = [os.path.join(directory, name) for name in names if name.endswith(".txt")]
+    if len(entries) < MAX_ENTRIES:
+        return
+    try:
+        entries.sort(key=os.path.getmtime)
+        for path in entries[:len(entries) - MAX_ENTRIES + 1]:
+            os.unlink(path)
+    except OSError:
+        pass  # Another lookup is tidying up too.
 
 
 def fetch(endpoint: str, params: dict):
@@ -339,7 +352,7 @@ def lrclib(artist: str, title: str, album: str, duration: float) -> str:
     content = kind + "\n" + text
     # Write then rename, so a lookup killed mid-write (the island stops
     # stale lookups when the track changes) never leaves a truncated entry.
-    remove_stale_partials(os.path.dirname(path))
+    tidy_cache(os.path.dirname(path))
     partial = f"{path}.{os.getpid()}.tmp"
     try:
         with open(partial, "w", encoding="utf-8") as cached:

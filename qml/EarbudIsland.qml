@@ -1850,6 +1850,7 @@ Scope {
                 osd.disarm()
             }
             const scanFailed = lines.includes("SCAN_ERROR")
+            root.failedPolls = scanFailed ? root.failedPolls + 1 : 0
             if (!scanFailed)
                 root.firstPoll = false
             for (const line of lines) {
@@ -1980,8 +1981,16 @@ Scope {
     readonly property string bluetoothConnected: Bluetooth.devices.values
         .filter(device => device.connected).map(device => device.address).sort().join(",")
     property int fastPolls: 0
+    // Scans in a row that Bluetooth did not answer.
+    property int failedPolls: 0
     onBluetoothConnectedChanged: {
         fastPolls = 4
+        if (failedPolls > 0) {
+            // It answers again: no need to wait for the slow turn.
+            failedPolls = 0
+            if (firstPoll && !watcher.running)
+                pollTimer.restart()
+        }
         if (disconnecting || watcher.running || firstPoll)
             return
         pollTimer.stop()
@@ -1994,7 +2003,7 @@ Scope {
     }
     Timer {
         id: pollTimer
-        interval: Bluetooth.defaultAdapter && (root.firstPoll || root.fastPolls > 0) ? 2500 : 60000
+        interval: Logic.scanDelay(!!Bluetooth.defaultAdapter && (root.firstPoll || root.fastPolls > 0), root.failedPolls)
         running: true
         repeat: false
         onTriggered: watcher.running = true

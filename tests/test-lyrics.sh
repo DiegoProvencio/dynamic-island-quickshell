@@ -229,6 +229,14 @@ run("cleanup")
 check("stale partials", [n for n in entries() if n.startswith(("orphan", "recent", "kept"))],
       ["kept.txt", "recent.txt.2.tmp"])
 
+# A full cache drops its oldest entries.
+lyrics.MAX_ENTRIES = len([n for n in entries() if n.endswith(".txt")])
+os.utime(os.path.join(directory, "kept.txt"), (1, 1))
+run("one more")
+check("full cache", ("kept.txt" in entries(), len([n for n in entries() if n.endswith(".txt")])),
+      (False, lyrics.MAX_ENTRIES))
+lyrics.MAX_ENTRIES = 2000
+
 # A cache directory that cannot be created (here: below a file) is skipped.
 blocker = os.path.join(os.environ["XDG_CACHE_HOME"], "blocker")
 open(blocker, "w").close()
