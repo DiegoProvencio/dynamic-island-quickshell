@@ -566,14 +566,14 @@ Scope {
     // Follows the pointer only while the clock shows, so leaving the view does
     // not move the time it is leaving with.
     property bool clockPillOpen: false
-    // The earbuds', to say more of them; it also opens as they connect.
+    // The earbuds' says what they are doing as they connect, and only then.
     property bool devicePillOpen: false
     function updateHoverPills() {
         const open = hovered && config.hoverEffects !== false
         if (mode === "clock")
             clockPillOpen = open
         if (mode === "device")
-            devicePillOpen = open || connectionNotice
+            devicePillOpen = connectionNotice
     }
     readonly property string clockPillDate: formatDate(now, "ddd d MMM").replace(/\./g, "")
     TextMetrics {

@@ -5,7 +5,7 @@ import "tokens.js" as Tokens
 import "logic.js" as Logic
 
 // The charge as a ring where the music has its cover, the device's name and
-// the lower reading; with the pointer on it, or as it connects, the pill widens
+// the lower reading; as it connects, the pill widens
 // and what the earbuds are doing joins in. It arrives filling up, with a glint
 // that runs along the glass; on disconnecting the ring goes to the middle and
 // leans, and the katana parts its two halves.
