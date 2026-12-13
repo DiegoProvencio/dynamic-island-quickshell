@@ -74,6 +74,8 @@ bind = SUPER, C, exec, qs -c island-shell ipc call island calendar
 
 Hay [muchas más órdenes](docs/ipc.md), y también [gestos del panel táctil](docs/hyprland.md#touchpad-gestures).
 
+Conecta tu Google Calendar personal con la [guía de configuración](docs/google-calendar.md).
+
 ## A tu gusto
 
 Pon solo lo que quieras cambiar en `~/.config/island-shell/config.json`. Se aplica al guardar.

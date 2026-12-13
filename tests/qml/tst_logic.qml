@@ -610,6 +610,14 @@ TestCase {
         compare(Logic.dayAgenda(index, "2026-12-14")[0].key, "2026-12-14")
     }
 
+    function test_agenda_rows_and_safe_links() {
+        const data = calendarOf([days("one", "2026-12-14", "2026-12-15")])
+        const rows = Logic.agendaRows(data.index, data.covers, data.calendars, "2026-12-14", 20)
+        compare(rows.map(row => row.kind), ["day", "event"])
+        compare(Logic.calendarLink("https://meet.google.com/abc"), "https://meet.google.com/abc")
+        compare(Logic.calendarLink("https://evil.example/"), "")
+    }
+
     function test_upcoming() {
         const events = calendarOf([
             timed("over", moment(14, 8), moment(14, 9)),

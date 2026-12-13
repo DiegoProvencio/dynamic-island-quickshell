@@ -705,6 +705,70 @@ function eventDuration(event) {
     return formatDuration((event.end - event.start) / 1000)
 }
 
+function eventDays(event, tr, formatDate) {
+    const first = event.allDay ? event.first : dayKey(new Date(event.start))
+    const last = event.allDay ? event.last : dayKey(new Date(Math.max(event.start, event.end - 1)))
+    const label = key => {
+        const date = dayStart(key)
+        const text = formatDate(date, tr("dddd, d MMMM"))
+        return text.charAt(0).toUpperCase() + text.slice(1)
+    }
+    return first === last ? label(first) : label(first) + " – " + label(last)
+}
+
+function eventHours(event, tr, clock) {
+    if (event.allDay) return tr("All day")
+    const duration = eventDuration(event)
+    const hours = clock(new Date(event.start)) + (event.end > event.start ? "–" + clock(new Date(event.end)) : "")
+    return duration ? hours + " · " + duration : hours
+}
+
+// Flatten one chosen day and the following days that have events into a
+// stable keyed model for the agenda ListView.
+function agendaRows(index, covers, calendars, selected, max, shell, tints, opened, width) {
+    const rows = []
+    let key = selected
+    for (let day = 0; day < 370 && rows.length < max; day++, key = addDays(key, 1)) {
+        const events = dayAgenda(index, key)
+        if (day > 0 && events.length === 0) continue
+        rows.push({ id: "day:" + key, kind: "day", key: key, shell: shell, first: rows.length === 0,
+            tint: shell?.themeOnSurface, open: opened, width: width })
+        if (events.length) {
+            for (const entry of events) rows.push({ id: "event:" + entry.event.calendar + ":" + entry.event.id + ":" + key, kind: "event", key: key,
+                entry: entry, shell: shell, first: false, tint: tints?.[entry.event.color] ?? shell?.themeOnSurface, open: opened, width: width })
+        } else {
+            const coverage = dayCoverage(covers, calendars, key)
+            rows.push({ id: "note:" + key, kind: "note", key: key, shell: shell, first: false, tint: shell?.themeOnSurface, open: opened, width: width,
+                note: coverage === "full" ? "free" : coverage === "partial" ? "partial" : "unknown" })
+        }
+    }
+    return rows.slice(0, max)
+}
+
+function calendarLink(url) {
+    return /^https:\/\/(meet\.google\.com\/|calendar\.google\.com\/|www\.google\.com\/calendar\/)/.test(String(url || "")) ? url : ""
+}
+
+function calendarNotice(account, signingIn, loaded, calendars, tr) {
+    if (signingIn) return { text: tr("Waiting for browser sign-in"), action: "", label: "" }
+    if (account.state === "nokeyring") return { text: tr("Secret Service is unavailable"), action: "", label: "" }
+    if (!account.configured) return { text: tr("Connect your Google Calendar"), action: "login", label: tr("Connect") }
+    if (account.state === "locked") return { text: tr("Keyring is locked"), action: "unlock", label: tr("Unlock") }
+    if (account.state === "expired") return { text: tr("Sign in again to continue"), action: "login", label: tr("Sign in") }
+    if (account.state === "signedout") return { text: tr("Sign in to Google Calendar"), action: "login", label: tr("Sign in") }
+    if (account.state === "offline") return null
+    if (account.state === "error") {
+        const text = account.reason === "apidisabled" ? tr("Enable the Google Calendar API")
+            : account.reason === "scope" ? tr("Calendar access is missing")
+            : account.reason === "client" ? tr("Check the Google client setup") : tr("Calendar could not be loaded")
+        return { text: text, action: account.reason === "scope" ? "login" : "", label: account.reason === "scope" ? tr("Sign in") : "" }
+    }
+    if (loaded && calendars.some(calendar => !calendar.loaded))
+        return { text: tr("Some calendars could not be loaded"), action: "sync", label: tr("Sync now") }
+    if (!loaded && account.state !== "ok") return { text: tr("Calendar is not loaded"), action: "", label: "" }
+    return null
+}
+
 // A line of gcal.py → { state, reason, syncedAt }, with 0 when there is no
 // cache; null if it is no such line.
 function parseCalendarAnswer(line) {

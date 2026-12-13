@@ -10,6 +10,9 @@ Item {
     id: sheet
     required property var shell
     required property date first
+    property string selected: ""
+    property var tints: ({})
+    signal picked(string key, int monthOffset)
     readonly property var layout: Logic.monthGrid(first.getFullYear(), first.getMonth(), shell.weekStart)
     // Compared as text, so the cells only look again when the day changes.
     readonly property string today: shell.now.toDateString()
@@ -21,6 +24,7 @@ Item {
         textFormat: Text.PlainText
         x: 6
         height: 32
+        width: sheet.shell.agenda.configured ? 142 : implicitWidth
         verticalAlignment: Text.AlignVCenter
         text: {
             const name = sheet.shell.formatDate(sheet.first, "MMMM yyyy")
@@ -28,8 +32,9 @@ Item {
         }
         color: sheet.shell.themeOnSurface
         font.family: sheet.shell.uiFont
-        font.pixelSize: Tokens.text.heading
+        font.pixelSize: sheet.shell.agenda.configured ? Tokens.text.title : Tokens.text.heading
         font.weight: Font.DemiBold
+        elide: Text.ElideRight
     }
     Repeater {
         model: sheet.shell.weekdayInitials
@@ -57,6 +62,8 @@ Item {
                 1 - sheet.layout.leading + index)
             readonly property bool inMonth: day.getMonth() === sheet.first.getMonth()
             readonly property bool today: day.toDateString() === sheet.today
+            readonly property string key: Logic.dayKey(day)
+            readonly property var marks: Logic.dayMarks(sheet.shell.agenda.index, key, sheet.shell.agenda.calendars)
             x: (index % 7) * width
             y: sheet.headed + Math.floor(index / 7) * height
             width: sheet.width / 7
@@ -82,6 +89,37 @@ Item {
                 font.pixelSize: Tokens.text.body
                 font.weight: cell.today ? Font.Bold : Font.Medium
                 font.features: { "tnum": 1 }
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 33; height: 33; radius: 17
+                color: "transparent"
+                border.width: 1
+                border.color: sheet.shell.themeOnSurface
+                visible: sheet.shell.agenda.configured && cell.key === sheet.selected && !cell.today
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent.height - 6
+                spacing: 2
+                Repeater {
+                    model: 3
+                    delegate: Rectangle {
+                        required property int index
+                        width: 3; height: 3; radius: 2
+                        visible: index < cell.marks.length
+                        color: sheet.tints[cell.marks[index]] ?? sheet.shell.themeOnSurface
+                        opacity: cell.inMonth ? 1 : 0.28
+                    }
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                enabled: sheet.shell.agenda.configured
+                onClicked: {
+                    sheet.picked(cell.key, cell.day.getFullYear() * 12 + cell.day.getMonth()
+                        - (sheet.shell.now.getFullYear() * 12 + sheet.shell.now.getMonth()))
+                }
             }
         }
     }

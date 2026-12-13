@@ -72,6 +72,7 @@ Nothing breaks without them; `make doctor` tells which ones you have.
 | NetworkManager | Wi-Fi |
 | UPower, power-profiles-daemon | Battery and power modes |
 | `brightnessctl` | The brightness slider |
+| `secret-tool` (libsecret) | Secure Google Calendar credentials |
 | SwayNC, dunst or mako | Do not disturb |
 | `hyprsunset` | Night light |
 | `systemd-inhibit` | Keeping the computer awake |
