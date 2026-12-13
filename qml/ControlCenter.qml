@@ -26,14 +26,6 @@ Item {
     readonly property real gone: Math.min(1, depth / 0.46)
     readonly property real come: Math.max(0, (depth - 0.46) / 0.54)
 
-    // What a page does not scroll ends here: behind it the card would take the
-    // wheel as the volume, over a list that is short or at its end.
-    MouseArea {
-        anchors.fill: parent
-        enabled: center.page !== ""
-        acceptedButtons: Qt.NoButton
-        onWheel: {}
-    }
     Loader {
         id: pageLoader
         width: parent.width

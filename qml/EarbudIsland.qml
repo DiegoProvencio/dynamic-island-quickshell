@@ -2355,7 +2355,9 @@ Scope {
 
             // Click to expand, right-click to fold, middle-click to play/pause,
             // scroll to change the volume. Buttons inside the player sit above
-            // this area and keep their own clicks.
+            // this area and keep their own clicks. Every wheel that a panel
+            // does not use ends here (its margins, a list at its end): only the
+            // player, where the volume is in sight, lets it be the volume.
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -2370,7 +2372,7 @@ Scope {
                         root.primaryAction()
                 }
                 onWheel: (wheel) => {
-                    if (wheel.angleDelta.y !== 0)
+                    if (wheel.angleDelta.y !== 0 && (!root.expanded || root.mode === "player"))
                         root.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
                 }
             }
