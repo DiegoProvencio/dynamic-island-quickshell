@@ -2536,23 +2536,13 @@ Scope {
             }
 
             // Ambient light from the cover's accent, pooled around the artwork.
-            RadialGradient {
-                id: ambientGlow
+            AmbientGlow {
                 anchors.fill: parent
+                radius: card.radius
+                tint: root.accentPrimary
                 readonly property bool lit: root.tideTheme && root.musicPlaying
                     && (root.mode === "player" || root.mode === "lyrics" || root.mode === "music")
                 opacity: lit ? (root.mode === "music" ? 0.7 : 1) : 0
-                visible: opacity > 0
-                horizontalOffset: -width * 0.36
-                horizontalRadius: width * 0.62
-                verticalRadius: Math.max(height * 0.95, 60)
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(root.accentPrimary.r, root.accentPrimary.g, root.accentPrimary.b, 0.26) }
-                    GradientStop { position: 0.55; color: Qt.rgba(root.accentPrimary.r, root.accentPrimary.g, root.accentPrimary.b, 0.08) }
-                    GradientStop { position: 1; color: Qt.rgba(root.accentPrimary.r, root.accentPrimary.g, root.accentPrimary.b, 0) }
-                }
-                layer.enabled: visible
-                layer.effect: OpacityMask { maskSource: roundedViewportMask }
                 Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
             }
 
