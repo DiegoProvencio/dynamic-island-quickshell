@@ -21,7 +21,7 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 | `use24h` | `true` | `true`, `false` | 24 or 12 hour clock |
 | `firstDayOfWeek` | `"auto"` | `"auto"`, `"monday"`, `"sunday"` | First column of the calendar; `auto` follows your system |
 | `lyrics` | `true` | `true`, `false` | Synced lyrics in the pill and in the player |
-| `osd` | all `true` | `volume`, `brightness`, `power`, `workspace` | Which changes are announced |
+| `osd` | all `true` | `volume`, `brightness`, `power`, `workspace` | Which changes are announced. `brightness` also takes `"keys"`: only the laptop's brightness keys, not what a script or an idle screen does (needs Hyprland's Lua configuration) |
 | `osdTimeoutMs` | `1400` | 300 to 10000 | How long they stay |
 | `batteryWarnings` | `true` | `true`, `false` | Notices at 20 % and 10 %, of the laptop and of the earbuds |
 | `earbudDetails` | `true` | `true`, `false` | Ask the earbuds for the charge of each one ([which brands](earbuds.md)) |

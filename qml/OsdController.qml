@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
@@ -178,8 +179,35 @@ Scope {
             const change = Logic.brightnessChange(level, controller.lastBrightness, controller.undimmedBrightness, idleMonitor.isIdle)
             controller.undimmedBrightness = change.undimmed
             controller.lastBrightness = level
-            if (change.announce)
+            if (controller.keysOnly ? Date.now() - controller.brightnessKeyAt < 1500 : change.announce)
                 controller.requested("brightness", level, false)
+        }
+    }
+
+    // With `osd.brightness` set to "keys", only the laptop's brightness keys are
+    // announced: not a script, nor the screen that dims. Hyprland tells of each
+    // press with a bind that leaves yours alone; it is added while the island
+    // runs, never to a file, and again when the configuration is read anew.
+    // Without Hyprland's Lua configuration it counts as `true`.
+    readonly property bool keysOnly: Hyprland.usingLua && config.osd?.brightness === "keys"
+    property double brightnessKeyAt: 0
+    onKeysOnlyChanged: bindBrightnessKeys()
+    Component.onCompleted: if (keysOnly) bindBrightnessKeys()
+    function bindBrightnessKeys() {
+        if (!Hyprland.usingLua)
+            return
+        const bind = key => "hl.bind(\"" + key + "\", hl.dsp.event(\"island-brightness\"), { non_consuming = true, locked = true, repeating = true })"
+        Hyprland.dispatch("function() for _, b in ipairs(island_brightness_binds or {}) do b:remove() end island_brightness_binds = "
+            + (keysOnly ? "{ " + bind("XF86MonBrightnessUp") + ", " + bind("XF86MonBrightnessDown") + " }" : "nil") + " end")
+    }
+    Connections {
+        target: Hyprland
+        enabled: controller.keysOnly
+        function onRawEvent(event) {
+            if (event.name === "custom" && event.data === "island-brightness")
+                controller.brightnessKeyAt = Date.now()
+            else if (event.name === "configreloaded")
+                controller.bindBrightnessKeys()
         }
     }
 
