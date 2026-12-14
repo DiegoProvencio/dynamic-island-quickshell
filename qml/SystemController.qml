@@ -172,7 +172,9 @@ Scope {
     readonly property UPowerDevice battery: UPower.displayDevice
     readonly property bool hasBattery: battery !== null && battery.ready && battery.isLaptopBattery
     readonly property real batteryLevel: hasBattery ? battery.percentage * 100 : -1
+    // Plugged in; and taking charge, what a limit or a full battery stop.
     readonly property bool charging: hasBattery && !UPower.onBattery
+    readonly property bool filling: charging && battery.state === UPowerDeviceState.Charging
     // "Fully charged", "3 h 10 min left", "Full in 40 min", or just the state.
     readonly property string batteryDetail: {
         if (!hasBattery)
@@ -186,6 +188,14 @@ Scope {
     // Until it is full or empty; "" when unknown.
     readonly property string batteryTime: !hasBattery || battery.state === UPowerDeviceState.FullyCharged ? ""
         : Logic.formatDuration(charging ? battery.timeToFull : battery.timeToEmpty)
+
+    // What it takes or gives, and how much of its first capacity is left: the
+    // whole of them (displayDevice) does not know the latter.
+    readonly property UPowerDevice cell: hasBattery
+        ? UPower.devices.values.find(device => device.isLaptopBattery && device.healthSupported) ?? null : null
+    readonly property string batteryNote: !hasBattery ? ""
+        : [Math.abs(battery.changeRate) >= 0.5 ? tr("%1 W", Math.round(Math.abs(battery.changeRate))) : "",
+            cell ? tr("Health %1%", Math.round(cell.healthPercentage)) : ""].filter(part => part !== "").join(" · ")
 
     readonly property int powerProfile: PowerProfiles.profile
     readonly property bool hasPerformance: PowerProfiles.hasPerformanceProfile

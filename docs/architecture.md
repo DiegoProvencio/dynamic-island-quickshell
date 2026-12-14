@@ -11,6 +11,7 @@ One window, one card, many views. Two small pills float beside it, in a window o
 | `qml/Compact*View.qml` | The pill's views, on top of `ModeView` |
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
+| `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `WorkspacePreview` | The windows of a workspace in small, one capture each, in the overview |
 | `SatelliteWindow`, `Satellite`, `TimerPill`, `NoticeBubble` | The pills that float beside the island: the timer and the notices |
