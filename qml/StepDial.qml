@@ -5,9 +5,9 @@ import "logic.js" as Logic
 import "tokens.js" as Tokens
 
 // Minutes to add, as a wheel of numbers: the one in front and, greyer and cut
-// in half by the edges, the one before and the one after. Scrolling turns it,
-// pressing takes the one in front. It goes round: after the last comes the
-// first.
+// in half by the edges, the next above and the one before below. Scrolling
+// turns it, pressing takes the one in front. It goes round: after the last
+// comes the first.
 Rectangle {
     id: dial
 
@@ -78,7 +78,7 @@ Rectangle {
                     readonly property real away: Math.min(1, Math.abs(off))
                     visible: Math.abs(off) < 1.7
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: (window.height - height) / 2 + off * window.height * 0.45
+                    y: (window.height - height) / 2 - off * window.height * 0.45
                     scale: 1 - 0.16 * away
                     opacity: 1 - 0.55 * away
                     textFormat: Text.PlainText

@@ -54,7 +54,7 @@ Item {
                 opacity: readout.shell.timerPaused || readout.offers ? 0 : readout.alone
                 textFormat: Text.PlainText
                 text: shown
-                color: readout.shell.toneFor(Tokens.tone.orange)
+                color: readout.shell.themeOnSurface
                 font.family: readout.shell.uiFont
                 font.pixelSize: readout.size * (shown > 99 ? 0.34 : 0.44)
                 font.weight: Font.Bold
