@@ -2,8 +2,8 @@ import QtQuick
 import "tokens.js" as Tokens
 
 // The countdown's ring and the time left, in the pill and the control centre.
-// `size` is the ring's diameter; the text follows it. `folded` turns the ring
-// into the icon of a timer, for where there is no more than that.
+// `size` is the ring's diameter; the text follows it. The ring empties as the
+// time passes, round an hourglass.
 Item {
     id: readout
 
@@ -13,7 +13,8 @@ Item {
     // ring says which.
     property bool offers: false
     readonly property real dim: shell.timerPaused && !offers ? 0.6 : 1
-    property real folded: 0
+    // How much of the time is seen: where it does not fit there is only the ring.
+    property real spoken: 1
     // The ring after the time.
     property bool mirrored: false
     property int textSize: Math.round(Tokens.text.title * Math.min(1.2, size / 24))
@@ -45,25 +46,15 @@ Item {
 
             LevelRing {
                 anchors.fill: parent
-                visible: opacity > 0
-                opacity: 1 - readout.folded
-                thickness: readout.size * 0.125
+                thickness: readout.size * 0.115
                 value: readout.shell.timerFraction
                 color: readout.shell.toneFor(Tokens.tone.orange)
-                IslandIcon {
-                    anchors.centerIn: parent
-                    visible: readout.shell.timerPaused || readout.offers
-                    name: readout.offers && readout.shell.timerPaused ? "play" : "pause"
-                    size: readout.size / 2
-                    color: readout.shell.toneFor(Tokens.tone.orange)
-                }
             }
             IslandIcon {
                 anchors.centerIn: parent
-                visible: opacity > 0
-                opacity: readout.folded
-                name: "timer"
-                size: readout.size
+                name: readout.offers && readout.shell.timerPaused ? "play"
+                    : readout.offers || readout.shell.timerPaused ? "pause" : "hourglass"
+                size: readout.size / 2
                 color: readout.shell.toneFor(Tokens.tone.orange)
             }
         }
@@ -71,7 +62,7 @@ Item {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: readout.shell.formatTime(readout.shell.timerSeconds)
-            opacity: ink * (1 - readout.folded)
+            opacity: ink * readout.spoken
             property real ink: readout.dim
             Behavior on ink { NumberAnimation { duration: Tokens.time.base } }
             color: readout.shell.toneFor(Tokens.tone.orange)

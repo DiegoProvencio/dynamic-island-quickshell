@@ -2,11 +2,11 @@ import QtQuick
 import "tokens.js" as Tokens
 
 // The countdown, in a pill of its own that floats to the left of the island: at
-// rest, the icon of a timer. It has no logic: the time is the
-// TimerController's, and its place SatelliteWindow's.
-// When the pointer comes to it, it unrolls to the left and the icon, that does
-// not move, becomes the ring of the time left; a press on it or on the time
-// pauses it. Beyond, the dial of minutes to add and what cancels it.
+// rest, only its ring. It has no logic: the time is the TimerController's, and
+// its place SatelliteWindow's.
+// When the pointer comes to it, it unrolls to the left and the ring stays where
+// it is; a press on it or on the time pauses it. Beyond, the dial of minutes to
+// add and what cancels it.
 Satellite {
     id: pill
 
@@ -77,7 +77,7 @@ Satellite {
     // further is uncovered as the pill unrolls.
     Rectangle {
         id: plate
-        width: Tokens.satellite.text + readout.width + (inner - Tokens.satellite.ring) / 2
+        width: Tokens.satellite.text + readout.width + (inner - Tokens.pill.cover) / 2
         height: pill.inner
         radius: height / 2
         antialiasing: true
@@ -98,9 +98,9 @@ Satellite {
             x: Tokens.satellite.text
             anchors.verticalCenter: parent.verticalCenter
             mirrored: true
-            folded: Math.max(0, 1 - 2.5 * pill.spread)
+            spoken: Math.min(1, 2.5 * pill.spread)
             offers: area.offers
-            size: Tokens.satellite.ring
+            size: Tokens.pill.cover
             textSize: Tokens.text.body + 1
         }
     }
@@ -111,7 +111,7 @@ Satellite {
         enabled: pill.spread > 0.9
         height: pill.height
         x: plate.x - width
-        opacity: Math.max(0, Math.min(1, 1 + x / Tokens.satellite.ring))
+        opacity: Math.max(0, Math.min(1, 1 + x / Tokens.pill.cover))
         onPicked: minutes => pill.shell.extendTimer(60 * minutes)
     }
     IslandButton {
@@ -120,9 +120,9 @@ Satellite {
         width: pill.inner; height: pill.inner
         x: dial.x - width
         y: pill.inset
-        opacity: Math.max(0, Math.min(1, 1 + (x - pill.inset) / Tokens.satellite.ring))
+        opacity: Math.max(0, Math.min(1, 1 + (x - pill.inset) / Tokens.pill.cover))
         icon: "close"
-        iconSize: 14
+        iconSize: 16
         label: pill.shell.tr("Cancel the timer")
         foreground: pill.shell.themeOnSurface
         onClicked: pill.shell.cancelTimer()

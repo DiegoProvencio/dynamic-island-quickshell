@@ -289,10 +289,10 @@ Scope {
     readonly property real seedHeight: notch ? compactHeight : 46
     readonly property real seedRadius: notch ? compactRadius : 23
     // The pills that float at both sides (see SatelliteWindow): as tall as the
-    // island, or inside the height of the notch, clear of the edge it hangs
-    // from. The gap counts from the curves of the notch, half gone by there.
+    // island; beside the notch, clear of the edge and level with its bottom. The
+    // gap counts from the curves of the notch, half gone by there.
     readonly property real satelliteApart: notch ? Math.round(Tokens.satellite.apart * qtScale) / qtScale : 0
-    readonly property real satelliteHeight: compactHeight - 2 * satelliteApart
+    readonly property real satelliteHeight: compactHeight - satelliteApart
     readonly property real satelliteY: pillY + satelliteApart
     readonly property real satelliteGap: Tokens.satellite.gap + card.ear * 0.4
 

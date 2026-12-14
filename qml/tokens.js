@@ -29,9 +29,9 @@ var pill = { art: 11, text: 18, gap: 9, cover: 24, dots: 10 }
 var header = { height: 56, inset: 12, title: 20, note: 43, cover: { x: 10, size: 40, corner: 12 } }
 
 // The pills that float beside the island: the gap to it, how far from the
-// edge of the screen (and from the bottom of the notch) they stay, the margin
-// to what is in them, a ring or the plate of an icon, and the margin of a text.
-var satellite = { gap: 8, apart: 4, inset: 3, ring: 18, chip: 20, text: 9 }
+// edge of the screen they stay beside the notch, the margin to the plates in
+// them, and the margin of a text. What they show has the size of a cover.
+var satellite = { gap: 8, apart: 4, inset: 4, text: 10 }
 
 // Minutes its dial offers to add, and its measures: the margin at each side,
 // what is between its parts and the widest number.

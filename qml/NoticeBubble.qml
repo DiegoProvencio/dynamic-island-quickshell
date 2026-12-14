@@ -17,9 +17,9 @@ Satellite {
 
     readonly property bool offers: shell.noticeAction !== ""
     readonly property bool explained: shell.noticeDetail !== ""
-    readonly property real textX: side + Tokens.satellite.chip + 7
+    readonly property real textX: side + Tokens.pill.cover + Tokens.pill.gap
     // As far from the round end at every side.
-    readonly property real side: (height - Tokens.satellite.chip) / 2
+    readonly property real side: (height - Tokens.pill.cover) / 2
     readonly property real textEnd: offers ? 10 + offer.width + side : Tokens.satellite.text + side
     readonly property real textRoom: Math.max(0, room - textX - textEnd)
     // The detail gives way first, but not all of it.
@@ -64,14 +64,14 @@ Satellite {
             id: chip
             x: bubble.side
             anchors.verticalCenter: parent.verticalCenter
-            width: Tokens.satellite.chip; height: width; radius: width / 2
+            width: Tokens.pill.cover; height: width; radius: width / 2
             antialiasing: true
             color: Qt.rgba(bubble.shell.noticeColor.r, bubble.shell.noticeColor.g, bubble.shell.noticeColor.b, 0.2)
             IslandIcon {
                 id: glyph
                 anchors.centerIn: parent
                 name: bubble.shell.noticeIcon
-                size: 13
+                size: 15
                 color: bubble.shell.noticeColor
             }
             // A short shake, as a bell or an alarm clock does.
@@ -116,7 +116,7 @@ Satellite {
             id: offer
             shell: bubble.shell
             visible: bubble.offers
-            height: Tokens.satellite.chip
+            height: Tokens.pill.cover
             x: bubble.fullWidth - width - bubble.side
             anchors.verticalCenter: parent.verticalCenter
             readonly property bool joins: bubble.shell.noticeAction === "join"
