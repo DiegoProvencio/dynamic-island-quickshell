@@ -32,8 +32,9 @@ var header = { height: 56, inset: 12, title: 20, note: 43, cover: { x: 10, size:
 // and the margins at its start, at its end and after its buttons.
 var bubble = { gap: 8, ring: 20, start: 11, end: 14, buttonsEnd: 6 }
 
-// Minutes its dial offers to add.
-var dial = { steps: [1, 2, 3, 5, 10, 15, 20, 30, 45, 60] }
+// Minutes its dial offers to add, and its measures: the wheel from the start,
+// the number after it and the widest one.
+var dial = { steps: [1, 2, 3, 5, 10, 15, 20, 30, 45, 60], height: 28, start: 9, gap: 5, digits: 27, end: 8 }
 
 // The earbuds in their panel: each one and their case, to scale, and where the
 // case stands, from the top.

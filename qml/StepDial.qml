@@ -4,24 +4,26 @@ import QtQuick
 import "logic.js" as Logic
 import "tokens.js" as Tokens
 
-// A little drum of minutes, like a mouse's wheel: scrolling turns it, pressing
-// it takes the one in front. It goes round: after the last comes the first.
+// Minutes to add, picked with a mouse's wheel: one number, and beside it the
+// wheel that turns them as it is scrolled. Pressing takes the number. It goes
+// round: after the last comes the first.
 Rectangle {
     id: dial
 
     required property var shell
     property var steps: Tokens.dial.steps
+    // Says that they are minutes, where nothing else does.
+    property bool unit: false
     // Which one is in front, counting whole turns.
     property int aim: steps.indexOf(5)
     readonly property int minutes: steps[Logic.wrap(aim, steps.length)]
 
     signal picked(int minutes)
 
-    implicitWidth: 62
-    implicitHeight: 28
+    implicitWidth: wheel.x + wheel.width + Tokens.dial.gap + window.width + Tokens.dial.end
+    implicitHeight: Tokens.dial.height
     radius: height / 2
     antialiasing: true
-    clip: true
     color: Qt.rgba(shell.themeOnSurface.r, shell.themeOnSurface.g, shell.themeOnSurface.b,
         mouse.pressed ? 0.22 : mouse.containsMouse ? 0.17 : 0.09)
     Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
@@ -41,50 +43,83 @@ Rectangle {
         aim += notches
     }
 
-    // Where the drum is on its way to `aim`.
+    // Where the wheel is on its way to `aim`.
     property real turn: aim
     Behavior on turn { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
+    // The wheel, seen from the front: its ridges are closer and fainter
+    // towards the top and the bottom. Each step moves it by one.
+    Rectangle {
+        id: wheel
+        x: Tokens.dial.start
+        anchors.verticalCenter: parent.verticalCenter
+        width: 8; height: 18; radius: 4
+        antialiasing: true
+        color: Qt.rgba(dial.shell.themeOnSurface.r, dial.shell.themeOnSurface.g, dial.shell.themeOnSurface.b, 0.16)
+
+        Repeater {
+            model: 4
+            Rectangle {
+                required property int index
+                readonly property real angle: (index - 2 + Math.ceil(dial.turn) - dial.turn) * Math.PI / 3
+                x: 2; width: 4
+                height: 1.5; radius: 0.75
+                antialiasing: true
+                y: wheel.height / 2 + Math.sin(angle) * 6.5 - height / 2
+                opacity: 0.9 * Math.max(0, Math.cos(angle))
+                color: dial.shell.themeOnSurface
+            }
+        }
+    }
+
+    // One number at rest; the next comes in as it leaves, the way the wheel
+    // goes, with a line of its own.
     Item {
-        id: drum
-        width: 30
+        id: window
+        anchors.left: wheel.right
+        anchors.leftMargin: Tokens.dial.gap
+        width: Tokens.dial.digits + (dial.unit ? 3 + minutesUnit.advanceWidth : 0)
         height: parent.height
-        scale: mouse.pressed ? 0.94 : 1
+        scale: mouse.pressed ? 0.92 : 1
         Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
         Repeater {
             model: dial.steps.length
-            Text {
+            Row {
                 id: step
                 required property int index
-                // In steps from the front, down the drum.
+                // In steps from the front.
                 readonly property real off: Logic.dialOffset(index, dial.turn, dial.steps.length)
-                readonly property real angle: Math.max(-1, Math.min(1, off * 0.62)) * Math.PI / 2
-                visible: Math.abs(off) < 1.6
-                textFormat: Text.PlainText
-                anchors.right: parent.right
-                y: (drum.height - height) / 2 - Math.sin(angle) * drum.height * 0.42
-                opacity: Math.pow(Math.cos(angle), 1.6)
-                transformOrigin: Item.Right
-                scale: 0.6 + 0.4 * Math.cos(angle)
-                text: "+" + dial.steps[index]
-                color: dial.shell.themeOnSurface
-                font.family: dial.shell.uiFont
-                font.pixelSize: Tokens.text.body
-                font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
+                visible: opacity > 0
+                opacity: Math.max(0, 1 - 1.25 * Math.abs(off))
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (window.height - height) / 2 + off * 16
+                spacing: 3
+                Text {
+                    id: number
+                    textFormat: Text.PlainText
+                    text: "+" + dial.steps[step.index]
+                    color: dial.shell.themeOnSurface
+                    font.family: dial.shell.uiFont
+                    font.pixelSize: Tokens.text.body
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                }
+                NoteText {
+                    visible: dial.unit
+                    anchors.baseline: number.baseline
+                    shell: dial.shell
+                    text: minutesUnit.text
+                }
             }
         }
     }
-    Text {
-        x: drum.width + 4
-        anchors.verticalCenter: parent.verticalCenter
-        textFormat: Text.PlainText
-        text: "min"
-        color: dial.shell.themeOnSurfaceVariant
+    TextMetrics {
+        id: minutesUnit
         font.family: dial.shell.uiFont
-        font.pixelSize: Tokens.text.caption
+        font.pixelSize: Tokens.text.label
         font.weight: Font.Medium
+        text: "min"
     }
     MouseArea {
         id: mouse

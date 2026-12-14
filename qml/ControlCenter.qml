@@ -374,6 +374,7 @@ Item {
                 spacing: 4
                 StepDial {
                     shell: center.shell
+                    unit: true
                     anchors.verticalCenter: parent.verticalCenter
                     onPicked: minutes => center.shell.extendTimer(60 * minutes)
                 }

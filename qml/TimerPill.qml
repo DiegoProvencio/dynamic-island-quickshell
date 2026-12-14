@@ -113,7 +113,7 @@ Item {
             Rectangle {
                 x: readout.x - (height - Tokens.bubble.ring) / 2
                 width: readout.x + readout.width + Tokens.bubble.gap - x
-                height: 26
+                height: dial.height
                 radius: height / 2
                 antialiasing: true
                 anchors.verticalCenter: parent.verticalCenter
