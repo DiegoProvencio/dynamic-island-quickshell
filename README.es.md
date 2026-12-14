@@ -88,6 +88,7 @@ Pon solo lo que quieras cambiar en `~/.config/island-shell/config.json`. Se apli
 |---|---|
 | `barMode` | `true`: siempre visible, en el centro de tu barra. `false`: sale cuando tiene algo que decir |
 | `idleClock` | Sin modo barra, descansa como un reloj pequeño en vez de ocultarse |
+| `shape` | `"pill"`, una píldora en la barra, o `"notch"`, una muesca pegada al borde de arriba |
 | `theme` | `"tide"`, cristal oscuro, o `"matugen"`, los colores de tu fondo de pantalla |
 | `workspaceLabels` | `"numbers"`, `"kanji"`, `"dots"` o tu propia lista |
 | `barScale` | Tamaño de la píldora, de 0.8 a 1.6 |

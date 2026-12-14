@@ -49,7 +49,8 @@ ModeView {
     PassingGlint {
         id: glint
         anchors.fill: parent
-        radius: height / 2
+        radius: view.shell.compactRadius
+        fade: view.shell.fadeFor(height)
         tint: view.shell.themePrimary
     }
 

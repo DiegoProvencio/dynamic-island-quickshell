@@ -4,6 +4,8 @@ import Quickshell
 // A slanted band of light on a card of this size: assets/shaders/glint.frag.
 ShaderEffect {
     required property real radius
+    // The notch is part of the screen's edge: no light gets there.
+    property real fade: 0
     property color tint: "white"
     property real middle: width / 2
     property real spread: 40

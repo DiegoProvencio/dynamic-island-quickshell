@@ -90,6 +90,7 @@ Put only what you want to change in `~/.config/island-shell/config.json`. It app
 |---|---|
 | `barMode` | `true`: always there, in the middle of your bar. `false`: it comes out when there is something to say |
 | `idleClock` | Without bar mode, rest as a small clock instead of hiding |
+| `shape` | `"pill"`, floating in the bar, or `"notch"`, hanging from the top edge |
 | `theme` | `"tide"`, dark glass, or `"matugen"`, your wallpaper's colours |
 | `workspaceLabels` | `"numbers"`, `"kanji"`, `"dots"` or your own list |
 | `barScale` | Size of the pill, 0.8 to 1.6 |

@@ -22,7 +22,8 @@ ModeView {
     PassingGlint {
         id: glint
         anchors.fill: parent
-        radius: height / 2
+        radius: osdView.shell.compactRadius
+        fade: osdView.shell.fadeFor(height)
         tint: osdView.shell.toneFor(Tokens.tone.green)
     }
 

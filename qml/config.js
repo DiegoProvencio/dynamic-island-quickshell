@@ -12,6 +12,7 @@ var defaults = {
     lyrics: true,
     osd: { volume: true, brightness: true, power: true, workspace: true },
     osdTimeoutMs: 1400,
+    shape: "pill",
     theme: "tide",
     blur: true,
     glassOpacity: 0.85,
@@ -46,6 +47,7 @@ var ranges = {
     eventNotice: [0, 60]
 }
 
+var shapes = ["pill", "notch"]
 var themes = ["tide", "matugen"]
 var languages = ["auto", "en", "es"]
 var labelStyles = ["numbers", "kanji", "dots"]
@@ -89,6 +91,7 @@ function sanitize(raw) {
             result[key] = typeof value === "string" ? value.trim() : fallback
         }
     }
+    result.shape = oneOf(shapes, source.shape, defaults.shape)
     result.theme = oneOf(themes, source.theme, defaults.theme)
     result.language = oneOf(languages, source.language, defaults.language)
     result.firstDayOfWeek = oneOf(weekdays, source.firstDayOfWeek, defaults.firstDayOfWeek)

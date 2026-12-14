@@ -5,6 +5,8 @@ import Quickshell
 // no texture to make again as the card grows: assets/shaders/ambient.frag.
 ShaderEffect {
     required property real radius
+    // The notch is part of the screen's edge: no light gets there.
+    property real fade: 0
     property color tint: "white"
     property size area: Qt.size(width, height)
     property size pool: Qt.size(width * 0.62, Math.max(height * 0.95, 60))

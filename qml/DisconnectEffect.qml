@@ -11,6 +11,8 @@ Item {
 
     property Rectangle target: null
     property color accent: "#b56cff"
+    // What is drawn of the target beyond its sides, and goes in the picture.
+    property int reach: 4
 
     // Something of the cut is on screen.
     property bool active: false
@@ -84,7 +86,7 @@ Item {
 
     ShaderEffectSource {
         id: picture
-        readonly property int border: 4
+        readonly property int border: effect.reach
         width: 1
         height: 1
         opacity: 0

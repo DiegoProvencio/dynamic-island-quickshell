@@ -191,7 +191,7 @@ Scope {
     // set. `timerSlot` is the pill and its gap: one value, moved by the card's
     // own spring, gives the place of both and the pill's width.
     property real timerSlot: 0
-    readonly property real timerSlotTarget: timerPill.wanted ? snap(timerPill.fullWidth + Tokens.bubble.gap) : 0
+    readonly property real timerSlotTarget: timerPill.wanted ? snap(timerPill.fullWidth + timerGap) : 0
     onTimerSlotTargetChanged: applyCardGeometry()
     // Width of the card that was cut, while the new one grows (see playRevival).
     property real revivalWidth: 0
@@ -269,8 +269,27 @@ Scope {
 
     // ── Theme ───────────────────────────────────────────────────────────────
     // The colours are the ThemeController's; the glass is the card's.
-    readonly property bool glassBlur: tideTheme && config.blur !== false
-    readonly property real glassOpacity: glassBlur ? config.glassOpacity : 0.94
+    readonly property bool glassBlur: tideTheme && config.blur !== false && !notch
+    readonly property real glassOpacity: glassBlur ? config.glassOpacity : notch ? 1 : 0.94
+
+    // ── Shape ───────────────────────────────────────────────────────────────
+    // A pill of glass that floats in the bar, or a notch (config `shape`): a
+    // solid surface that hangs from the edge of the screen (see NotchSurface).
+    readonly property bool notch: config.shape === "notch"
+    readonly property color notchColor: tideTheme ? "black" : themeSurfaceLow
+    // Of the curves that join it to the edge, for a card of this radius.
+    function earFor(radius) { return notch ? radius * 0.7 : 0 }
+    readonly property real compactRadius: notch ? compactHeight * 0.4 : compactHeight / 2
+    readonly property real compactEar: earFor(compactRadius)
+    // How the light on the card keeps away from its edge (see Glint).
+    function fadeFor(height) { return notch ? Math.min(28, height * 0.35) : 0 }
+    // What the island comes in as from beyond the edge, and leaves as.
+    readonly property real seedWidth: notch ? 90 : 46
+    readonly property real seedHeight: notch ? compactHeight : 46
+    readonly property real seedRadius: notch ? compactRadius : 23
+    // Between the timer's pill and the card: the curves of two notches touch.
+    readonly property real timerGap: notch ? 2 * compactEar : Tokens.bubble.gap
+
     // The collapsed island: 34 px tall times `barScale` (config), and `wb` the
     // unit of its workspaces. The same for everyone, whatever the scale: the
     // texts in it do not change either. Only the rounding looks at it, so the
@@ -278,7 +297,7 @@ Scope {
     readonly property real barScale: config.barScale
     readonly property real qtScale: Number(Quickshell.env("QT_SCALE_FACTOR")) || 1
     readonly property real wb: barScale / 1.2
-    readonly property real compactHeight: Math.round(41 * wb * qtScale) / qtScale
+    readonly property real compactHeight: Math.round((notch ? 36 : 41) * wb * qtScale) / qtScale
     // The card is centred: an even number of screen pixels keeps its content,
     // drawn through a layer, on whole pixels (sharp text).
     function snap(size) {
@@ -294,7 +313,8 @@ Scope {
     readonly property real ownStrip: barMode && workspaces.barMissing ? Math.ceil(compactHeight + 2 * restY) : 0
     // Never closer than 4 screen pixels to the top edge, even when the pill
     // is taller than Waybar's bar (barCenterY: see WorkspaceController).
-    readonly property real restY: barMode
+    // The notch hangs from that edge.
+    readonly property real restY: notch ? 0 : barMode
         ? Math.round(Math.max(4, barCenterY - compactHeight * qtScale / 2)) / qtScale : 8
     property bool idleSuppressed: false
 
@@ -644,8 +664,9 @@ Scope {
     // Called for while it was still leaving: it turns round where it is.
     function turnBack() {
         turnBackFade.restart()
-        morph.go([[card, "y", restY]], Tokens.spring.open)
-        startMorph(Tokens.spring.open)
+        // The notch must not come off the edge, not even for an instant.
+        morph.go([[card, "y", restY]], notch ? Tokens.spring.close : Tokens.spring.open)
+        startMorph(notch ? Tokens.spring.close : Tokens.spring.open)
     }
 
     function playEntrance() {
@@ -662,9 +683,9 @@ Scope {
         card.y = -88
         timerSlot = timerSlotTarget
         timerPill.settle()
-        card.width = 46
-        card.height = 46
-        card.radius = 23
+        card.width = seedWidth
+        card.height = seedHeight
+        card.radius = seedRadius
         card.opacity = 0
         detailsBaseOpacity = 0
         const size = cardSize()
@@ -791,8 +812,9 @@ Scope {
         const start = compactHeight * 0.5
         card.width = start
         card.height = start
-        card.radius = start / 2
-        card.y = restY + (viewSizes.device.height - start) / 2
+        card.radius = notch ? start * 0.4 : start / 2
+        // Out of the crack, or out of the edge it was broken off from.
+        card.y = notch ? restY : restY + (viewSizes.device.height - start) / 2
         morph.go([[card, "y", restY]], Tokens.spring.revive)
         startMorph(Tokens.spring.revive)
         revival.restart()
@@ -890,10 +912,12 @@ Scope {
     // Size of every view: the card morphs to the current one's and each view
     // is laid out at its own, whatever the card measures meanwhile.
     readonly property var viewSizes: {
-        const pill = (width, height) => ({ width: snap(width), height: height, radius: height / 2 })
+        const pill = (width, height) => ({ width: snap(width), height: height, radius: notch ? Math.min(height * 0.4, 22) : height / 2 })
         const panel = (width, height) => ({ width: snap(width), height: snap(height), radius: Tokens.radius.panel })
         // Only the longest lyric beside an open timer has to give way to it.
-        const available = island.width > 24 ? Math.min(island.width - 24, island.width - 4 - timerSlotTarget) : 10000
+        // The notch's curves and its shadow need their place too.
+        const sides = notch ? 60 : 24
+        const available = island.width > sides ? Math.min(island.width - sides, island.width - 4 - 2 * compactEar - timerSlotTarget) : 10000
         const sizes = {
             workspaces: pill(workspacePillWidth(), compactHeight),
             clock: pill(clockPillWidth, compactHeight),
@@ -1003,8 +1027,9 @@ Scope {
             width: width, height: 25 * wb, inkX: width / 2, inkY: 12.5 * wb }
     }
     function workspaceEmpty(id) { return workspaceAppsReady && (workspaceApps[id] || []).length === 0 }
-    // How strong an idle tile and its kanji are: the empty ones recede.
-    function workspaceTileAlpha(id) { return workspaceEmpty(id) ? 0.035 : 0.08 }
+    // How strong an idle tile and its kanji are: the empty ones recede. On the
+    // notch's black they need more to be seen.
+    function workspaceTileAlpha(id) { return (workspaceEmpty(id) ? 0.035 : 0.08) + (notch ? 0.035 : 0) }
     function workspaceInkAlpha(id) { return workspaceEmpty(id) ? 0.45 : 1 }
 
     function formatDate(date, format) {
@@ -2126,12 +2151,13 @@ Scope {
 
     ParallelAnimation {
         id: entranceAnimation
-        NumberAnimation { target: card; property: "y"; from: -88; to: root.restY; duration: 340; easing.type: Easing.OutBack; easing.overshoot: 1.1 }
-        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 180 }
+        NumberAnimation { target: card; property: "y"; from: -88; to: root.restY; duration: 340; easing.type: root.notch ? Easing.OutCubic : Easing.OutBack; easing.overshoot: 1.1 }
+        // The notch is solid from the moment it shows.
+        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 180; easing.type: root.notch ? Easing.OutExpo : Easing.Linear }
         // Size targets are set by playEntrance() right before each run.
-        NumberAnimation { id: entranceWidth; target: card; property: "width"; from: 46; duration: 480; easing.type: Easing.OutBack; easing.overshoot: 0.9 }
-        NumberAnimation { id: entranceHeight; target: card; property: "height"; from: 46; duration: 360; easing.type: Easing.OutCubic }
-        NumberAnimation { id: entranceRadius; target: card; property: "radius"; from: 23; duration: 360; easing.type: Easing.OutCubic }
+        NumberAnimation { id: entranceWidth; target: card; property: "width"; from: root.seedWidth; duration: 480; easing.type: Easing.OutBack; easing.overshoot: 0.9 }
+        NumberAnimation { id: entranceHeight; target: card; property: "height"; from: root.seedHeight; duration: 360; easing.type: Easing.OutCubic }
+        NumberAnimation { id: entranceRadius; target: card; property: "radius"; from: root.seedRadius; duration: 360; easing.type: Easing.OutCubic }
         SequentialAnimation {
             PauseAnimation { duration: 100 }
             NumberAnimation { target: root; property: "detailsBaseOpacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
@@ -2155,14 +2181,14 @@ Scope {
     SequentialAnimation {
         id: exitAnimation
         ParallelAnimation {
-            NumberAnimation { target: card; property: "width"; to: 46; duration: 250; easing.type: Easing.InOutCubic }
-            NumberAnimation { target: card; property: "height"; to: 46; duration: 250; easing.type: Easing.InOutCubic }
-            NumberAnimation { target: card; property: "radius"; to: 23; duration: 250; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: card; property: "width"; to: root.seedWidth; duration: 250; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: card; property: "height"; to: root.seedHeight; duration: 250; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: card; property: "radius"; to: root.seedRadius; duration: 250; easing.type: Easing.InOutCubic }
             NumberAnimation { target: root; property: "detailsBaseOpacity"; to: 0; duration: 150 }
         }
         ParallelAnimation {
             NumberAnimation { target: card; property: "y"; to: -88; duration: 260; easing.type: Easing.InCubic }
-            NumberAnimation { target: card; property: "opacity"; to: 0; duration: 220 }
+            NumberAnimation { target: card; property: "opacity"; to: 0; duration: 220; easing.type: root.notch ? Easing.InExpo : Easing.Linear }
         }
     }
 
@@ -2280,16 +2306,24 @@ Scope {
         mask: Region {
             item: card
             radius: card.radius
-            Region { item: timerPill; radius: timerPill.height / 2 }
+            topLeftRadius: root.notch ? 0 : card.radius
+            topRightRadius: topLeftRadius
+            Region {
+                item: timerPill
+                radius: timerPill.radius
+                topLeftRadius: root.notch ? 0 : radius
+                topRightRadius: topLeftRadius
+            }
         }
         // Normal: below Waybar's reserved space. Bar mode: on top of the bar.
         // With no bar there is nothing to sit on: it reserves its own strip.
-        exclusionMode: root.barMode && strip === 0 ? ExclusionMode.Ignore : ExclusionMode.Normal
+        // The notch is always at the edge.
+        exclusionMode: (root.barMode || root.notch) && strip === 0 ? ExclusionMode.Ignore : ExclusionMode.Normal
         readonly property real strip: root.ownStrip
         onStripChanged: {
             // Setting the zone also sets the mode, so the binding goes again.
             exclusiveZone = strip
-            exclusionMode = Qt.binding(() => root.barMode && strip === 0 ? ExclusionMode.Ignore : ExclusionMode.Normal)
+            exclusionMode = Qt.binding(() => (root.barMode || root.notch) && strip === 0 ? ExclusionMode.Ignore : ExclusionMode.Normal)
         }
         // `monitor` (config) by name; the compositor's choice without one, or
         // while that one is not plugged in.
@@ -2377,12 +2411,13 @@ Scope {
         TimerPill {
             id: timerPill
             shell: root
-            readonly property var span: Logic.timerPillSpan(card.x, card.width, root.revivalWidth, root.timerSlot, Tokens.bubble.gap, root.compactHeight)
+            readonly property var span: Logic.timerPillSpan(card.x, card.width, root.revivalWidth, root.timerSlot, root.timerGap, root.compactHeight)
             x: span.x
             width: span.width
             height: Math.min(root.compactHeight, width)
             // Level with the pills: a notice or a panel grows downwards.
-            y: card.y + (Math.min(card.height, root.compactHeight) - height) / 2
+            // From the edge, if they are notches.
+            y: root.notch ? card.y : card.y + (Math.min(card.height, root.compactHeight) - height) / 2
             // It comes and goes with the island, but the cut is not for it.
             opacity: root.disconnecting || root.reviving || revival.running ? 1 : card.opacity
         }
@@ -2394,7 +2429,7 @@ Scope {
             width: card.width
             height: card.height
             // A shadow would show through translucent glass, so only the opaque
-            // Matugen surface casts one.
+            // surfaces, Matugen's and the notch, cast one.
             // It goes as the island holds its breath before the cut.
             opacity: root.glassOpacity < 0.9 ? 0
                 : island.disconnectEffect.holding ? Math.max(0, 1 - island.disconnectEffect.clock / island.disconnectEffect.beats.x)
@@ -2415,13 +2450,15 @@ Scope {
             radius: 23
             // The compositor blur cannot follow the flying shards, so the glass
             // turns nearly opaque while the cut plays.
-            color: root.tideTheme
+            // The notch is drawn by its own surface.
+            readonly property real ear: root.earFor(radius)
+            color: root.notch ? "transparent" : root.tideTheme
                 ? Qt.rgba(root.tidePanel.r, root.tidePanel.g, root.tidePanel.b,
                     root.disconnecting ? Math.max(0.92, root.glassOpacity) : root.glassOpacity)
                 : root.themeSurfaceLow
             Behavior on color { ColorAnimation { duration: 160 } }
             opacity: 0
-            clip: true
+            clip: !root.notch
             antialiasing: true
             transformOrigin: Item.Top
             focus: true
@@ -2470,11 +2507,21 @@ Scope {
                 }
             }
 
+            NotchSurface {
+                visible: root.notch
+                radius: card.radius
+                ear: card.ear
+                fill: root.notchColor
+                stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
+                Behavior on fill { ColorAnimation { duration: 160 } }
+                Behavior on stroke { ColorAnimation { duration: 320 } }
+            }
+
             // Theme-tinted surface used while no media is available.
             TrackBackdrop {
                 anchors.fill: parent
                 radius: parent.radius
-                opacity: root.mediaAvailable || root.tideTheme ? 0 : 0.55
+                opacity: root.mediaAvailable || root.tideTheme || root.notch ? 0 : 0.55
                 visible: opacity > 0
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
@@ -2488,7 +2535,7 @@ Scope {
                 id: coverBackdrop
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root.mediaAvailable && !root.tideTheme
+                visible: root.mediaAvailable && !root.tideTheme && !root.notch
                 opacity: 1 - root.trackGradientProgress
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
@@ -2501,7 +2548,7 @@ Scope {
                 id: nextCoverBackdrop
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root.mediaAvailable && !root.tideTheme
+                visible: root.mediaAvailable && !root.tideTheme && !root.notch
                 opacity: root.trackGradientProgress
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
@@ -2517,7 +2564,7 @@ Scope {
                 anchors.margins: 1
                 radius: Math.max(0, parent.radius - 1)
                 antialiasing: true
-                visible: root.tideTheme
+                visible: root.tideTheme && !root.notch
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
                     GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.015) }
@@ -2528,7 +2575,7 @@ Scope {
                 anchors.fill: parent
                 radius: parent.radius
                 antialiasing: true
-                visible: !root.tideTheme
+                visible: !root.tideTheme && !root.notch
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.07) }
                     GradientStop { position: 0.42; color: "transparent" }
@@ -2539,6 +2586,7 @@ Scope {
             AmbientGlow {
                 anchors.fill: parent
                 radius: card.radius
+                fade: root.fadeFor(card.height)
                 tint: root.accentPrimary
                 readonly property bool lit: root.tideTheme && root.musicPlaying
                     && (root.mode === "player" || root.mode === "lyrics" || root.mode === "music")
@@ -2641,6 +2689,8 @@ Scope {
                     width: card.width
                     height: card.height
                     radius: card.radius
+                    topLeftRadius: root.notch ? 0 : radius
+                    topRightRadius: topLeftRadius
                     color: "white"
                     visible: false
                 }
@@ -2668,21 +2718,23 @@ Scope {
             Glint {
                 anchors.fill: parent
                 radius: card.radius
+                fade: root.fadeFor(card.height)
                 tint: root.themePrimary
                 strength: 1.5 * root.revivalLight
                 spread: 40 + 150 * (1 - root.revivalLight)
             }
 
             // The edge, drawn above everything so it stays crisp: lit glass, or
-            // a plain line when its colour has something to say.
+            // a plain line when its colour has something to say. The notch has
+            // neither: it is one with the edge of the screen.
             GlassRim {
                 anchors.fill: parent
                 radius: card.radius
-                visible: !cardOutline.visible
+                visible: !cardOutline.visible && !root.notch
             }
             Rectangle {
                 id: cardOutline
-                visible: !root.tideTheme || root.specialOpen && !root.expanded
+                visible: !root.notch && (!root.tideTheme || root.specialOpen && !root.expanded)
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"
@@ -2700,6 +2752,7 @@ Scope {
         DisconnectEffect {
             id: katanaCut
             target: card
+            reach: root.notch ? Math.ceil(Math.max(card.ear, 8)) + 2 : 4
             accent: root.themePrimary
             onReleased: root.finishDisconnect()
         }

@@ -11,6 +11,7 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     float radius;
+    float fade;         // from the edge to full light, in pixels: 0, up to it
     float middle;       // pixels from the left edge, at mid height
     float spread;       // how far the light reaches, in pixels
     float tail;         // how much further it reaches to the left
@@ -25,6 +26,8 @@ void main() {
     vec2 q = abs(p - area * 0.5) - area * 0.5 + radius;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
     float inside = clamp(0.5 - d / max(fwidth(d), 0.001), 0.0, 1.0);
+    if (fade > 0.0)
+        inside *= smoothstep(0.0, fade, -d);
 
     float s = dot(p - vec2(middle, area.y * 0.5), vec2(sin(lean), cos(lean)));
     s = abs(s < 0.0 ? s / tail : s) / spread;

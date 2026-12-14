@@ -95,6 +95,12 @@ TestCase {
         compare(ConfigLogic.sanitize({ firstDayOfWeek: 1 }).firstDayOfWeek, "auto")
     }
 
+    function test_shape() {
+        compare(ConfigLogic.sanitize({}).shape, "pill")
+        compare(ConfigLogic.sanitize({ shape: "notch" }).shape, "notch")
+        compare(ConfigLogic.sanitize({ shape: "round" }).shape, "pill")
+    }
+
     function test_workspace_labels() {
         compare(ConfigLogic.sanitize({ workspaceLabels: "kanji" }).workspaceLabels, "kanji")
         compare(ConfigLogic.sanitize({ workspaceLabels: "roman" }).workspaceLabels, "numbers")

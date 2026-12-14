@@ -31,6 +31,7 @@ Item {
     }
 
     visible: width > 0 && opacity > 0
+    readonly property real radius: shell.notch ? Math.min(shell.compactRadius, height * 0.4) : height / 2
 
     HoverHandler {
         onHoveredChanged: {
@@ -55,13 +56,20 @@ Item {
         radius: surface.radius
     }
 
+    NotchSurface {
+        visible: pill.shell.notch
+        radius: pill.radius
+        ear: pill.shell.earFor(pill.radius)
+        fill: pill.shell.notchColor
+    }
+
     Rectangle {
         id: surface
         anchors.fill: parent
-        radius: height / 2
+        radius: pill.radius
         antialiasing: true
         clip: true
-        color: pill.shell.tideTheme
+        color: pill.shell.notch ? "transparent" : pill.shell.tideTheme
             ? Qt.rgba(pill.shell.tidePanel.r, pill.shell.tidePanel.g, pill.shell.tidePanel.b, pill.shell.glassOpacity)
             : pill.shell.themeSurfaceLow
 
@@ -90,6 +98,7 @@ Item {
 
         // The card's sheen.
         Rectangle {
+            visible: !pill.shell.notch
             anchors.fill: parent
             anchors.margins: 1
             radius: Math.max(0, parent.radius - 1)
@@ -161,12 +170,12 @@ Item {
         GlassRim {
             anchors.fill: parent
             radius: surface.radius
-            visible: pill.shell.tideTheme
+            visible: pill.shell.tideTheme && !pill.shell.notch
         }
         Rectangle {
             anchors.fill: parent
             radius: surface.radius
-            visible: !pill.shell.tideTheme
+            visible: !pill.shell.tideTheme && !pill.shell.notch
             color: "transparent"
             antialiasing: true
             border.width: 1
