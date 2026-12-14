@@ -48,6 +48,13 @@ TestCase {
         compare(ConfigLogic.sanitize(raw)[data.tag], data.high)
     }
 
+    function test_event_notices() {
+        compare(ConfigLogic.sanitize({}).eventNotices, "reminders")
+        compare(ConfigLogic.sanitize({ eventNotices: "all" }).eventNotices, "all")
+        compare(ConfigLogic.sanitize({ eventNotices: "bad" }).eventNotices, "reminders")
+        compare(ConfigLogic.sanitize({ eventNotice: 0 }).eventNotices, "never")
+    }
+
     function test_night_temperature_is_an_integer() {
         compare(ConfigLogic.sanitize({ nightTemperature: 4500.6 }).nightTemperature, 4501)
     }
@@ -117,6 +124,8 @@ TestCase {
         compare(JSON.stringify(file.osd), JSON.stringify({ volume: false, power: false }))
         compare(JSON.stringify(ConfigLogic.layer(null, [1])), "{}")
         compare(ConfigLogic.layer({ theme: "tide" }, undefined).theme, "tide")
+        compare(ConfigLogic.merge(ConfigLogic.layer({ eventNotices: "reminders" }, { eventNotice: 0 }), {}).eventNotices, "never")
+        compare(ConfigLogic.merge(ConfigLogic.layer({ eventNotices: "reminders" }, { eventNotice: 0, eventNotices: "all" }), {}).eventNotices, "all")
     }
 
     function test_expand_path() {

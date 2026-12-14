@@ -770,20 +770,71 @@ TestCase {
         const now = Date.UTC(2026, 2, 1, 10, 0)
         const at = minutes => now + minutes * 60000
         const events = [
-            { id: "soon", calendar: "a", start: at(6), allDay: false },
-            { id: "late", calendar: "a", start: at(4), allDay: false },
-            { id: "far", calendar: "a", start: at(11), allDay: false },
-            { id: "begun", calendar: "a", start: at(-1), allDay: false },
-            { id: "day", calendar: "a", start: at(5), allDay: true }
+            { id: "soon", calendar: "a", start: at(6), allDay: false, remind: [] },
+            { id: "late", calendar: "a", start: at(4), allDay: false, remind: [] },
+            { id: "far", calendar: "a", start: at(11), allDay: false, remind: [] },
+            { id: "begun", calendar: "a", start: at(-1), allDay: false, remind: [] },
+            { id: "day", calendar: "a", first: "2026-03-01", start: at(5), allDay: true, remind: [] }
         ]
-        const found = Logic.calendarNotices(events, now, 10, [])
+        const found = Logic.calendarNotices(events, now, [], "all", 10)
         same(found.map(entry => [entry.event.id, entry.minutes]), [["late", 4], ["soon", 6]])
-        const told = found.map(entry => entry.key)
-        compare(Logic.calendarNotices(events, now, 10, told).length, 0)
+        const told = [].concat(...found.map(entry => entry.keys))
+        compare(Logic.calendarNotices(events, now, told, "all", 10).length, 0)
         // Moved to another time, it is news.
         events[0].start = at(8)
-        same(Logic.calendarNotices(events, now, 10, told).map(entry => entry.event.id), ["soon"])
-        compare(Logic.calendarNotices(events, now, 0, []).length, 0)
+        same(Logic.calendarNotices(events, now, told, "all", 10).map(entry => entry.event.id), ["soon"])
+        compare(Logic.calendarNotices(events, now, [], "all", 0).length, 0)
+    }
+
+    function test_calendar_reminders() {
+        const start = new Date(2026, 2, 1, 18, 0).getTime()
+        const event = { id: "e", calendar: "a", start: start, first: "2026-03-01", allDay: false, remind: [10, 30, 1440] }
+        const at = (minutes, told, more) => Logic.calendarNotices([Object.assign({}, event, more)],
+            start - minutes * 60000, told ?? [], "reminders", 10)
+        // Each at its time, with what is left.
+        compare(at(1441).length, 0)
+        compare(at(1440)[0].minutes, 1440)
+        const first = at(30, at(1440)[0].keys)
+        compare(first[0].minutes, 30)
+        compare(at(29, first[0].keys.concat(at(1440)[0].keys)).length, 0)
+        // Several due at once are one notice.
+        compare(at(5).length, 1)
+        compare(at(5)[0].keys.length, 3)
+        compare(at(5, at(5)[0].keys).length, 0)
+        // Over an hour late it is left out, unless the event is that near.
+        compare(at(1380).length, 1)
+        compare(at(1379).length, 0)
+        compare(at(60).length, 1)
+        // Moved, it is news.
+        compare(at(5, at(5)[0].keys, { start: start + 60000 }).length, 1)
+        // At the time of the event.
+        compare(at(1, [], { remind: [0] }).length, 0)
+        compare(at(0, [], { remind: [0] })[0].minutes, 0)
+        compare(at(-4, [], { remind: [0] }).length, 1)
+        compare(at(-5, [], { remind: [0] }).length, 0)
+        // Without notifications, and with them turned off.
+        compare(at(5, [], { remind: [] }).length, 0)
+        compare(Logic.calendarNotices([event], start - 300000, [], "never", 10).length, 0)
+        // Those of a whole day count from its midnight.
+        const eve = new Date(2026, 1, 28, 9, 0).getTime()
+        const day = Object.assign({}, event, { allDay: true, start: 0, remind: [900] })
+        compare(Logic.calendarNotices([day], eve - 60000, [], "reminders", 10).length, 0)
+        compare(Logic.calendarNotices([day], eve, [], "reminders", 10).length, 1)
+    }
+
+    function test_calendar_notice_time() {
+        const now = new Date(2026, 2, 1, 10, 0).getTime()
+        const tr = (text, value) => text.replace("%1", value)
+        const read = event => Logic.calendarNoticeTime(event, now, tr, () => "18:00", () => "5 mar")
+        const at = minutes => read({ allDay: false, start: now + minutes * 60000 })
+        compare(at(0), "Now")
+        compare(at(10), "In 10 min")
+        compare(at(90), "In 1 h 30 min")
+        compare(at(32 * 60), "Tomorrow 18:00")
+        compare(at(80 * 60), "5 mar 18:00")
+        compare(read({ allDay: true, first: "2026-03-01" }), "Today")
+        compare(read({ allDay: true, first: "2026-03-02" }), "Tomorrow")
+        compare(read({ allDay: true, first: "2026-03-05" }), "5 mar")
     }
 
     function test_workspace_windows() {

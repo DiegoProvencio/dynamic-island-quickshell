@@ -27,7 +27,8 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 | `earbudDetails` | `true` | `true`, `false` | Ask the earbuds for the charge of each one ([which brands](earbuds.md)) |
 | `privacy` | `true` | `true`, `false` | Dots while the microphone or the screen is being used |
 | `timerSound` | `true` | `true`, `false` | Sound when the timer ends |
-| `eventNotice` | `10` | 0 to 60 | Minutes before an event of Google Calendar to tell of it, 0 for never |
+| `eventNotices` | `"reminders"` | `"reminders"`, `"all"`, `"never"` | Which events of Google Calendar to tell of: those with a notification, when it is due; all of them; or none |
+| `eventNotice` | `10` | 0 to 60 | With `"all"`, the minutes before each event; 0 for never |
 | `overviewPreviews` | `true` | `true`, `false` | The windows of each workspace in small in the overview |
 | `nightTemperature` | `4500` | 1000 to 20000 | Kelvin of the night light |
 

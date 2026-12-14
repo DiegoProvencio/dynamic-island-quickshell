@@ -20,10 +20,13 @@ Scope {
     required property date now
     // The calendar is on screen.
     required property bool open
-    // How long before an event `eventNear` tells of it; 0 for never.
+    // Which events `eventNear` tells of (config.eventNotices), and how long
+    // before when it is all of them; 0 for never.
+    property string noticeMode: "reminders"
     property int noticeMinutes: 10
     // What it has told of (Logic.calendarNotices).
     property var told: []
+    property bool restored: false
     signal eventNear(var event, int minutes)
 
     // The state and reason of gcal.py's last answer (its header lists them);
@@ -87,10 +90,18 @@ Scope {
     }
     onNowChanged: {
         check()
-        const near = Logic.calendarNotices(events, now.getTime(), noticeMinutes, told)
+        notice()
+    }
+    onEventsChanged: notice()
+
+    function notice() {
+        if (!restored)
+            return
+        const near = Logic.calendarNotices(events, now.getTime(), told, noticeMode, noticeMinutes)
         if (near.length === 0)
             return
-        told = told.concat(near.map(entry => entry.key)).slice(-64)
+        told = told.concat(...near.map(entry => entry.keys)).slice(-256)
+        memory.told = JSON.stringify(told)
         near.forEach(entry => eventNear(entry.event, entry.minutes))
     }
     onOpenChanged: {
@@ -175,5 +186,18 @@ Scope {
         printErrors: false
         onLoaded: controller.cache = Logic.parseCalendar(text())
         onLoadFailed: controller.cache = null
+    }
+
+    // A reload of the shell does not tell of them again. As text: an array
+    // belongs to the engine that goes.
+    PersistentProperties {
+        id: memory
+        reloadableId: "calendarNotices"
+        property string told: "[]"
+        onLoaded: {
+            controller.told = JSON.parse(told)
+            controller.restored = true
+            controller.notice()
+        }
     }
 }

@@ -131,6 +131,7 @@ class Google(http.server.ThreadingHTTPServer):
              "primary": True, "accessRole": "owner"},
             {"id": "hidden@group.calendar.google.com", "summary": "Hidden", "accessRole": "reader"}]]
         self.events = {}            # calendar id -> pages
+        self.reminders = []         # the default ones of its calendars
 
     def paths(self):
         return [path for _, path, _ in self.requests]
@@ -191,7 +192,7 @@ class GoogleHandler(http.server.BaseHTTPRequestHandler):
         else:
             pages = google.events.get(urllib.parse.unquote(url.path.split("/")[2]), [[]])
         number = int(query.get("pageToken", "0"))
-        body = {"items": pages[number], "summary": MAIL}
+        body = {"items": pages[number], "summary": MAIL, "defaultReminders": google.reminders}
         if number + 1 < len(pages):
             body["nextPageToken"] = str(number + 1)
         self.answer(200, body)
@@ -570,6 +571,28 @@ class Sync(GcalTest):
         self.assertEqual([(e["id"], e["calendar"]) for e in self.cache()["events"]],
                          [("d", "c2"), ("a", "c0"), ("b", "c1"), ("c", "c0"), ("e", "c0")])
 
+    def test_notification_reminders(self):
+        self.google.reminders = [
+            {"method": "popup", "minutes": 15}, {"method": "email", "minutes": 5},
+            {"method": "popup", "minutes": 15}, {"method": "popup", "minutes": 50000}]
+        self.google.events[MAIL] = [[
+            timed("default", "2026-12-14T09:00:00+01:00", "2026-12-14T10:00:00+01:00",
+                  reminders={"useDefault": True}),
+            timed("override", "2026-12-14T11:00:00+01:00", "2026-12-14T12:00:00+01:00",
+                  reminders={"useDefault": False, "overrides": [
+                      {"method": "popup", "minutes": 0}, {"method": "popup", "minutes": 30},
+                      {"method": "email", "minutes": 2}, {"method": "popup", "minutes": True}]}),
+            timed("empty", "2026-12-14T13:00:00+01:00", "2026-12-14T14:00:00+01:00",
+                  reminders={"useDefault": False, "overrides": "bad"}),
+            timed("none", "2026-12-14T15:00:00+01:00", "2026-12-14T16:00:00+01:00")]]
+        self.expect(["sync"], "ok")
+        events = self.events()
+        self.assertEqual(events["default"]["remind"], [15])
+        self.assertEqual(events["override"]["remind"], [0, 30])
+        self.assertEqual(events["empty"]["remind"], [])
+        self.assertEqual(events["none"]["remind"], [])
+        self.assertEqual(events["default"]["calendar"], "c0")
+
     def test_endless_pages(self):
         self.replace(MAX_PAGES=3)
         self.google.events[MAIL] = [[]] * 5
@@ -624,7 +647,7 @@ class Sync(GcalTest):
         self.assertEqual(events["accepted"], {
             "id": "accepted", "calendar": "c0", "title": "accepted", "start": at[0], "end": at[1], "allDay": False,
             "place": "Main Street", "meet": "https://meet.google.com/abc-defg-hij",
-            "link": "https://www.google.com/calendar/event?eid=abc"})
+            "link": "https://www.google.com/calendar/event?eid=abc", "remind": []})
         self.assertEqual((events["links"]["meet"], events["links"]["link"]), ("", ""))
 
     def test_file_modes(self):

@@ -45,6 +45,8 @@ var es = {
     "Other Bluetooth devices": "Otros dispositivos Bluetooth",
     "Listening": "Escuchando",
     "In %1 min": "En %1 min",
+    "In %1": "En %1",
+    "Now": "Ahora",
     "No sound outputs": "No hay salidas de sonido",
     "On mute": "En silencio",
     "In use": "En uso",

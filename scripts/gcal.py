@@ -64,7 +64,8 @@ replaced whole by each successful sync and left alone by a failed one:
                  "allDay": false,
                  "place": "",
                  "meet": "",               https://meet.google.com/... or ""
-                 "link": ""}]}             the event in Google Calendar, or ""
+                 "link": "",               the event in Google Calendar, or ""
+                 "remind": [10]}]}         minutes before it of its notifications
 
   All-day events have "YYYY-MM-DD" in start and end, and the end is EXCLUSIVE:
   a one-day event on the 14th ends on the 15th. They are days, not instants:
@@ -518,6 +519,7 @@ class Google:
 
     def pages(self, path: str, params: dict):
         kind = "calendar#calendarList" if path == "users/me/calendarList" else "calendar#events"
+        self.defaults = []
         for _ in range(MAX_PAGES):
             try:
                 page = self.parse(self.request(f"{API_URL}/{path}?{urllib.parse.urlencode(params)}"))
@@ -530,6 +532,8 @@ class Google:
                     raise Failure("error", "scope") from None
                 raise
             items = page.get("items")
+            # Those of the calendar, for its events that have none of their own.
+            self.defaults = reminder_minutes(page.get("defaultReminders")) or self.defaults
             if items is None and "items" not in page and page.get("kind") == kind:
                 items = []
             # Anything else taken for an empty list would look like free days.
@@ -595,6 +599,17 @@ def calendar_name(entry: dict) -> str:
     return ADDRESS.sub(r"\1", name)
 
 
+def reminder_minutes(value) -> list:
+    """Popup reminder offsets only; ignore malformed API values."""
+    if not isinstance(value, list):
+        return []
+    return sorted({item["minutes"] for item in value if isinstance(item, dict)
+                   and item.get("method") == "popup"
+                   and isinstance(item.get("minutes"), int)
+                   and not isinstance(item.get("minutes"), bool)
+                   and 0 <= item["minutes"] <= 40320})
+
+
 def list_calendars(google: Google) -> list:
     """(Google's id, what the island gets to know) of each calendar shown."""
     if LIST_SCOPE not in google.scopes:
@@ -632,7 +647,7 @@ def read_moment(value):
     return (value["dateTime"], False, moment) if moment.tzinfo else None
 
 
-def read_event(item: dict, calendar: str):
+def read_event(item: dict, calendar: str, defaults: list):
     """(moment to sort by, event), or None when it is not to be shown."""
     if item.get("status") == "cancelled" or item.get("eventType") == "workingLocation":
         return None
@@ -648,11 +663,14 @@ def read_event(item: dict, calendar: str):
         end = start
     if all_day and end[0] == text:
         end = ((datetime.date.fromisoformat(text) + datetime.timedelta(days=1)).isoformat(),)
+    own = item.get("reminders")
+    own = own if isinstance(own, dict) else {}
+    remind = defaults if own.get("useDefault") is True else reminder_minutes(own.get("overrides"))
     return (moment, not all_day), {
         "id": clean(item.get("id")), "calendar": calendar, "title": clean(item.get("summary")),
         "start": text, "end": end[0], "allDay": all_day, "place": clean(item.get("location")),
         "meet": safe_link(item.get("hangoutLink"), MEET_LINKS),
-        "link": safe_link(item.get("htmlLink"), EVENT_LINKS)}
+        "link": safe_link(item.get("htmlLink"), EVENT_LINKS), "remind": remind}
 
 
 def update(google: Google) -> None:
@@ -666,8 +684,9 @@ def update(google: Google) -> None:
         "singleEvents": "true", "orderBy": "startTime", "maxResults": 2500, "maxAttendees": 1,
         "timeMin": midnight(first - margin).isoformat(),
         "timeMax": midnight(last + margin).isoformat(),
-        "fields": "kind,nextPageToken,items(id,status,eventType,summary,location,start,end,"
-                  "hangoutLink,htmlLink,attendees(self,responseStatus))"}
+        "fields": "kind,nextPageToken,defaultReminders(method,minutes),items(id,status,eventType,summary,location,start,end,"
+                  "hangoutLink,htmlLink,attendees(self,responseStatus),"
+                  "reminders(useDefault,overrides(method,minutes)))"}
 
     calendars, events = [], []
     try:
@@ -678,7 +697,7 @@ def update(google: Google) -> None:
         found = []
         try:
             for item in google.pages(f"calendars/{urllib.parse.quote(google_id, safe='')}/events", params):
-                event = read_event(item, calendar["id"])
+                event = read_event(item, calendar["id"], google.defaults)
                 if event:
                     found.append(event)
                     if len(events) + len(found) > MAX_EVENTS:

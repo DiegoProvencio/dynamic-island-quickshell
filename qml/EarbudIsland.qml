@@ -252,11 +252,13 @@ Scope {
         now: root.now
         open: root.mode === "calendar"
         noticeMinutes: root.config.eventNotice
+        noticeMode: root.config.eventNotices
         onEventNear: (event, minutes) => {
             const calendar = calendars.find(entry => entry.id === event.calendar)
             const place = Logic.shortPlace(event.place)
             root.showNotice("calendar", event.title || root.tr("Untitled"),
-                root.tr("In %1 min", minutes) + (place !== "" ? " · " + place : ""),
+                Logic.calendarNoticeTime(event, root.now.getTime(), root.tr, root.formatClock,
+                    date => root.formatDate(date, "d MMM")) + (place !== "" ? " · " + place : ""),
                 calendar ? root.calendarTint(calendar.color) : root.themePrimary,
                 Logic.calendarLink(event.meet) !== "" ? "join" : "", event)
         }

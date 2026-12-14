@@ -30,6 +30,7 @@
     "privacy": true,
     "timerSound": true,
     "eventNotice": 10,
+    "eventNotices": "reminders",
     "overviewPreviews": true,
     "nightTemperature": 4500,
     "colorsCss": "",

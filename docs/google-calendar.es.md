@@ -4,6 +4,8 @@
 
 Se hace una sola vez, en unos cinco minutos. La isla solo **lee** tu calendario: no puede cambiar ni borrar nada.
 
+Avisa de un evento, al lado de la isla, a la hora de sus notificaciones en Google Calendar; si no tiene ninguna, o solo correos, no avisa. Se cambia con `eventNotices` en la [configuración](configuration.md). La isla sincroniza cada pocas horas y al abrir el calendario, así que un evento recién creado puede que aún no lo conozca.
+
 **Por qué hay pasos previos:** Google exige que cada programa tenga un permiso propio, una especie de carné. Como la isla no es de ninguna empresa, el carné lo creas tú, gratis y a tu nombre.
 
 ## 1. Crea el carné

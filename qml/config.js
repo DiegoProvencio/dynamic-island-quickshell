@@ -22,6 +22,7 @@ var defaults = {
     earbudDetails: true,
     timerSound: true,
     eventNotice: 10,
+    eventNotices: "reminders",
     overviewPreviews: true,
     nightTemperature: 4500,
     barScale: 1.15,
@@ -91,6 +92,8 @@ function sanitize(raw) {
             result[key] = typeof value === "string" ? value.trim() : fallback
         }
     }
+    result.eventNotices = oneOf(["reminders", "all", "never"], source.eventNotices,
+        source.eventNotice === 0 ? "never" : defaults.eventNotices)
     result.shape = oneOf(shapes, source.shape, defaults.shape)
     result.theme = oneOf(themes, source.theme, defaults.theme)
     result.language = oneOf(languages, source.language, defaults.language)
@@ -112,6 +115,8 @@ function layer(base, user) {
     const below = isObject(base) ? base : {}
     const above = isObject(user) ? user : {}
     const result = Object.assign({}, below, above)
+    if (above.eventNotice === 0 && !Object.prototype.hasOwnProperty.call(above, "eventNotices"))
+        result.eventNotices = "never"
     if (isObject(below.osd) && isObject(above.osd))
         result.osd = Object.assign({}, below.osd, above.osd)
     return result
@@ -124,5 +129,8 @@ function expandPath(path, home) {
 
 // The values of the file with the runtime overrides on top.
 function merge(fileValues, overrides) {
-    return sanitize(Object.assign({}, fileValues, overrides))
+    const merged = Object.assign({}, fileValues, overrides)
+    if (overrides?.eventNotice === 0 && !Object.prototype.hasOwnProperty.call(overrides, "eventNotices"))
+        merged.eventNotices = "never"
+    return sanitize(merged)
 }

@@ -655,8 +655,9 @@ function calendarEvent(raw, color) {
     }
     const text = value => typeof value === "string" ? value : ""
     const link = value => text(value).startsWith("https://") ? value : ""
+    const remind = Array.isArray(raw.remind) ? raw.remind.filter(value => Number.isInteger(value) && value >= 0) : []
     return { id: text(raw.id), calendar: raw.calendar, color: color, title: text(raw.title), place: text(raw.place),
-        meet: link(raw.meet), link: link(raw.link), allDay: allDay, start: start, end: end, first: first, last: last }
+        meet: link(raw.meet), link: link(raw.link), remind: remind, allDay: allDay, start: start, end: end, first: first, last: last }
 }
 
 // The cache file → { syncedAt, covers, calendars, events }, null if it is not
@@ -833,16 +834,46 @@ function scanDelay(soon, failures) {
     return soon ? Math.min(60000, 2500 * Math.pow(2, Math.max(0, Math.min(5, failures)))) : 60000
 }
 
-// The events about to start that have not been told yet (`told`, their keys):
-// [{ event, key, minutes }], the first to start first. The key has the start
-// in it, so one that is moved is told again. A computer that wakes up late
-// tells of it with the minutes that are left.
-function calendarNotices(events, now, minutes, told) {
-    const key = event => event.calendar + "/" + event.id + "@" + event.start
-    return events.filter(event => !event.allDay && event.start > now && event.start - now <= minutes * 60000
-            && !told.includes(key(event)))
-        .sort((a, b) => a.start - b.start)
-        .map(event => ({ event: event, key: key(event), minutes: Math.ceil((event.start - now) / 60000) }))
+// The events to tell of now, the first to start first: [{ event, keys,
+// minutes }], without those in `told`, the keys of the ones before. `mode`:
+//   "reminders"  each at the time of its notifications in Google Calendar,
+//                once if several are due. One that is over an hour late (the
+//                computer slept) is left out, unless the event is that near
+//   "all"        `minutes` before each one, but for those of a whole day
+// The key has the start in it, so an event that is moved is told of again.
+function calendarNotices(events, now, told, mode, minutes) {
+    const minute = 60000, hour = 60 * minute
+    const found = []
+    for (const event of mode === "never" ? [] : events) {
+        const start = event.allDay ? dayStart(event.first).getTime() : event.start
+        const left = start - now
+        // "At the time of the event" is told when it has just begun.
+        if (left <= (mode === "all" ? 0 : -5 * minute))
+            continue
+        const before = mode === "reminders" ? event.remind : event.allDay || minutes <= 0 ? [] : [minutes]
+        const keys = before.filter(value => left <= value * minute && (value * minute - left <= hour || left <= hour))
+            .map(value => event.calendar + "/" + event.id + "@" + start + "-" + value)
+            .filter(key => !told.includes(key))
+        if (keys.length > 0)
+            found.push({ event: event, keys: keys, start: start, minutes: Math.max(0, Math.ceil(left / minute)) })
+    }
+    return found.sort((a, b) => a.start - b.start)
+}
+
+// When an event is, for its notice: what is left, or the day if it is not today.
+function calendarNoticeTime(event, now, tr, clock, shortDate) {
+    const today = dayKey(new Date(now))
+    const date = event.allDay ? dayStart(event.first) : new Date(event.start)
+    const key = dayKey(date)
+    const day = key === today ? tr("Today") : key === addDays(today, 1) ? tr("Tomorrow") : shortDate(date)
+    if (event.allDay)
+        return day
+    const minutes = Math.ceil((event.start - now) / 60000)
+    if (minutes <= 0)
+        return tr("Now")
+    if (minutes < 60)
+        return tr("In %1 min", minutes)
+    return key === today ? tr("In %1", formatDuration(minutes * 60)) : day + " " + clock(date)
 }
 
 function calendarLink(url) {
