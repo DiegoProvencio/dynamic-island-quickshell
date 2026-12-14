@@ -77,13 +77,22 @@ Item {
                 visible: cell.today
                 color: sheet.shell.toneFor(Tokens.tone.red)
             }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 30; height: 30; radius: 15
+                antialiasing: true
+                color: sheet.shell.themeOnSurface
+                opacity: !pointer.containsMouse ? 0 : pointer.pressed ? 0.16 : 0.09
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+            }
             Text {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: cell.day.getDate()
                 color: cell.today
                     ? (sheet.shell.tideTheme ? "white" : sheet.shell.themeSurfaceLow)
-                    : cell.day.getDay() % 6 === 0 ? sheet.shell.themeOnSurfaceVariant : sheet.shell.themeOnSurface
+                    : cell.inMonth && cell.day.getDay() % 6 === 0 ? sheet.shell.themeOnSurfaceVariant : sheet.shell.themeOnSurface
                 opacity: cell.inMonth || cell.today ? 1 : 0.28
                 font.family: sheet.shell.uiFont
                 font.pixelSize: Tokens.text.body
@@ -115,8 +124,11 @@ Item {
                 }
             }
             MouseArea {
+                id: pointer
                 anchors.fill: parent
                 enabled: sheet.shell.agenda.configured
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     sheet.picked(cell.key, cell.day.getFullYear() * 12 + cell.day.getMonth()
                         - (sheet.shell.now.getFullYear() * 12 + sheet.shell.now.getMonth()))

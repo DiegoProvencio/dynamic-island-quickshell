@@ -187,6 +187,8 @@ Item {
             strokeWidth: -1
             strokeColor: "transparent"
             fillColor: icon.color
+            // Shapes that overlap add up, as the two of next and previous.
+            fillRule: ShapePath.WindingFill
             PathSvg { path: icon.glyph.fill.length > 0 ? icon.glyph.fill : "M0 0" }
         }
 

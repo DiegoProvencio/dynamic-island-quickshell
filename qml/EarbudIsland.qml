@@ -635,6 +635,12 @@ Scope {
     readonly property bool showLyrics: config.lyrics !== false && lyricsSynced && mediaAvailable
     // The lyrics of the current track are still being looked up.
     property bool lyricsPending: false
+    // Room for them: kept while those of the next track are looked up, or the
+    // panel would fold and open again at every song.
+    property bool lyricsRoom: false
+    function roomForLyrics() { if (!lyricsPending) lyricsRoom = lyricsSynced }
+    onLyricsSyncedChanged: roomForLyrics()
+    onLyricsPendingChanged: roomForLyrics()
 
     // Vertical centre of the current line in the lyrics panel, -1 if it takes
     // more than one row or is out of sight (see LyricsView).
@@ -922,7 +928,7 @@ Scope {
                 overviewRows * (overviewTile.height + Tokens.overview.gap) - Tokens.overview.gap + 2 * Tokens.overview.margin),
             player: panel(480, 190),
             // Just the header and a note when there are no lyrics to read.
-            lyrics: panel(460, lyricsSynced ? 340 : 120),
+            lyrics: panel(460, lyricsRoom ? 340 : 120),
             details: panel(420, earbuds.noiseSupported ? 308 : 250)
         }
         for (const name in sizes)
@@ -946,7 +952,7 @@ Scope {
                 music: musicPillCover ? { x: Tokens.pill.art, y: compactHeight / 2, size: musicCoverSize, corner: Tokens.radius.cover } : null,
                 player: { x: Tokens.space.panel + 56 * (1 - playerCoverScale), y: Tokens.space.panel + 56,
                     size: 112 * playerCoverScale, corner: 18 * playerCoverScale },
-                lyrics: { x: Tokens.space.panel, y: 38, size: 40, corner: 10 },
+                lyrics: { x: Tokens.space.panel, y: Tokens.space.panel + 20, size: 40, corner: 12 },
                 // Over the second column of the control centre.
                 control: controlPage === "" && mediaAvailable ? {
                     x: systemState.hasBattery ? width / 2 + 5 + Tokens.header.cover.x : width - Tokens.space.panel - Tokens.header.cover.size,
@@ -959,7 +965,7 @@ Scope {
             title: {
                 music: showingLyricLine ? null : { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom },
                 player: { x: 150, y: 30, size: Tokens.text.title, width: width - 150 - 110 },
-                lyrics: { x: Tokens.space.panel + 52, y: 38 - Tokens.text.caption * 0.6, size: Tokens.text.body, width: width - Tokens.space.panel - 146 }
+                lyrics: { x: Tokens.space.panel + 52, y: Tokens.space.panel + 20 - Tokens.text.caption * 0.6, size: Tokens.text.body, width: width - Tokens.space.panel - 146 }
             },
             lyric: {
                 music: showingLyricLine ? { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom } : null,
@@ -1247,9 +1253,9 @@ Scope {
         // The old lyrics go with the old track, or its first line would show
         // until the new ones are found.
         if (track.title !== trackTitle || track.artist !== trackArtist) {
+            lyricsPending = config.lyrics !== false && track.title !== ""
             clearLyrics()
             lyricsKey = ""
-            lyricsPending = config.lyrics !== false && track.title !== ""
         }
         trackTitle = track.title
         trackArtist = track.artist
@@ -1335,8 +1341,8 @@ Scope {
         if (key === lyricsKey)
             return
         lyricsKey = key
-        clearLyrics()
         lyricsPending = true
+        clearLyrics()
         if (lyricsProcess.running) {
             // Stop the stale lookup; its onExited asks again for this track.
             lyricsProcess.running = false
@@ -2176,6 +2182,9 @@ Scope {
             NumberAnimation { target: card; property: "height"; to: root.seedHeight; duration: 250; easing.type: Easing.InOutCubic }
             NumberAnimation { target: card; property: "radius"; to: root.seedRadius; duration: 250; easing.type: Easing.InOutCubic }
             NumberAnimation { target: root; property: "detailsBaseOpacity"; to: 0; duration: 150 }
+            // With a panel open it goes back to the edge first.
+            NumberAnimation { target: root; property: "detach"; to: root.notch ? 0 : 1; duration: 250; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: card; property: "y"; to: root.pillY; duration: 250; easing.type: Easing.InOutCubic }
         }
         ParallelAnimation {
             NumberAnimation { target: card; property: "y"; to: -88; duration: 260; easing.type: Easing.InCubic }

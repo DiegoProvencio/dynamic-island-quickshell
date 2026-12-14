@@ -190,7 +190,7 @@ Item {
             height: parent.height
             radius: height / 2
             antialiasing: true
-            readonly property bool usable: player.shell.lyricsSynced
+            readonly property bool usable: player.shell.lyricsRoom
             readonly property color ink: player.shell.themeOnSurface
             color: Qt.rgba(ink.r, ink.g, ink.b, !usable ? 0 : stripMouse.containsMouse ? 0.13 : 0.07)
             Behavior on color { ColorAnimation { duration: Tokens.time.quick } }

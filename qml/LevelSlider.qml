@@ -42,6 +42,7 @@ Item {
     }
 
     Rectangle {
+        id: fill
         height: parent.height
         // It fills up as the control centre opens.
         width: height + (parent.width - height) * slider.position * slider.shell.unfold
@@ -61,19 +62,33 @@ Item {
         color: slider.iconColor
     }
 
-    Text {
+    // Written twice, each one cut where the fill ends: it changes colour as the
+    // fill goes under it.
+    component Reading: Text {
+        // Where the right end of the slider is, inside what cuts it.
+        required property real end
+        required property LevelSlider owner
         textFormat: Text.PlainText
-        anchors.right: parent.right
-        anchors.rightMargin: 14
+        x: end - 14 - width
         anchors.verticalCenter: parent.verticalCenter
-        text: slider.shell.tr("%1%", Math.round(slider.position * 100))
-        // Flips once the fill reaches the label.
-        color: slider.position > 0.9 ? slider.iconColor : slider.foreground
-        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
-        font.family: slider.shell.uiFont
+        text: owner.shell.tr("%1%", Math.round(owner.position * 100))
+        font.family: owner.shell.uiFont
         font.pixelSize: Tokens.text.label
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
+    }
+    Item {
+        x: fill.width
+        width: slider.width - x
+        height: parent.height
+        clip: true
+        Reading { owner: slider; end: parent.width; color: slider.foreground }
+    }
+    Item {
+        width: fill.width
+        height: parent.height
+        clip: true
+        Reading { owner: slider; end: slider.width; color: slider.iconColor }
     }
 
     MouseArea {

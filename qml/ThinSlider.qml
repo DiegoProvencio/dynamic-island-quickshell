@@ -9,7 +9,7 @@ Item {
     property real value: 0
     property string label: ""
     property color color: "white"
-    property color trackColor: Qt.rgba(1, 1, 1, 0.16)
+    property color trackColor: Qt.rgba(color.r, color.g, color.b, 0.16)
     readonly property bool held: mouse.pressed
     readonly property real position: Math.max(0, Math.min(1, held ? mouse.fraction : value))
     readonly property bool hot: mouse.containsMouse || held
@@ -38,7 +38,8 @@ Item {
             height: parent.height
             radius: parent.radius
             antialiasing: true
-            visible: slider.enabled
+            // It may tell where it is and not let itself be moved.
+            visible: slider.enabled || slider.value > 0
             color: slider.color
         }
     }

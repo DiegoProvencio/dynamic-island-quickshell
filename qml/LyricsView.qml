@@ -13,10 +13,10 @@ Item {
     CoverArt {
         id: cover
         x: Tokens.space.panel
-        y: 18
+        y: Tokens.space.panel
         width: 40; height: 40
         shell: lyrics.shell
-        radius: 10
+        radius: 12
         visible: !lyrics.shell.coverFlying
     }
     Item {

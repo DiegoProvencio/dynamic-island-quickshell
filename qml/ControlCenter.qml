@@ -332,6 +332,8 @@ Item {
 
                 IslandIcon {
                     id: timerIcon
+                    // Under the icons of the sliders.
+                    x: 20 - size / 2
                     anchors.verticalCenter: parent.verticalCenter
                     name: "timer"
                     size: 19
@@ -366,6 +368,7 @@ Item {
 
             TimerReadout {
                 shell: center.shell
+                x: 20 - size / 2
                 anchors.verticalCenter: parent.verticalCenter
                 visible: center.shell.timerActive
                 size: 27

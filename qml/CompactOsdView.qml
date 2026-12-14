@@ -30,7 +30,7 @@ ModeView {
     IslandIcon {
         id: osdIcon
         visible: !osdView.isWorkspace
-        x: 14
+        x: 13   // its middle where the others have that of a cover
         anchors.verticalCenter: parent.verticalCenter
         size: 20
         color: osdView.isPower ? osdView.shell.batteryColorFor(osdView.shell.osdValue * 100) : osdView.shell.themeOnSurface
@@ -76,7 +76,7 @@ ModeView {
         textFormat: Text.PlainText
         visible: osdView.isLevel
         anchors.right: parent.right
-        anchors.rightMargin: 17 + osdView.shell.dotRoom
+        anchors.rightMargin: Tokens.pill.text + osdView.shell.dotRoom
         anchors.verticalCenter: parent.verticalCenter
         width: 30
         horizontalAlignment: Text.AlignRight
@@ -105,7 +105,7 @@ ModeView {
         shell: osdView.shell
         visible: osdView.isPower
         anchors.right: parent.right
-        anchors.rightMargin: 16 + osdView.shell.dotRoom
+        anchors.rightMargin: Tokens.pill.text + osdView.shell.dotRoom
         anchors.verticalCenter: parent.verticalCenter
         level: osdView.shell.osdValue * 100
     }
