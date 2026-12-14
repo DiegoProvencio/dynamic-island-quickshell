@@ -26,17 +26,17 @@ Item {
         shell.calendarPage = ""
         if (visible) {
             pickToday()
-            showAsked()
+            showAsked(true)
         }
     }
     // A notice pressed with the calendar already open. Later: opening a panel
     // goes back to its first page.
     Connections {
         target: calendar.shell
-        function onCalendarEventChanged() { if (calendar.shell.calendarEvent && calendar.visible) Qt.callLater(calendar.showAsked) }
+        function onCalendarEventChanged() { if (calendar.shell.calendarEvent && calendar.visible) Qt.callLater(calendar.showAsked, false) }
     }
-    // From its notice: the event, on its day.
-    function showAsked() {
+    // From its notice: the event, on its day. `opening`, there from the start.
+    function showAsked(opening) {
         const event = shell.calendarEvent
         shell.calendarEvent = null
         if (!event)
@@ -45,7 +45,9 @@ Item {
         selected = Logic.dayKey(day)
         go((day.getFullYear() - shell.now.getFullYear()) * 12 + day.getMonth() - shell.now.getMonth())
         pane.event = event
+        pane.still = opening
         shell.calendarPage = "event"
+        pane.still = false
     }
 
     // The two months on the pages, as offsets from this one, and where the
@@ -88,7 +90,7 @@ Item {
     Component.onCompleted: {
         if (!shell.agenda.configured)
             shell.calendarRows = rows
-        showAsked()
+        showAsked(true)
     }
 
     AgendaPane {

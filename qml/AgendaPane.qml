@@ -5,7 +5,8 @@ import "tokens.js" as Tokens
 import "logic.js" as Logic
 
 // The right column of the calendar with Google Calendar: the agenda, and in
-// its place an event or the account (shell.calendarPage). What is known stays
+// its place an event or the account (shell.calendarPage), that slide in over
+// it as the pages of the control centre do. What is known stays
 // in sight whatever happens to the account; what is wrong goes above it.
 Item {
     id: pane
@@ -16,6 +17,8 @@ Item {
     required property var tints
     readonly property var agenda: shell.agenda
     readonly property string page: shell.calendarPage
+    property alias still: pages.still
+    PageSlide { id: pages; page: pane.page }
     readonly property bool loaded: agenda.covers !== null
     // The event open: a sync brings it up to date, but if it takes it away it
     // stays as it was. With the account gone there is nothing to stay for.
@@ -55,26 +58,16 @@ Item {
         width: parent.width
         height: 32
 
-        IslandButton {
-            id: back
-            x: -8
-            visible: pane.page !== ""
-            icon: "chevronLeft"
-            iconSize: 17
-            label: pane.shell.tr("Back to the agenda")
-            foreground: pane.shell.themeOnSurface
-            onClicked: pane.shell.calendarPage = ""
-        }
         Column {
-            anchors.left: pane.page !== "" ? back.right : parent.left
-            anchors.leftMargin: pane.page !== "" ? 2 : 5
-            anchors.right: buttons.left
-            anchors.rightMargin: 4
+            x: 5 + pages.mainX
+            width: parent.width - buttons.width - 9
             anchors.verticalCenter: parent.verticalCenter
+            opacity: 1 - pages.gone
+            visible: opacity > 0
             Text {
                 textFormat: Text.PlainText
                 width: parent.width
-                text: pane.page === "event" ? pane.shell.tr("Event") : pane.page === "account" ? "Google Calendar" : pane.shell.tr("Agenda")
+                text: pane.shell.tr("Agenda")
                 color: pane.shell.themeOnSurface
                 font.family: pane.shell.uiFont
                 font.pixelSize: Tokens.text.title
@@ -84,11 +77,39 @@ Item {
             NoteText {
                 shell: pane.shell
                 width: parent.width
-                visible: text !== "" && pane.page === ""
+                visible: text !== ""
                 text: pane.caption
                 font.pixelSize: Tokens.text.caption
                 elide: Text.ElideRight
             }
+        }
+        IslandButton {
+            id: back
+            x: -8 + pages.pageX
+            opacity: pages.come
+            visible: opacity > 0
+            enabled: pages.arrived
+            icon: "chevronLeft"
+            iconSize: 17
+            label: pane.shell.tr("Back to the agenda")
+            foreground: pane.shell.themeOnSurface
+            onClicked: pane.shell.calendarPage = ""
+        }
+        Text {
+            textFormat: Text.PlainText
+            anchors.left: back.right
+            anchors.leftMargin: 2
+            anchors.right: buttons.left
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            opacity: pages.come
+            visible: opacity > 0
+            text: pages.shown === "account" ? "Google Calendar" : pane.shell.tr("Event")
+            color: pane.shell.themeOnSurface
+            font.family: pane.shell.uiFont
+            font.pixelSize: Tokens.text.title
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
         }
         Row {
             id: buttons
@@ -120,8 +141,12 @@ Item {
 
         // Kept behind an event, so going back finds it where it was.
         Item {
-            anchors.fill: parent
-            visible: pane.page === ""
+            x: pages.mainX
+            width: parent.width
+            height: parent.height
+            opacity: 1 - pages.gone
+            visible: opacity > 0
+            enabled: pane.page === ""
 
             AgendaNotice {
                 id: strip
@@ -171,21 +196,28 @@ Item {
             }
         }
         Loader {
-            anchors.fill: parent
-            active: pane.page === "event" && pane.event !== null
-            sourceComponent: EventDetail {
-                shell: pane.shell
-                event: pane.event
-                tint: pane.tints[pane.event?.color] ?? pane.shell.themeOnSurface
-            }
+            x: pages.pageX
+            width: parent.width
+            height: parent.height
+            opacity: pages.come
+            enabled: pages.arrived
+            active: pages.depth > 0 && (pages.shown !== "event" || pane.event !== null)
+            sourceComponent: pages.shown === "account" ? accountPage : eventPage
         }
-        Loader {
-            anchors.fill: parent
-            active: pane.page === "account"
-            sourceComponent: AgendaAccount {
-                shell: pane.shell
-                tints: pane.tints
-            }
+    }
+    Component {
+        id: eventPage
+        EventDetail {
+            shell: pane.shell
+            event: pane.event
+            tint: pane.tints[pane.event?.color] ?? pane.shell.themeOnSurface
+        }
+    }
+    Component {
+        id: accountPage
+        AgendaAccount {
+            shell: pane.shell
+            tints: pane.tints
         }
     }
 }

@@ -14,29 +14,16 @@ Item {
     readonly property var system: shell.system
 
     // ── Pages ───────────────────────────────────────────────────────────────
-    readonly property string page: shell.controlPage
-    // The page on screen, kept while it slides out.
-    property string shownPage: page
-    onPageChanged: if (page !== "") shownPage = page
-    // 0: main page, 1: `shownPage`.
-    property real depth: page !== "" ? 1 : 0
-    Behavior on depth { NumberAnimation { duration: Tokens.time.out + Tokens.time.enter; easing.type: Easing.OutSine } }
-    // One leaves before the other can be read, both sliding the same way
-    // and no further than the margin, where the card would cut them.
-    readonly property real gone: Math.min(1, depth / 0.46)
-    readonly property real come: Math.max(0, (depth - 0.46) / 0.54)
+    PageSlide { id: pages; page: center.shell.controlPage }
 
     Loader {
-        id: pageLoader
         width: parent.width
         height: parent.height
-        x: Tokens.space.panel * (1 - center.come)
-        opacity: center.come
-        active: center.depth > 0
-        // Not before it has arrived: the second click of a double one would
-        // land on a row that was not there for the first.
-        enabled: center.page !== "" && center.depth === 1
-        sourceComponent: ({ wifi: wifiPage, bluetooth: bluetoothPage, audio: audioPage, power: powerPage, privacy: privacyPage })[center.shownPage] ?? null
+        x: pages.pageX
+        opacity: pages.come
+        active: pages.depth > 0
+        enabled: pages.arrived
+        sourceComponent: ({ wifi: wifiPage, bluetooth: bluetoothPage, audio: audioPage, power: powerPage, privacy: privacyPage })[pages.shown] ?? null
     }
     Component { id: wifiPage; WifiPage { shell: center.shell } }
     Component { id: bluetoothPage; BluetoothPage { shell: center.shell } }
@@ -49,10 +36,10 @@ Item {
         width: parent.width
         // Its own, also while the panel takes the height of a page.
         height: center.shell.controlHeight
-        x: -Tokens.space.panel * center.gone
-        opacity: 1 - center.gone
+        x: pages.mainX
+        opacity: 1 - pages.gone
         visible: opacity > 0
-        enabled: center.page === ""
+        enabled: pages.page === ""
 
         // ── Time and date, battery ──────────────────────────────────────────
         Item {
