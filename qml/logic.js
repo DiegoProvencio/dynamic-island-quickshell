@@ -753,6 +753,12 @@ function dayMarks(index, key, calendars) {
     return colors.slice(0, 3)
 }
 
+// The calendars whose days stand out: those in `names`, whatever their case.
+function calendarsNamed(calendars, names) {
+    const wanted = names.map(name => name.toLowerCase())
+    return calendars.filter(calendar => wanted.includes(calendar.name.toLowerCase()))
+}
+
 // What is known of a day: "full", "partial" (some calendar could not be read)
 // or "none". Only a "full" day without events is free.
 function dayCoverage(covers, calendars, key) {

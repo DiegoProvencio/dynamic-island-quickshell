@@ -64,12 +64,24 @@ Item {
             readonly property bool today: day.toDateString() === sheet.today
             readonly property string key: Logic.dayKey(day)
             readonly property var marks: Logic.dayMarks(sheet.shell.agenda.index, key, sheet.shell.agenda.calendars)
+            // The colour of a calendar that stands out, on its days.
+            readonly property string special: Logic.dayMarks(sheet.shell.agenda.index, key, sheet.shell.agenda.highlighted)[0] ?? ""
             x: (index % 7) * width
             y: sheet.headed + Math.floor(index / 7) * height
             width: sheet.width / 7
             height: 36
             visible: index < sheet.layout.rows * 7
 
+            // A square, under everything: today is a disc and the day picked a
+            // ring, and it can be all three.
+            Rectangle {
+                anchors.centerIn: parent
+                width: 32; height: 30; radius: 9
+                antialiasing: true
+                visible: cell.special !== ""
+                color: sheet.tints[cell.special] ?? sheet.shell.themeOnSurface
+                opacity: cell.inMonth ? 0.36 : 0.14
+            }
             Rectangle {
                 anchors.centerIn: parent
                 width: 30; height: 30; radius: 15
@@ -92,11 +104,11 @@ Item {
                 text: cell.day.getDate()
                 color: cell.today
                     ? (sheet.shell.tideTheme ? "white" : sheet.shell.themeSurfaceLow)
-                    : cell.inMonth && cell.day.getDay() % 6 === 0 ? sheet.shell.themeOnSurfaceVariant : sheet.shell.themeOnSurface
+                    : cell.inMonth && cell.special === "" && cell.day.getDay() % 6 === 0 ? sheet.shell.themeOnSurfaceVariant : sheet.shell.themeOnSurface
                 opacity: cell.inMonth || cell.today ? 1 : 0.28
                 font.family: sheet.shell.uiFont
                 font.pixelSize: Tokens.text.body
-                font.weight: cell.today ? Font.Bold : Font.Medium
+                font.weight: cell.today || cell.special !== "" ? Font.Bold : Font.Medium
                 font.features: { "tnum": 1 }
             }
             Rectangle {

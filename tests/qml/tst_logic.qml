@@ -692,6 +692,12 @@ TestCase {
         compare(Logic.dayMarks(calendar.index, "2026-12-16", calendar.calendars), [])
     }
 
+    function test_calendars_named() {
+        const calendars = [{ id: "c0", name: "" }, { id: "c1", name: "Exámenes" }, { id: "c2", name: "Work" }]
+        same(Logic.calendarsNamed(calendars, ["exámenes", "gone"]).map(calendar => calendar.id), ["c1"])
+        same(Logic.calendarsNamed(calendars, []), [])
+    }
+
     function test_day_coverage() {
         const covers = { from: "2026-12-01", to: "2027-01-01" }
         const yes = { loaded: true }, no = { loaded: false }

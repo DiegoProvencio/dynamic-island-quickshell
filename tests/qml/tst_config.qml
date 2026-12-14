@@ -55,6 +55,13 @@ TestCase {
         compare(ConfigLogic.sanitize({ eventNotice: 0 }).eventNotices, "never")
     }
 
+    function test_highlight_calendars() {
+        const read = value => ConfigLogic.sanitize({ highlightCalendars: value }).highlightCalendars
+        compare(read(undefined), [])
+        compare(read("Exams"), [])
+        compare(read([" Exams ", "", 3, null, "Work"]), ["Exams", "Work"])
+    }
+
     function test_night_temperature_is_an_integer() {
         compare(ConfigLogic.sanitize({ nightTemperature: 4500.6 }).nightTemperature, 4501)
     }

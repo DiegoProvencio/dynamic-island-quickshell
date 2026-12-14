@@ -16,6 +16,8 @@ Item {
     readonly property string today: Logic.dayKey(shell.now)
     readonly property var event: item.entry?.event ?? null
     readonly property bool past: event !== null && !event.allDay && event.end < shell.now.getTime()
+    // Of a calendar that stands out.
+    readonly property bool special: event !== null && shell.agenda.highlighted.some(calendar => calendar.id === event.calendar)
     readonly property real apart: item.kind === "day" && !first ? Tokens.agenda.apart : 0
     readonly property string title: {
         if (event)
@@ -37,6 +39,16 @@ Item {
 
     height: event ? Tokens.agenda.event : item.kind === "note" ? Tokens.agenda.note : Tokens.agenda.heading + apart
 
+    Rectangle {
+        anchors.fill: parent
+        anchors.topMargin: 1
+        anchors.bottomMargin: 1
+        radius: 12
+        antialiasing: true
+        visible: row.special
+        color: row.tint
+        opacity: row.past ? 0.1 : 0.2
+    }
     LinkPlate {
         anchors.fill: parent
         visible: row.event !== null

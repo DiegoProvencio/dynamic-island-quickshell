@@ -253,6 +253,7 @@ Scope {
         open: root.mode === "calendar"
         noticeMinutes: root.config.eventNotice
         noticeMode: root.config.eventNotices
+        highlight: root.config.highlightCalendars
         onEventNear: (event, minutes) => {
             const calendar = calendars.find(entry => entry.id === event.calendar)
             const place = Logic.shortPlace(event.place)
