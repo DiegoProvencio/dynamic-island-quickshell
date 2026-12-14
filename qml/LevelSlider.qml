@@ -64,31 +64,18 @@ Item {
 
     // Written twice, each one cut where the fill ends: it changes colour as the
     // fill goes under it.
-    component Reading: Text {
-        // Where the right end of the slider is, inside what cuts it.
-        required property real end
-        required property LevelSlider owner
-        textFormat: Text.PlainText
-        x: end - 14 - width
-        anchors.verticalCenter: parent.verticalCenter
-        text: owner.shell.tr("%1%", Math.round(owner.position * 100))
-        font.family: owner.shell.uiFont
-        font.pixelSize: Tokens.text.label
-        font.weight: Font.DemiBold
-        font.features: { "tnum": 1 }
-    }
     Item {
         x: fill.width
         width: slider.width - x
         height: parent.height
         clip: true
-        Reading { owner: slider; end: parent.width; color: slider.foreground }
+        SliderReading { owner: slider; end: parent.width; color: slider.foreground }
     }
     Item {
         width: fill.width
         height: parent.height
         clip: true
-        Reading { owner: slider; end: slider.width; color: slider.iconColor }
+        SliderReading { owner: slider; end: slider.width; color: slider.iconColor }
     }
 
     MouseArea {
