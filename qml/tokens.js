@@ -28,9 +28,10 @@ var pill = { art: 11, text: 18, gap: 9, cover: 24, dots: 10 }
 // buttons of the tiles.
 var header = { height: 56, inset: 12, title: 20, note: 43, cover: { x: 10, size: 40, corner: 12 } }
 
-// The timer's pill: the gap to the island (and to its own buttons), its ring,
-// and the margins at each side of the ring alone and after its buttons.
-var bubble = { gap: 8, ring: 24, side: 8, buttonsEnd: 6 }
+// The pills that float beside the island: the gap to it, how far from the
+// edge of the screen (and from the bottom of the notch) they stay, the margin
+// to what is in them, a ring or the plate of an icon, and the margin of a text.
+var satellite = { gap: 8, apart: 4, inset: 3, ring: 18, chip: 20, text: 9 }
 
 // Minutes its dial offers to add, and its measures: the margin at each side,
 // what is between its parts and the widest number.
@@ -50,8 +51,10 @@ var agenda = { month: 252, gap: 24, pane: 244, event: 38, heading: 22, note: 30,
 
 // `out` old content leaves, `handover` the new one waits before entering,
 // `enter` it fades in and `unfold` its rows settle; `quick` hover and colour
-// feedback, `base` state changes; `page` a page of the calendar turning.
-var time = { out: 110, handover: 50, enter: 200, unfold: 520, quick: 140, base: 200, page: 400 }
+// feedback, `base` state changes; `page` a page of the calendar turning. A
+// satellite appears in `satellite`, takes `unroll` to show what it has and
+// folds once the pointer has been out of it for `linger`.
+var time = { out: 110, handover: 50, enter: 200, unfold: 520, quick: 140, base: 200, page: 400, satellite: 300, unroll: 420, linger: 260 }
 
 // Springs for the card and what travels with it (see SpringMorph). Opening a
 // panel overshoots by under 2 %, folding it not at all; `adjust` is for one

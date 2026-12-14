@@ -188,12 +188,6 @@ Scope {
     readonly property bool timerActive: countdown.timerActive
     readonly property bool timerPaused: countdown.timerPaused
     readonly property real timerFraction: countdown.timerFraction
-    // Its pill stands to the left of the compact island, the two centred as a
-    // set. `timerSlot` is the pill and its gap: one value, moved by the card's
-    // own spring, gives the place of both and the pill's width.
-    property real timerSlot: 0
-    readonly property real timerSlotTarget: timerPill.wanted ? snap(timerPill.fullWidth + timerGap) : 0
-    onTimerSlotTargetChanged: applyCardGeometry()
     // Width of the card that was cut, while the new one grows (see playRevival).
     property real revivalWidth: 0
 
@@ -294,16 +288,13 @@ Scope {
     readonly property real seedWidth: notch ? 90 : 46
     readonly property real seedHeight: notch ? compactHeight : 46
     readonly property real seedRadius: notch ? compactRadius : 23
-    // Between the timer's pill and the card: a notch holds both.
-    readonly property real timerGap: notch ? 0 : Tokens.bubble.gap
-    // 1 while they are one notch. They part for the cut, that is not for the
-    // timer, and meet again once the island has grown back.
-    property real timerJoin: notch && !disconnecting && !reviving && revivalWidth === 0 ? 1 : 0
-    // What the notch's shadow and outline take at its left for the timer.
-    readonly property real timerReach: notch ? Math.max(0, timerSlot) * timerJoin : 0
-    Behavior on timerJoin { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
-    // And between the card, as it is now, and a notice.
-    readonly property real noticeGap: notch ? compactEar + Math.max(card.ear, Tokens.bubble.gap * (1 - attached)) : Tokens.bubble.gap
+    // The pills that float at both sides (see SatelliteWindow): as tall as the
+    // island, or inside the height of the notch, clear of the edge it hangs
+    // from. The gap counts from the curves of the notch, half gone by there.
+    readonly property real satelliteApart: notch ? Math.round(Tokens.satellite.apart * qtScale) / qtScale : 0
+    readonly property real satelliteHeight: compactHeight - 2 * satelliteApart
+    readonly property real satelliteY: pillY + satelliteApart
+    readonly property real satelliteGap: Tokens.satellite.gap + card.ear * 0.4
 
     // The collapsed island: 34 px tall times `barScale` (config), and `wb` the
     // unit of its workspaces. The same for everyone, whatever the scale: the
@@ -407,10 +398,6 @@ Scope {
     onHoveredChanged: {
         if (hovered && expanded)
             pointerVisited = true
-        // As a panel opens the timer gives its place back, and the card may
-        // slide from under a pointer that has not moved: that is no visit.
-        else if (expanded && timerSlot > 0)
-            pointerVisited = false
         updateHoverPills()
     }
 
@@ -445,7 +432,7 @@ Scope {
             + " { non_consuming = true }) end")
     }
     function clickOutside() {
-        if (expanded && !hovered && !systemPanel && !notices.hovered)
+        if (expanded && !hovered && !systemPanel && !satellites.hovered)
             closePanel()
     }
 
@@ -453,7 +440,7 @@ Scope {
         id: autoFoldTimer
         interval: root.pointerVisited ? root.config.foldDelayMs : root.config.foldUntouchedMs
         running: root.config.autoFold !== false && root.expanded && root.shown
-            && !root.hovered && !notices.hovered && !root.disconnecting && !root.panelBusy
+            && !root.hovered && !satellites.hovered && !root.disconnecting && !root.panelBusy
         onTriggered: root.closePanel()
     }
     // A panel is waiting for text (a Wi-Fi password): it must not fold.
@@ -489,7 +476,7 @@ Scope {
         names[(index + weekStart + 6) % 7])
 
     // ── Notices (timer finished, low battery, events, IPC messages) ────────
-    // They show beside the island, whatever it is doing (see NoticeWindow).
+    // They show beside the island, whatever it is doing (see SatelliteWindow).
     property string noticeTitle: ""
     property string noticeIcon: "bell"
     property string noticeText: ""
@@ -690,8 +677,6 @@ Scope {
         swipeOffset = 0
         card.y = -88
         detach = detachTarget
-        timerSlot = timerSlotTarget
-        timerPill.settle()
         card.width = seedWidth
         card.height = seedHeight
         card.radius = seedRadius
@@ -855,9 +840,6 @@ Scope {
             : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
         const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius],
             [card, "y", restY], [root, "detach", detachTarget]]
-        // The cut comes with the panel folded, but the timer waits for its end.
-        if (!disconnecting)
-            moves.push([root, "timerSlot", timerSlotTarget])
         if (revivalWidth > 0)
             moves.push([root, "revivalWidth", size.width])
         for (const traveller of travellers()) {
@@ -925,10 +907,9 @@ Scope {
     readonly property var viewSizes: {
         const pill = (width, height) => ({ width: snap(width), height: height, radius: notch ? Math.min(height * 0.4, 22) : height / 2 })
         const panel = (width, height) => ({ width: snap(width), height: snap(height), radius: Tokens.radius.panel })
-        // Only the longest lyric beside an open timer has to give way to it.
         // The notch's curves and its shadow need their place too.
         const sides = notch ? 60 : 24
-        const available = island.width > sides ? Math.min(island.width - sides, island.width - 4 - 2 * compactEar - timerSlotTarget) : 10000
+        const available = island.width > sides ? island.width - sides : 10000
         const sizes = {
             workspaces: pill(workspacePillWidth(), compactHeight),
             clock: pill(clockPillWidth, compactHeight),
@@ -1175,8 +1156,7 @@ Scope {
     }
 
     // From the notice that a countdown ended. The second click of a double one
-    // finds another view under the pointer: it is not for it. The same goes for
-    // the button that cancels the timer.
+    // finds another view under the pointer: it is not for it.
     property double strayClickAt: 0
     function strayClick() { return Date.now() - strayClickAt < 400 }
     function runNoticeAction() {
@@ -2142,7 +2122,6 @@ Scope {
         id: morph
         onSettled: {
             root.revivalWidth = 0
-            timerPill.settle()
             root.landTravellers()
             if (root.cutQueued) {
                 root.cutQueued = false
@@ -2320,14 +2299,6 @@ Scope {
             radius: card.radius
             topLeftRadius: card.topRadius
             topRightRadius: topLeftRadius
-            bottomLeftRadius: root.notch && root.timerSlot > 0 ? 0 : card.radius
-            Region {
-                item: timerPill
-                radius: root.compactRadius
-                topLeftRadius: root.notch ? 0 : radius
-                topRightRadius: topLeftRadius
-                bottomRightRadius: topLeftRadius
-            }
         }
         // Normal: below Waybar's reserved space. Bar mode: on top of the bar.
         // With no bar there is nothing to sit on: it reserves its own strip.
@@ -2356,18 +2327,13 @@ Scope {
         // screen or shattering, so no stray blurred rectangle is left behind.
         readonly property bool cardBlurActive: root.glassBlur && root.attached < 0.98 && card.opacity > 0.02
             && card.y + card.height > 4 && !island.disconnectEffect.holding
-        // The timer's pill is not cut: it keeps its own.
-        readonly property bool pillBlurActive: root.glassBlur && !root.notch && timerPill.visible && timerPill.opacity > 0.02
-            && timerPill.y + timerPill.height > 4
-        readonly property bool blurActive: cardBlurActive || pillBlurActive
-        BackgroundEffect.blurRegion: blurActive ? glassBlurRegion : null
+        BackgroundEffect.blurRegion: cardBlurActive ? glassBlurRegion : null
 
         property var blurTrail: []
         FrameAnimation {
-            running: island.blurActive && (morph.running || entranceAnimation.running)
+            running: island.cardBlurActive && (morph.running || entranceAnimation.running)
             onTriggered: island.blurTrail = island.blurTrail.slice(-2).concat([{
-                left: card.x, right: card.x + card.width, bottom: card.y + card.height,
-                pillLeft: timerPill.x, pillRight: timerPill.x + timerPill.width, pillBottom: timerPill.y + timerPill.height
+                left: card.x, right: card.x + card.width, bottom: card.y + card.height
             }])
             onRunningChanged: if (!running) island.blurTrail = []
         }
@@ -2381,8 +2347,7 @@ Scope {
             readonly property var past: island.blurTrail[0]
             readonly property real centre: card.x + card.width / 2
             readonly property real visualLeft: centre - (centre - Math.max(card.x, past?.left ?? card.x)) * card.scale
-            readonly property real visualWidth: !island.cardBlurActive ? 0
-                : centre + (Math.min(card.x + card.width, past?.right ?? Infinity) - centre) * card.scale - visualLeft
+            readonly property real visualWidth: centre + (Math.min(card.x + card.width, past?.right ?? Infinity) - centre) * card.scale - visualLeft
             readonly property real visualHeight: (Math.min(card.y + card.height, past?.bottom ?? Infinity) - card.y) * card.scale
             x: Math.ceil(visualLeft + 1)
             y: Math.ceil(card.y + 1)
@@ -2390,17 +2355,6 @@ Scope {
             height: Math.max(0, Math.floor(visualHeight - 2))
             radius: Math.max(0, Math.floor(card.radius * card.scale - 1))
 
-            Region {
-                readonly property var past: glassBlurRegion.past
-                readonly property real left: Math.max(timerPill.x, past?.pillLeft ?? timerPill.x)
-                readonly property real right: Math.min(timerPill.x + timerPill.width, past?.pillRight ?? Infinity)
-                readonly property real bottom: Math.min(timerPill.y + timerPill.height, past?.pillBottom ?? Infinity)
-                x: Math.ceil(left + 1)
-                y: Math.ceil(timerPill.y + 1)
-                width: island.pillBlurActive ? Math.max(0, Math.floor(right - left - 2)) : 0
-                height: Math.max(0, Math.floor(bottom - timerPill.y - 2))
-                radius: Math.max(0, Math.floor(timerPill.height / 2 - 1))
-            }
             Region {
                 intersection: Intersection.Intersect
                 width: island.width
@@ -2417,36 +2371,13 @@ Scope {
         // earbud panels do without it: they never take focus and fold once
         // the pointer has been away for a moment (autoFoldTimer).
         HyprlandFocusGrab {
-            windows: notices.visible ? [island, notices] : [island]
+            windows: satellites.visible ? [island, satellites] : [island]
             active: root.systemPanel && root.shown
             onCleared: if (root.systemPanel) root.closePanel()
         }
 
-        TimerPill {
-            id: timerPill
-            shell: root
-            readonly property var span: Logic.timerPillSpan(card.x, card.width, root.revivalWidth, root.timerSlot, root.timerGap, root.compactHeight)
-            // On its own, with room for the curves of both.
-            x: span.x - (root.notch ? 2 * root.compactEar * (1 - root.timerJoin) : 0)
-            width: span.width
-            // In a notch it comes out from behind the island.
-            height: root.notch ? root.compactHeight : Math.min(root.compactHeight, width)
-            transform: Scale {
-                origin.x: card.x + card.width / 2 - timerPill.x
-                xScale: root.notch ? 1 + (card.scale - 1) * root.timerJoin : 1
-                yScale: xScale
-            }
-            // Level with the pills: a panel grows downwards. From the edge, if
-            // they are notches.
-            y: root.notch ? Math.min(0, card.y) : card.y + (Math.min(card.height, root.compactHeight) - height) / 2
-            // It comes and goes with the island, but the cut is not for it.
-            // A panel comes off the edge without it.
-            opacity: root.disconnecting || root.reviving || revival.running ? 1 : card.opacity * (root.notch ? root.attached * root.attached : 1)
-        }
-
         Item {
             id: cardShadow
-            z: root.notch ? -1 : 0   // the timer is one with the card
             x: card.x
             y: card.y
             width: card.width
@@ -2461,12 +2392,12 @@ Scope {
             scale: card.scale
             transformOrigin: Item.Top
 
-            SoftShadow { anchors.fill: parent; anchors.leftMargin: -root.timerReach; radius: card.radius }
+            SoftShadow { anchors.fill: parent; radius: card.radius }
         }
 
         Rectangle {
             id: card
-            x: (parent.width - width + Math.max(0, root.timerSlot)) / 2
+            x: (parent.width - width) / 2
             y: -88
             width: 46
             height: 46
@@ -2543,25 +2474,10 @@ Scope {
                 drop: card.y
                 fill: root.notchColor
                 base: root.interpolateColor(card.smoke, root.notchColor, root.attached)
+                // The line of an open special workspace.
+                stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
+                Behavior on stroke { ColorAnimation { duration: 320 } }
             }
-            // The line of an open special workspace, around the timer too.
-            Item {
-                x: -root.timerReach
-                width: parent.width + root.timerReach
-                height: parent.height
-                visible: root.notch && outline.stroke.a > 0
-                NotchSurface {
-                    id: outline
-                    radius: card.radius
-                    ear: card.ear
-                    detach: root.detach
-                    drop: card.y
-                    fill: "transparent"
-                    stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
-                    Behavior on stroke { ColorAnimation { duration: 320 } }
-                }
-            }
-
             // Theme-tinted surface used while no media is available.
             TrackBackdrop {
                 anchors.fill: parent
@@ -2805,8 +2721,8 @@ Scope {
         }
     }
 
-    NoticeWindow {
-        id: notices
+    SatelliteWindow {
+        id: satellites
         shell: root
         host: island
         islandCard: card

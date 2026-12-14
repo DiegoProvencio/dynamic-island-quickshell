@@ -3,16 +3,6 @@
 // Pure helpers used by EarbudIsland.qml: no QML objects, no state, so they
 // can be tested on their own (tests/qml/tst_logic.qml).
 
-// The timer's pill, to the left of the card: `slot` is its width plus the gap.
-// After the katana cut the card is born small; meanwhile the pill keeps to the
-// edge of the one that was cut (`heldWidth`), or it would jump.
-function timerPillSpan(cardX, cardWidth, heldWidth, slot, gap, height) {
-    const room = Math.max(0, slot)
-    const edge = cardX + cardWidth / 2 - Math.max(cardWidth, heldWidth) / 2
-    // As it comes out (or goes back) it still touches the card.
-    return { x: edge - room, width: room - gap * Math.min(1, room / (height + gap)) }
-}
-
 // `index` brought into 0 … count - 1, going round both ways.
 function wrap(index, count) { return ((index % count) + count) % count }
 

@@ -13,6 +13,8 @@ Rectangle {
 
     required property var shell
     property var steps: Tokens.dial.steps
+    // Without a plate of its own: the numbers are cut by the pill it is in.
+    property bool plain: false
     // Says that they are minutes, where nothing else does.
     property bool unit: false
     // Which one is in front, counting whole turns.
@@ -26,7 +28,7 @@ Rectangle {
     radius: height / 2
     antialiasing: true
     color: Qt.rgba(shell.themeOnSurface.r, shell.themeOnSurface.g, shell.themeOnSurface.b,
-        mouse.pressed ? 0.22 : mouse.containsMouse ? 0.17 : 0.09)
+        plain ? 0 : mouse.pressed ? 0.22 : mouse.containsMouse ? 0.17 : 0.09)
     Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
 
     Accessible.role: Accessible.SpinBox
@@ -58,7 +60,8 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: "+"
-            color: dial.shell.themeOnSurfaceVariant
+            color: mouse.containsMouse ? dial.shell.themeOnSurface : dial.shell.themeOnSurfaceVariant
+            Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
             font.family: dial.shell.uiFont
             font.pixelSize: Tokens.text.body
             font.weight: Font.DemiBold
@@ -80,7 +83,7 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: (window.height - height) / 2 - off * window.height * 0.45
                     scale: 1 - 0.16 * away
-                    opacity: 1 - 0.55 * away
+                    opacity: 1 - (mouse.containsMouse ? 0.4 : 0.6) * away
                     textFormat: Text.PlainText
                     text: dial.steps[index]
                     color: dial.shell.themeOnSurface

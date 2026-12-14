@@ -13,20 +13,6 @@ TestCase {
         compare(JSON.stringify(actual), JSON.stringify(expected))
     }
 
-    function test_timer_pill_span() {
-        // Set centred on 640: pill 92 + gap 8 + card 160.
-        same(Logic.timerPillSpan(290, 160, 0, 100, 8, 34), { x: 190, width: 92 })
-        // Nothing without a slot, nor while the spring dips under zero.
-        compare(Logic.timerPillSpan(240, 160, 0, 0, 8, 34).width, 0)
-        same(Logic.timerPillSpan(240, 160, 0, -2, 8, 34), { x: 240, width: 0 })
-        // The card is reborn small at the same centre: the pill does not move.
-        same(Logic.timerPillSpan(360, 20, 160, 100, 8, 34), { x: 190, width: 92 })
-        same(Logic.timerPillSpan(280, 180, 160, 100, 8, 34), { x: 180, width: 92 })
-        // It comes out of the card: the gap opens as the drop grows to its height.
-        same(Logic.timerPillSpan(240, 160, 0, 21, 8, 34), { x: 219, width: 17 })
-        same(Logic.timerPillSpan(240, 160, 0, 42, 8, 34), { x: 198, width: 34 })
-    }
-
     function test_short_place() {
         compare(Logic.shortPlace("Dentist, 5 High Street"), "Dentist")
         compare(Logic.shortPlace("Room 3"), "Room 3")
