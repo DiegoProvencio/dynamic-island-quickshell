@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "shaders.js" as Shaders
 
 // A slanted band of light on a card of this size: assets/shaders/glint.frag.
 ShaderEffect {
@@ -16,5 +17,5 @@ ShaderEffect {
     property size area: Qt.size(width, height)
 
     visible: strength > 0.004
-    fragmentShader: "file://" + Quickshell.shellDir + "/assets/shaders/glint.frag.qsb"
+    fragmentShader: Shaders.url(Quickshell.shellDir, "glint.frag")
 }

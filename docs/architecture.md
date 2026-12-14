@@ -1,6 +1,6 @@
 # How it is built
 
-One window, one card, many views. A running timer has a pill of its own to the left of the card (`TimerPill.qml`), the two centred as a set: `timerSlot`, its width plus the gap, moves with the card's spring. It leaves while a panel is open. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
+One window, one card, many views. The notices have a small window of their own beside it (`NoticeWindow.qml`), on screen only while there is one, so they never wait for a panel nor make the island's bigger. A running timer has a pill of its own to the left of the card (`TimerPill.qml`), the two centred as a set: `timerSlot`, its width plus the gap, moves with the card's spring. It leaves while a panel is open. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
 
 ## The map
 
@@ -13,6 +13,8 @@ One window, one card, many views. A running timer has a pill of its own to the l
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `WorkspacePreview` | The windows of a workspace in small, one capture each, in the overview |
+| `NoticeWindow`, `NoticeBubble` | The notices and where they show |
+| `NotchSurface`, `BubbleSurface` | What the notch, and the small pills beside the island, are made of |
 | `Traveller`, `Travelling*`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
 | `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
@@ -28,9 +30,8 @@ The first that applies wins:
 
 1. the earbuds connecting or disconnecting;
 2. an open panel;
-3. a notice;
-4. the volume, brightness, charger or workspace;
-5. the view you picked, or else music and the workspaces or the clock. The timer is drawn beside the card when it is compact.
+3. the volume, brightness, charger or workspace;
+4. the view you picked, or else music and the workspaces or the clock. The timer is drawn beside the card when it is compact.
 
 ## Adding a view
 
@@ -49,7 +50,7 @@ The first that applies wins:
 
 ## Shaders
 
-The compiled `.qsb` files are in the repository, so running the island needs no compiler. After editing a `.frag` or `.vert`, run `make shaders` (it needs `qsb`, from `qt6-shadertools`); a test notices if you forget.
+The compiled `.qsb` files are in the repository, so running the island needs no compiler. After editing a `.frag` or `.vert`, run `make shaders` (it needs `qsb`, from `qt6-shadertools`); a test notices if you forget. Load them with `Shaders.url()`: Qt keeps a shader it has loaded for as long as the island runs, so a reload would go on with the old one if its address were the same.
 
 ## Tests
 

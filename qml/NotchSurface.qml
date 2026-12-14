@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "shaders.js" as Shaders
 
 // The notch's surface: fills its parent, reaches over both sides with the
 // curves that join it to the edge of the screen and goes on a little above it,
@@ -9,11 +10,16 @@ ShaderEffect {
 
     required property real radius
     required property real ear
+    // 0 while it is part of the screen's edge, 1 as a card on its own.
+    property real detach: 0
+    // How far below that edge it is. The edge draws back as it comes off.
+    property real drop: 0
+    readonly property real edge: Math.max(0, drop) + 10 * Math.max(0, detach)
     property color fill: "black"
     property color stroke: "transparent"
     property real line: 1.5
 
-    readonly property real overhang: 8
+    readonly property real overhang: 12
     // Room for the smooth edge of the curves and of the bottom.
     readonly property real room: 2
     property size body: Qt.size(parent.width, parent.height)
@@ -23,5 +29,5 @@ ShaderEffect {
     y: -overhang
     width: parent.width + 2 * (ear + room)
     height: parent.height + overhang + room
-    fragmentShader: "file://" + Quickshell.shellDir + "/assets/shaders/notch.frag.qsb"
+    fragmentShader: Shaders.url(Quickshell.shellDir, "notch.frag")
 }

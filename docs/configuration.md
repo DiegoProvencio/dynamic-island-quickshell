@@ -48,10 +48,10 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 
 | Option | Default | Values | |
 |---|---|---|---|
-| `shape` | `"pill"` | `"pill"`, `"notch"` | A pill that floats in the bar, or a notch that hangs from the top edge of the screen. The notch is solid: black, or the surface of your wallpaper's colours |
+| `shape` | `"pill"` | `"pill"`, `"notch"` | A pill that floats in the bar, or a notch that hangs from the top edge of the screen. The notch is solid: black, or the surface of your wallpaper's colours. A panel comes off the edge and is the same card with both |
 | `theme` | `"tide"` | `"tide"`, `"matugen"` | Dark glass, or the colours of your wallpaper |
-| `blur` | `true` | `true`, `false` | Blur what is behind the glass (Hyprland 0.57 or later; not with the notch) |
-| `glassOpacity` | `0.85` | 0.2 to 1 | How solid the glass is (not with the notch) |
+| `blur` | `true` | `true`, `false` | Blur what is behind the glass (Hyprland 0.57 or later). With the notch, only in the panels |
+| `glassOpacity` | `0.85` | 0.2 to 1 | How solid the glass is. With the notch, only in the panels |
 | `coverAccent` | `true` | `true`, `false` | Take the accent from the cover that is playing (needs Matugen) |
 | `hoverEffects` | `true` | `true`, `false` | Grow a little, and say more, under the pointer |
 | `font` | `""` | a font family | Empty takes Inter, or the first good one you have |

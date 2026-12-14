@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "shaders.js" as Shaders
 
 // The katana cut. The island is frozen into a picture and a shader draws the
 // rest from it (assets/shaders/katana.frag): the gleam, the stroke, the blow
@@ -25,7 +26,6 @@ Item {
     readonly property int release: 560
     // Angle of the blade from the horizontal, in radians.
     readonly property real lean: 61 * Math.PI / 180
-    readonly property string shaders: "file://" + Quickshell.shellDir + "/assets/shaders/"
     property real clock: 0
 
     signal released()
@@ -132,7 +132,7 @@ Item {
         width: 1
         height: 1
         visible: effect.active || warmUp.on
-        fragmentShader: effect.shaders + "katana.frag.qsb"
+        fragmentShader: Shaders.url(Quickshell.shellDir, "katana.frag")
     }
     ShaderEffect {
         property real clock: effect.clock
@@ -150,7 +150,7 @@ Item {
         height: stage.height
         visible: stage.visible && (effect.clock > effect.beats.x || warmUp.on)
         mesh: GridMesh { resolution: Qt.size(2 * 92 - 1, 1) }
-        vertexShader: effect.shaders + "sparks.vert.qsb"
-        fragmentShader: effect.shaders + "sparks.frag.qsb"
+        vertexShader: Shaders.url(Quickshell.shellDir, "sparks.vert")
+        fragmentShader: Shaders.url(Quickshell.shellDir, "sparks.frag")
     }
 }

@@ -130,6 +130,7 @@ Scope {
     readonly property color specialAccent: theme.specialAccent
     readonly property color specialAccentText: theme.specialAccentText
     function toneFor(tone) { return theme.toneFor(tone) }
+    function interpolateColor(start, end, amount) { return theme.interpolateColor(start, end, amount) }
     function blendTint(base, accent, amount) { return theme.blendTint(base, accent, amount) }
     function calendarTint(color) { return theme.calendarTint(color) }
     function batteryColorFor(level) { return theme.batteryColorFor(level) }
@@ -269,26 +270,34 @@ Scope {
 
     // ── Theme ───────────────────────────────────────────────────────────────
     // The colours are the ThemeController's; the glass is the card's.
-    readonly property bool glassBlur: tideTheme && config.blur !== false && !notch
-    readonly property real glassOpacity: glassBlur ? config.glassOpacity : notch ? 1 : 0.94
+    readonly property bool glassBlur: tideTheme && config.blur !== false
+    readonly property real glassOpacity: glassBlur ? config.glassOpacity : 0.94
 
     // ── Shape ───────────────────────────────────────────────────────────────
     // A pill of glass that floats in the bar, or a notch (config `shape`): a
     // solid surface that hangs from the edge of the screen (see NotchSurface).
+    // A panel comes off that edge and turns into the same card of glass.
     readonly property bool notch: config.shape === "notch"
+    // 0 while it is part of the edge, 1 as a card of its own: moved by the
+    // card's spring, all that tells one from the other follows it.
+    property real detach: 1
+    readonly property real detachTarget: !notch || expanded && mode === panel ? 1 : 0
+    readonly property real attached: 1 - Math.max(0, Math.min(1, detach))
     readonly property color notchColor: tideTheme ? "black" : themeSurfaceLow
     // Of the curves that join it to the edge, for a card of this radius.
     function earFor(radius) { return notch ? radius * 0.7 : 0 }
     readonly property real compactRadius: notch ? compactHeight * 0.4 : compactHeight / 2
     readonly property real compactEar: earFor(compactRadius)
     // How the light on the card keeps away from its edge (see Glint).
-    function fadeFor(height) { return notch ? Math.min(28, height * 0.35) : 0 }
+    function fadeFor(height) { return Math.min(28, height * 0.35) * attached }
     // What the island comes in as from beyond the edge, and leaves as.
     readonly property real seedWidth: notch ? 90 : 46
     readonly property real seedHeight: notch ? compactHeight : 46
     readonly property real seedRadius: notch ? compactRadius : 23
     // Between the timer's pill and the card: the curves of two notches touch.
     readonly property real timerGap: notch ? 2 * compactEar : Tokens.bubble.gap
+    // And between the card, as it is now, and a notice.
+    readonly property real noticeGap: notch ? compactEar + Math.max(card.ear, Tokens.bubble.gap * (1 - attached)) : Tokens.bubble.gap
 
     // The collapsed island: 34 px tall times `barScale` (config), and `wb` the
     // unit of its workspaces. The same for everyone, whatever the scale: the
@@ -306,36 +315,36 @@ Scope {
 
     // ── Bar mode ────────────────────────────────────────────────────────────
     // The island becomes the centre of the top bar: it sits on Waybar's (or
-    // any other), rests as a workspace pill and morphs into music, OSD, notices
-    // and panels from there. Without a bar it keeps a strip for itself, so no
+    // any other), rests as a workspace pill and morphs into music, OSD and
+    // panels from there. Without a bar it keeps a strip for itself, so no
     // window ends up under it.
     readonly property bool barMode: config.barMode === true
-    readonly property real ownStrip: barMode && workspaces.barMissing ? Math.ceil(compactHeight + 2 * restY) : 0
+    readonly property real ownStrip: barMode && workspaces.barMissing ? Math.ceil(compactHeight + 2 * pillY) : 0
     // Never closer than 4 screen pixels to the top edge, even when the pill
     // is taller than Waybar's bar (barCenterY: see WorkspaceController).
     // The notch hangs from that edge.
-    readonly property real restY: notch ? 0 : barMode
+    readonly property real pillY: notch ? 0 : barMode
         ? Math.round(Math.max(4, barCenterY - compactHeight * qtScale / 2)) / qtScale : 8
+    // Where the card rests now: a panel does not hang.
+    readonly property real restY: notch && detachTarget === 1 ? Tokens.afloat : pillY
     property bool idleSuppressed: false
 
     // ── Which content the island shows. One place decides it. ──────────────
     readonly property bool hasDevice: deviceAddress.length > 0
     readonly property string mode: {
         // Connection and disconnection always show the earbuds, so the
-        // battery notice and the katana cut are never replaced by the OSD,
+        // battery and the katana cut are never replaced by the OSD,
         // the clock or the music pill.
         if (disconnecting || connectionNotice)
             return "device"
-        // An open panel is never replaced: a notice waits until it closes.
+        // An open panel is never replaced.
         if (expanded)
             return panel
-        if (noticeTitle !== "")
-            return "notice"
         if (osdKind !== "")
             return "osd"
         return baseView
     }
-    // The collapsed view under any OSD or notice: one picked with a
+    // The collapsed view under any OSD: one picked with a
     // three-finger swipe while it is available, else the automatic one.
     readonly property string baseView: viewChoice !== "" && compactViews.includes(viewChoice)
         ? viewChoice : autoView
@@ -396,14 +405,6 @@ Scope {
         // slide from under a pointer that has not moved: that is no visit.
         else if (expanded && timerSlot > 0)
             pointerVisited = false
-        if (noticeTitle !== "" && !expanded) {
-            // Coming out over a full-screen window it may land on a pointer
-            // that was left there: its time runs all the same.
-            if (hovered && !fullscreenApp)
-                noticeTimer.stop()
-            else
-                noticeTimer.restart()
-        }
         updateHoverPills()
     }
 
@@ -438,7 +439,7 @@ Scope {
             + " { non_consuming = true }) end")
     }
     function clickOutside() {
-        if (expanded && !hovered && !systemPanel)
+        if (expanded && !hovered && !systemPanel && !notices.hovered)
             closePanel()
     }
 
@@ -446,7 +447,7 @@ Scope {
         id: autoFoldTimer
         interval: root.pointerVisited ? root.config.foldDelayMs : root.config.foldUntouchedMs
         running: root.config.autoFold !== false && root.expanded && root.shown
-            && !root.hovered && !root.disconnecting && !root.panelBusy
+            && !root.hovered && !notices.hovered && !root.disconnecting && !root.panelBusy
         onTriggered: root.closePanel()
     }
     // A panel is waiting for text (a Wi-Fi password): it must not fold.
@@ -481,7 +482,8 @@ Scope {
     readonly property var weekdayInitials: I18n.weekdays[language].map((name, index, names) =>
         names[(index + weekStart + 6) % 7])
 
-    // ── Notices (timer finished, low battery, IPC messages) ────────────────
+    // ── Notices (timer finished, low battery, events, IPC messages) ────────
+    // They show beside the island, whatever it is doing (see NoticeWindow).
     property string noticeTitle: ""
     property string noticeIcon: "bell"
     property string noticeText: ""
@@ -505,7 +507,7 @@ Scope {
     // ── Full screen ─────────────────────────────────────────────────────────
     // Like any system bar, the island leaves while a window fills the screen:
     // neither the resting pill nor the music keeps it there. What has something
-    // to say (a notice, the OSD, the earbuds connecting) or was asked for (a
+    // to say (the OSD, the earbuds connecting) or was asked for (a
     // shortcut, a gesture) still comes out, and leaves when it is done.
     readonly property bool musicStays: musicEngaged && !fullscreenApp
     // Later: `restingVisible` may not have followed yet inside the handler.
@@ -681,6 +683,7 @@ Scope {
         swipeRequestGeneration += 1
         swipeOffset = 0
         card.y = -88
+        detach = detachTarget
         timerSlot = timerSlotTarget
         timerPill.settle()
         card.width = seedWidth
@@ -814,6 +817,7 @@ Scope {
         card.height = start
         card.radius = notch ? start * 0.4 : start / 2
         // Out of the crack, or out of the edge it was broken off from.
+        detach = detachTarget
         card.y = notch ? restY : restY + (viewSizes.device.height - start) / 2
         morph.go([[card, "y", restY]], Tokens.spring.revive)
         startMorph(Tokens.spring.revive)
@@ -843,7 +847,8 @@ Scope {
         const spring = special ? special
             : size.height > card.height + 8 ? Tokens.spring.open
             : size.height < card.height - 8 ? Tokens.spring.close : Tokens.spring.adjust
-        const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius]]
+        const moves = [[card, "width", size.width], [card, "height", size.height], [card, "radius", size.radius],
+            [card, "y", restY], [root, "detach", detachTarget]]
         // The cut comes with the panel folded, but the timer waits for its end.
         if (!disconnecting)
             moves.push([root, "timerSlot", timerSlotTarget])
@@ -924,7 +929,6 @@ Scope {
             music: pill(musicPillWidth, compactHeight),
             osd: pill(osdWidth(), compactHeight),
             device: pill(deviceView.contentWidth, compactHeight),
-            notice: pill(noticeView.contentWidth, 60),
             control: panel(420, controlPage === "" || controlPageHeight === 0 ? controlHeight : Math.min(controlHeight, controlPageHeight)),
             calendar: panel(agenda.configured ? 560 : 380, agenda.configured ? 312 : 96 + 36 * calendarRows),
             overview: panel(overviewColumns * (overviewTile.width + Tokens.overview.gap) - Tokens.overview.gap + 2 * Tokens.overview.margin,
@@ -1076,7 +1080,7 @@ Scope {
             return
         pinnedOpen = false
         expanded = false
-        if (!musicStays && !connectionNotice && noticeTitle === "")
+        if (!musicStays && !connectionNotice)
             releaseIsland()
     }
     // Escape: first out of a control centre page, then out of the panel.
@@ -1111,13 +1115,7 @@ Scope {
         noticeDetail = detail
         noticeColor = tone
         noticeTitle = title
-        // Its time starts when it can actually be seen (see onExpandedChanged),
-        // and stops when the pointer comes to it (one parked there is not
-        // reading).
-        if (!expanded)
-            noticeTimer.restart()
-        if (!shown)
-            shown = true
+        noticeTimer.restart()
         return true
     }
 
@@ -1128,10 +1126,25 @@ Scope {
             const [next, ...later] = noticeQueue
             noticeQueue = later
             showNotice(...next)
-            return
         }
-        if (!musicStays && !manualRequested && !connectionNotice && !pinnedOpen)
-            releaseIsland()
+    }
+    // The pointer is on it: it stays.
+    function holdNotice(held) {
+        if (held)
+            noticeTimer.stop()
+        else if (noticeTitle !== "")
+            noticeTimer.restart()
+    }
+    // A click on it, outside its button.
+    function pressNotice(follow) {
+        if (strayClick())
+            return
+        strayClickAt = Date.now()
+        if (follow && noticeEvent) {
+            calendarEvent = noticeEvent
+            openPanel("calendar")
+        }
+        dismissNotice()
     }
 
     // ── Timer ──────────────────────────────────────────────────────────────
@@ -1167,7 +1180,7 @@ Scope {
 
     function cancelTimer() {
         countdown.cancel()
-        if (shown && !expanded && !musicStays && !manualRequested && !connectionNotice && noticeTitle === "")
+        if (shown && !expanded && !musicStays && !manualRequested && !connectionNotice)
             releaseIsland()
     }
 
@@ -1175,33 +1188,19 @@ Scope {
     function primaryAction() {
         if (strayClick())
             return
-        if (mode === "notice") {
-            const event = noticeEvent
-            if (event) {
-                calendarEvent = event
-                openPanel("calendar")
-            }
-            dismissNotice()
-        } else if (!expanded)
+        if (!expanded)
             openPanel(Logic.expansionPanelFor(mode, false))
     }
 
-    // Right click: the control centre from any pill, and out of a panel or a
-    // notice.
+    // Right click: the control centre from any pill, and out of a panel.
     function secondaryAction() {
-        if (expanded || mode === "notice")
+        if (expanded)
             collapseIsland()
         else if (!strayClick())
             openPanel("control")
     }
 
     function releaseIsland() {
-        // A notice stays until its own timer (or a click) dismisses it.
-        if (noticeTitle !== "" && !disconnecting) {
-            if (!shown)
-                shown = true
-            return
-        }
         // With the idle clock or a timer the island settles into that pill
         // instead of hiding; otherwise it hides as before.
         if (restingVisible && !disconnecting) {
@@ -1365,8 +1364,8 @@ Scope {
             : Qt.formatTime(date, "HH:mm")
     }
 
-    // Opens the panel that goes with what the island shows, under any OSD or
-    // notice (Logic.expansionPanelFor); the first gesture only brings it out.
+    // Opens the panel that goes with what the island shows, under any OSD
+    // (Logic.expansionPanelFor); the first gesture only brings it out.
     function expandIsland() {
         if (!shown) {
             manualRequested = true
@@ -1716,22 +1715,22 @@ Scope {
             else if (!fullscreenApp)
                 shown = true
         } else if (!musicStays && !manualRequested && !connectionNotice && !pinnedOpen && !expanded) {
-            releaseIsland()
+            Qt.callLater(releaseIsland)   // `restingVisible` may not have followed yet
         } else {
             applyCardGeometry()
         }
     }
     onRestYChanged: {
-        if (shown && !entranceAnimation.running && !exitAnimation.running && !disconnecting)
+        // Coming off the edge, or back to it, takes the card's spring.
+        if (!notch && shown && !entranceAnimation.running && !exitAnimation.running && !disconnecting)
             card.y = restY
+        applyCardGeometry()   // the spring may be on its way to the old one
     }
 
     onExpandedChanged: {
         pointerVisited = expanded && hovered
         if (!expanded)
             panel = ""
-        if (!expanded && noticeTitle !== "")
-            noticeTimer.restart()
         if (!expanded && connectionPending)
             Qt.callLater(() => {
                 if (root.connectionPending && root.hasDevice && !root.disconnecting)
@@ -2306,11 +2305,11 @@ Scope {
         mask: Region {
             item: card
             radius: card.radius
-            topLeftRadius: root.notch ? 0 : card.radius
+            topLeftRadius: card.topRadius
             topRightRadius: topLeftRadius
             Region {
                 item: timerPill
-                radius: timerPill.radius
+                radius: root.compactRadius
                 topLeftRadius: root.notch ? 0 : radius
                 topRightRadius: topLeftRadius
             }
@@ -2340,10 +2339,10 @@ Scope {
         // Compositor blur behind the glass, kept one pixel inside the outline
         // and following the hover scale. It is dropped while the card is off
         // screen or shattering, so no stray blurred rectangle is left behind.
-        readonly property bool cardBlurActive: root.glassBlur && card.opacity > 0.02
+        readonly property bool cardBlurActive: root.glassBlur && root.attached < 0.98 && card.opacity > 0.02
             && card.y + card.height > 4 && !island.disconnectEffect.holding
         // The timer's pill is not cut: it keeps its own.
-        readonly property bool pillBlurActive: root.glassBlur && timerPill.visible && timerPill.opacity > 0.02
+        readonly property bool pillBlurActive: root.glassBlur && !root.notch && timerPill.visible && timerPill.opacity > 0.02
             && timerPill.y + timerPill.height > 4
         readonly property bool blurActive: cardBlurActive || pillBlurActive
         BackgroundEffect.blurRegion: blurActive ? glassBlurRegion : null
@@ -2403,7 +2402,7 @@ Scope {
         // earbud panels do without it: they never take focus and fold once
         // the pointer has been away for a moment (autoFoldTimer).
         HyprlandFocusGrab {
-            windows: [island]
+            windows: notices.visible ? [island, notices] : [island]
             active: root.systemPanel && root.shown
             onCleared: if (root.systemPanel) root.closePanel()
         }
@@ -2415,9 +2414,9 @@ Scope {
             x: span.x
             width: span.width
             height: Math.min(root.compactHeight, width)
-            // Level with the pills: a notice or a panel grows downwards.
-            // From the edge, if they are notches.
-            y: root.notch ? card.y : card.y + (Math.min(card.height, root.compactHeight) - height) / 2
+            // Level with the pills: a panel grows downwards. From the edge, if
+            // they are notches.
+            y: root.notch ? Math.min(0, card.y) : card.y + (Math.min(card.height, root.compactHeight) - height) / 2
             // It comes and goes with the island, but the cut is not for it.
             opacity: root.disconnecting || root.reviving || revival.running ? 1 : card.opacity
         }
@@ -2431,9 +2430,9 @@ Scope {
             // A shadow would show through translucent glass, so only the opaque
             // surfaces, Matugen's and the notch, cast one.
             // It goes as the island holds its breath before the cut.
-            opacity: root.glassOpacity < 0.9 ? 0
-                : island.disconnectEffect.holding ? Math.max(0, 1 - island.disconnectEffect.clock / island.disconnectEffect.beats.x)
-                : card.opacity * card.opacity
+            opacity: root.glassOpacity < 0.9 && root.attached === 0 ? 0
+                : (root.glassOpacity < 0.9 ? root.attached : 1) * (island.disconnectEffect.holding ? Math.max(0, 1 - island.disconnectEffect.clock / island.disconnectEffect.beats.x)
+                : card.opacity * card.opacity)
             visible: opacity > 0.01
             scale: card.scale
             transformOrigin: Item.Top
@@ -2450,12 +2449,14 @@ Scope {
             radius: 23
             // The compositor blur cannot follow the flying shards, so the glass
             // turns nearly opaque while the cut plays.
-            // The notch is drawn by its own surface.
-            readonly property real ear: root.earFor(radius)
-            color: root.notch ? "transparent" : root.tideTheme
+            readonly property real ear: root.earFor(radius) * root.attached
+            readonly property real topRadius: radius * (1 - root.attached)
+            readonly property color surface: root.tideTheme
                 ? Qt.rgba(root.tidePanel.r, root.tidePanel.g, root.tidePanel.b,
                     root.disconnecting ? Math.max(0.92, root.glassOpacity) : root.glassOpacity)
                 : root.themeSurfaceLow
+            // The notch is drawn by its own surface.
+            color: root.notch ? "transparent" : surface
             Behavior on color { ColorAnimation { duration: 160 } }
             opacity: 0
             clip: !root.notch
@@ -2511,9 +2512,10 @@ Scope {
                 visible: root.notch
                 radius: card.radius
                 ear: card.ear
-                fill: root.notchColor
+                detach: root.detach
+                drop: card.y
+                fill: root.interpolateColor(card.surface, root.notchColor, root.attached)
                 stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
-                Behavior on fill { ColorAnimation { duration: 160 } }
                 Behavior on stroke { ColorAnimation { duration: 320 } }
             }
 
@@ -2521,7 +2523,7 @@ Scope {
             TrackBackdrop {
                 anchors.fill: parent
                 radius: parent.radius
-                opacity: root.mediaAvailable || root.tideTheme || root.notch ? 0 : 0.55
+                opacity: root.mediaAvailable || root.tideTheme ? 0 : 0.55 * (1 - root.attached)
                 visible: opacity > 0
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
@@ -2535,8 +2537,8 @@ Scope {
                 id: coverBackdrop
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root.mediaAvailable && !root.tideTheme && !root.notch
-                opacity: 1 - root.trackGradientProgress
+                visible: root.mediaAvailable && !root.tideTheme && root.attached < 1
+                opacity: (1 - root.trackGradientProgress) * (1 - root.attached)
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
                 primary: root.trackPrimary
@@ -2548,8 +2550,8 @@ Scope {
                 id: nextCoverBackdrop
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root.mediaAvailable && !root.tideTheme && !root.notch
-                opacity: root.trackGradientProgress
+                visible: root.mediaAvailable && !root.tideTheme && root.attached < 1
+                opacity: root.trackGradientProgress * (1 - root.attached)
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
                 primary: root.nextTrackPrimary
@@ -2564,7 +2566,8 @@ Scope {
                 anchors.margins: 1
                 radius: Math.max(0, parent.radius - 1)
                 antialiasing: true
-                visible: root.tideTheme && !root.notch
+                visible: root.tideTheme && root.attached < 1
+                opacity: 1 - root.attached
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
                     GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.015) }
@@ -2575,7 +2578,8 @@ Scope {
                 anchors.fill: parent
                 radius: parent.radius
                 antialiasing: true
-                visible: !root.tideTheme && !root.notch
+                visible: !root.tideTheme && root.attached < 1
+                opacity: 1 - root.attached
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.07) }
                     GradientStop { position: 0.42; color: "transparent" }
@@ -2621,7 +2625,6 @@ Scope {
                         CompactWorkspacesView { shell: root }
                         CompactClockView { shell: root }
                         CompactOsdView { shell: root }
-                        CompactNoticeView { id: noticeView; shell: root }
                         CompactDeviceView { id: deviceView; shell: root }
                         CompactMusicView { shell: root }
 
@@ -2689,7 +2692,7 @@ Scope {
                     width: card.width
                     height: card.height
                     radius: card.radius
-                    topLeftRadius: root.notch ? 0 : radius
+                    topLeftRadius: card.topRadius
                     topRightRadius: topLeftRadius
                     color: "white"
                     visible: false
@@ -2701,7 +2704,7 @@ Scope {
                 anchors.right: parent.right
                 width: 24
                 height: root.compactHeight
-                visible: root.dotRoom > 0 && !root.expanded && root.mode !== "notice"
+                visible: root.dotRoom > 0 && !root.expanded
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.openControlPage("privacy")
             }
@@ -2726,15 +2729,17 @@ Scope {
 
             // The edge, drawn above everything so it stays crisp: lit glass, or
             // a plain line when its colour has something to say. The notch has
-            // neither: it is one with the edge of the screen.
+            // neither until it comes off: it is one with the edge of the screen.
             GlassRim {
                 anchors.fill: parent
                 radius: card.radius
-                visible: !cardOutline.visible && !root.notch
+                visible: root.tideTheme && !cardOutline.visible && root.attached < 1
+                opacity: 1 - root.attached
             }
             Rectangle {
                 id: cardOutline
-                visible: !root.notch && (!root.tideTheme || root.specialOpen && !root.expanded)
+                visible: root.attached < 1 && (!root.tideTheme || !root.notch && root.specialOpen && !root.expanded)
+                opacity: 1 - root.attached
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"
@@ -2752,9 +2757,16 @@ Scope {
         DisconnectEffect {
             id: katanaCut
             target: card
-            reach: root.notch ? Math.ceil(Math.max(card.ear, 8)) + 2 : 4
+            reach: root.notch ? Math.ceil(Math.max(root.compactEar, 12)) + 2 : 4
             accent: root.themePrimary
             onReleased: root.finishDisconnect()
         }
+    }
+
+    NoticeWindow {
+        id: notices
+        shell: root
+        host: island
+        islandCard: card
     }
 }

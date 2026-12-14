@@ -29,6 +29,12 @@ Item {
             showAsked()
         }
     }
+    // A notice pressed with the calendar already open. Later: opening a panel
+    // goes back to its first page.
+    Connections {
+        target: calendar.shell
+        function onCalendarEventChanged() { if (calendar.shell.calendarEvent && calendar.visible) Qt.callLater(calendar.showAsked) }
+    }
     // From its notice: the event, on its day.
     function showAsked() {
         const event = shell.calendarEvent

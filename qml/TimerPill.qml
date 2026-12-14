@@ -31,7 +31,6 @@ Item {
     }
 
     visible: width > 0 && opacity > 0
-    readonly property real radius: shell.notch ? Math.min(shell.compactRadius, height * 0.4) : height / 2
 
     HoverHandler {
         onHoveredChanged: {
@@ -49,29 +48,11 @@ Item {
         onTriggered: pill.open = pill.wanted
     }
 
-    // Only the opaque surface casts a shadow, as with the card.
-    SoftShadow {
-        anchors.fill: parent
-        visible: pill.shell.glassOpacity >= 0.9
-        radius: surface.radius
-    }
+    BubbleSurface { shell: pill.shell }
 
-    NotchSurface {
-        visible: pill.shell.notch
-        radius: pill.radius
-        ear: pill.shell.earFor(pill.radius)
-        fill: pill.shell.notchColor
-    }
-
-    Rectangle {
-        id: surface
+    Item {
         anchors.fill: parent
-        radius: pill.radius
-        antialiasing: true
         clip: true
-        color: pill.shell.notch ? "transparent" : pill.shell.tideTheme
-            ? Qt.rgba(pill.shell.tidePanel.r, pill.shell.tidePanel.g, pill.shell.tidePanel.b, pill.shell.glassOpacity)
-            : pill.shell.themeSurfaceLow
 
         // As on the card: left opens its panel (the control centre, where the
         // timer lives), as does right, middle plays or pauses, the wheel is the
@@ -93,20 +74,6 @@ Item {
             onWheel: wheel => {
                 if (wheel.angleDelta.y !== 0)
                     pill.shell.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
-            }
-        }
-
-        // The card's sheen.
-        Rectangle {
-            visible: !pill.shell.notch
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: Math.max(0, parent.radius - 1)
-            antialiasing: true
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: pill.shell.tideTheme ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(pill.shell.themeOnSurface.r, pill.shell.themeOnSurface.g, pill.shell.themeOnSurface.b, 0.07) }
-                GradientStop { position: 0.45; color: pill.shell.tideTheme ? Qt.rgba(1, 1, 1, 0.015) : "transparent" }
-                GradientStop { position: 1.0; color: pill.shell.tideTheme ? Qt.rgba(0, 0, 0, 0.05) : "transparent" }
             }
         }
 
@@ -165,21 +132,6 @@ Item {
                     }
                 }
             }
-        }
-
-        GlassRim {
-            anchors.fill: parent
-            radius: surface.radius
-            visible: pill.shell.tideTheme && !pill.shell.notch
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: surface.radius
-            visible: !pill.shell.tideTheme && !pill.shell.notch
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Qt.rgba(pill.shell.themeOnSurface.r, pill.shell.themeOnSurface.g, pill.shell.themeOnSurface.b, 0.09)
         }
     }
 }

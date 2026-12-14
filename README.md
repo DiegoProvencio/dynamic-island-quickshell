@@ -1,6 +1,6 @@
 # Dynamic Island for Hyprland
 
-Your music, your earbuds, your notices and your quick settings in one pill at the top of the screen, which grows when you need it. Built with [Quickshell](https://quickshell.org).
+Your music, your earbuds and your quick settings in one pill at the top of the screen, which grows when you need it, with your notices beside it. Built with [Quickshell](https://quickshell.org).
 
 **English** · [Español](README.es.md)
 

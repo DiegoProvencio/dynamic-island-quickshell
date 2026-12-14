@@ -7,6 +7,9 @@
 // (names, the clock), heading (panel titles, counters), display (big clock).
 var text = { caption: 11, label: 12, body: 13, title: 16, heading: 20, display: 28 }
 
+// From the top edge to a panel that came off it (see EarbudIsland.detach).
+var afloat = 8
+
 // Corner radii of tiles, of expanded cards and of the cover in a pill.
 var radius = { tile: 20, panel: 32, cover: 7 }
 

@@ -43,7 +43,7 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 
 | Other | |
 |---|---|
-| `notice "Title" "Text"` | Show a notice of your own |
+| `notice "Title" "Text"` | Show a notice of your own, to the right of the island |
 | `toggleCaffeine` | Keep the computer awake |
 | `toggleBarMode`, `toggleIdleClock` | Until the next start ([options](configuration.md)) |
 | `previewConnect`, `previewDisconnect` | Play the earbuds' arrival and the katana without touching them |
