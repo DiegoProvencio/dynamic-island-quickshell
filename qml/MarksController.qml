@@ -8,7 +8,9 @@ import "logic.js" as Logic
 Scope {
     id: marks
 
-    // { calendars: [name], days: { "YYYY-MM-DD": name in Tokens.tone } }
+    // The colours a day can take (see Logic.markColors).
+    property var colors: []
+    // { calendars: [name], days: { "YYYY-MM-DD": "#rrggbb" } }
     property var chosen: Logic.parseMarks("")
     readonly property var calendars: chosen.calendars
     readonly property var days: chosen.days
@@ -20,7 +22,7 @@ Scope {
     // The next colour, and after the last one, none.
     function turnDay(key) {
         const next = Object.assign({}, days)
-        next[key] = Logic.nextMark(days[key])
+        next[key] = Logic.nextMark(days[key], colors)
         if (next[key] === "")
             delete next[key]
         save({ calendars: calendars, days: next })

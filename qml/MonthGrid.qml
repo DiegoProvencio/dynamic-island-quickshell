@@ -82,7 +82,7 @@ Item {
                 width: 32; height: 30; radius: 9
                 antialiasing: true
                 visible: cell.special
-                color: cell.tone !== "" ? sheet.shell.toneFor(Tokens.tone[cell.tone]) : sheet.tints[cell.named] ?? sheet.shell.themeOnSurface
+                color: cell.tone !== "" ? sheet.shell.calendarTint(cell.tone) : sheet.tints[cell.named] ?? sheet.shell.themeOnSurface
                 opacity: cell.inMonth ? 0.36 : 0.14
             }
             Rectangle {

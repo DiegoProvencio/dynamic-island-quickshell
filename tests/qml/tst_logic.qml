@@ -696,13 +696,20 @@ TestCase {
         same(Logic.parseMarks(""), { calendars: [], days: {} })
         same(Logic.parseMarks("[1]"), { calendars: [], days: {} })
         same(Logic.parseMarks('{"calendars": "x", "days": 3}'), { calendars: [], days: {} })
-        same(Logic.parseMarks('{"calendars": ["Exams", "", 4], "days": {"2026-12-21": "green", "2026-12-22": "red", "x": "blue"}}'),
-            { calendars: ["Exams", ""], days: { "2026-12-21": "green" } })
-        const turns = [undefined]
-        for (let turn = 0; turn < 5; ++turn)
-            turns.push(Logic.nextMark(turns[turn]))
-        same(turns.slice(1), ["blue", "green", "orange", "indigo", ""])
-        compare(Logic.nextMark(""), "blue")
+        same(Logic.parseMarks('{"calendars": ["A", "", 4], "days": {"2026-12-21": "#16A765", "2026-12-22": "red", "x": "#16a765"}}'),
+            { calendars: ["A", ""], days: { "2026-12-21": "#16A765" } })
+    }
+
+    function test_mark_colors() {
+        const spare = ["#000001", "#000002"]
+        same(Logic.markColors([], spare), spare)
+        const colors = Logic.markColors([{ color: "#111111" }, { color: "#222222" }, { color: "#111111" }], spare)
+        same(colors, ["#111111", "#222222"])
+        compare(Logic.nextMark(undefined, colors), "#111111")
+        compare(Logic.nextMark("#111111", colors), "#222222")
+        compare(Logic.nextMark("#222222", colors), "")
+        // Of a calendar that is no longer there: from the start.
+        compare(Logic.nextMark("#333333", colors), "#111111")
     }
 
     function test_day_coverage() {

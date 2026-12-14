@@ -247,7 +247,10 @@ Scope {
     // `shell.agenda`.
     readonly property CalendarController agenda: googleCalendar
     readonly property MarksController marks: calendarMarks
-    MarksController { id: calendarMarks }
+    MarksController {
+        id: calendarMarks
+        colors: Logic.markColors(googleCalendar.calendars, [Tokens.tone.blue, Tokens.tone.green, Tokens.tone.orange, Tokens.tone.indigo])
+    }
     CalendarController {
         id: googleCalendar
         tr: root.tr

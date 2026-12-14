@@ -753,20 +753,25 @@ function dayMarks(index, key, calendars) {
     return colors.slice(0, 3)
 }
 
-// What stands out in the calendar, from its file (see MarksController). The
-// colours of the days are names in Tokens.tone; red is today's.
-const markTones = ["blue", "green", "orange", "indigo"]
+// What stands out in the calendar, from its file (see MarksController).
 function parseMarks(text) {
     let read = null
     try { read = JSON.parse(text) } catch (error) {}
     const days = {}
     for (const key in read?.days ?? {})
-        if (/^\d{4}-\d\d-\d\d$/.test(key) && markTones.includes(read.days[key]))
+        if (/^\d{4}-\d\d-\d\d$/.test(key) && /^#[0-9a-f]{6}$/i.test(read.days[key]))
             days[key] = read.days[key]
     return { calendars: Array.isArray(read?.calendars) ? read.calendars.filter(name => typeof name === "string") : [], days: days }
 }
-function nextMark(tone) {
-    return markTones[markTones.indexOf(tone ?? "") + 1] ?? ""
+// The colours a day can take: those of the user's own calendars, each once, or
+// `spare` without any. Few, as they come one after another.
+function markColors(calendars, spare) {
+    const own = [...new Set(calendars.map(calendar => calendar.color))]
+    return (own.length > 0 ? own : spare).slice(0, 6)
+}
+// The one after `color`, the first for none, and "" after the last.
+function nextMark(color, colors) {
+    return colors[colors.indexOf(color) + 1] ?? ""
 }
 
 // What is known of a day: "full", "partial" (some calendar could not be read)
