@@ -179,11 +179,13 @@ Scope {
             return ""
         if (battery.state === UPowerDeviceState.FullyCharged)
             return tr("Fully charged")
-        const left = Logic.formatDuration(charging ? battery.timeToFull : battery.timeToEmpty)
-        if (left === "")
+        if (batteryTime === "")
             return charging ? tr("Plugged in") : tr("On battery")
-        return charging ? tr("Full in %1", left) : tr("%1 left", left)
+        return charging ? tr("Full in %1", batteryTime) : tr("%1 left", batteryTime)
     }
+    // Until it is full or empty; "" when unknown.
+    readonly property string batteryTime: !hasBattery || battery.state === UPowerDeviceState.FullyCharged ? ""
+        : Logic.formatDuration(charging ? battery.timeToFull : battery.timeToEmpty)
 
     readonly property int powerProfile: PowerProfiles.profile
     readonly property bool hasPerformance: PowerProfiles.hasPerformanceProfile

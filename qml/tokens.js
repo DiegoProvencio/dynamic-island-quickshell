@@ -24,8 +24,9 @@ var pill = { art: 11, text: 18, gap: 9, cover: 24, dots: 10 }
 
 // Header of the control centre: two tiles as wide as those below, seen only
 // under the pointer. From the edge of a tile to its text, and the middle of the
-// time and of the date from the top.
-var header = { height: 56, inset: 12, title: 20, note: 43 }
+// time and of the date from the top. The cover has its middle over the round
+// buttons of the tiles.
+var header = { height: 56, inset: 12, title: 20, note: 43, cover: { x: 10, size: 40, corner: 12 } }
 
 // The timer's pill: the gap to the island (and to its own buttons), its ring,
 // and the margins at its start, at its end and after its buttons.

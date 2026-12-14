@@ -63,6 +63,14 @@ Item {
             height: Tokens.header.height
 
             readonly property real column: (width - 10) / 2
+            // Room for a note with its arrow. One that is too long is said in
+            // fewer words: it must not reach what is next to it.
+            readonly property real dateRoom: column - 2 * Tokens.header.inset - 15
+            readonly property real chargeRoom: cover.visible
+                ? column - Tokens.header.inset - 15 - cover.offset - cover.width - 10 : dateRoom
+            readonly property string longDate: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM"))
+            TextMetrics { id: dateSize; font: dateText.font; text: header.longDate }
+            TextMetrics { id: chargeSize; font: dateText.font; text: center.system.batteryDetail }
 
             LinkPlate {
                 shell: center.shell
@@ -90,7 +98,12 @@ Item {
                     anchors.verticalCenter: parent.top
                     anchors.verticalCenterOffset: Tokens.header.note
                     spacing: 3
-                    NoteText { shell: center.shell; text: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM")) }
+                    NoteText {
+                        id: dateText
+                        shell: center.shell
+                        text: dateSize.advanceWidth <= header.dateRoom ? header.longDate
+                            : center.shell.formatDate(center.shell.now, center.shell.tr("ddd, d MMMM"))
+                    }
                     IslandIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "chevronRight"
@@ -134,7 +147,11 @@ Item {
                     anchors.verticalCenter: parent.top
                     anchors.verticalCenterOffset: Tokens.header.note
                     spacing: 3
-                    NoteText { shell: center.shell; text: center.system.batteryDetail }
+                    NoteText {
+                        shell: center.shell
+                        text: chargeSize.advanceWidth <= header.chargeRoom || center.system.batteryTime === ""
+                            ? center.system.batteryDetail : center.system.batteryTime
+                    }
                     IslandIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "chevronRight"
@@ -143,6 +160,17 @@ Item {
                     }
                 }
             }
+        }
+
+        // What sounds, over the tile of the charge as the round button of the
+        // tile below, and in line with it. It opens the player.
+        CoverButton {
+            id: cover
+            readonly property real offset: Tokens.header.cover.x
+            shell: center.shell
+            visible: center.shell.mediaAvailable
+            x: center.system.hasBattery ? header.x + header.width - header.column + offset : header.x + header.width - width
+            y: header.y + (header.height - height) / 2
         }
 
         Column {
@@ -249,7 +277,7 @@ Item {
                 LevelSlider {
                     shell: center.shell
                     anchors.left: parent.left
-                    anchors.right: player.visible ? player.left : output.left
+                    anchors.right: output.left
                     anchors.rightMargin: 8
                     label: center.shell.tr("Volume")
                     value: center.system.volume
@@ -258,24 +286,20 @@ Item {
                     onMoved: (target) => center.system.setVolume(target)
                     onIconClicked: center.system.toggleMute()
                 }
-                // What sounds, and where: both next to its volume.
-                TileButton {
-                    id: player
-                    shell: center.shell
-                    visible: center.shell.mediaAvailable
-                    anchors.right: output.left
-                    anchors.rightMargin: 8
-                    icon: "music"
-                    label: center.shell.tr("Open the player")
-                    onClicked: center.shell.openPanel("player")
-                }
-                TileButton {
+                Rectangle {
                     id: output
-                    shell: center.shell
                     anchors.right: parent.right
-                    icon: center.shell.sinkIcon(center.system.sink)
-                    label: center.shell.tr("Choose the sound output")
-                    onClicked: center.shell.controlPage = "audio"
+                    width: 40; height: 40; radius: 20
+                    antialiasing: true
+                    color: Qt.rgba(center.shell.themeOnSurface.r, center.shell.themeOnSurface.g, center.shell.themeOnSurface.b, 0.09)
+                    IslandButton {
+                        anchors.fill: parent
+                        icon: center.shell.sinkIcon(center.system.sink)
+                        iconSize: 19
+                        label: center.shell.tr("Choose the sound output")
+                        foreground: center.shell.themeOnSurface
+                        onClicked: center.shell.controlPage = "audio"
+                    }
                 }
             }
             LevelSlider {

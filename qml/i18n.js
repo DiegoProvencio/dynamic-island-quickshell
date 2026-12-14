@@ -99,6 +99,7 @@ var es = {
     "Brightness": "Brillo",
     "Timer · min": "Temporizador · min",
     "dddd, d MMMM": "dddd, d 'de' MMMM",
+    "ddd, d MMMM": "ddd, d 'de' MMMM",
     "Agenda": "Agenda",
     "Event": "Evento",
     "Back to the agenda": "Volver a la agenda",

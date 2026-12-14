@@ -965,7 +965,11 @@ Scope {
                 music: musicPillCover ? { x: Tokens.pill.art, y: compactHeight / 2, size: musicCoverSize, corner: Tokens.radius.cover } : null,
                 player: { x: Tokens.space.panel + 56 * (1 - playerCoverScale), y: Tokens.space.panel + 56,
                     size: 112 * playerCoverScale, corner: 18 * playerCoverScale },
-                lyrics: { x: Tokens.space.panel, y: 38, size: 40, corner: 10 }
+                lyrics: { x: Tokens.space.panel, y: 38, size: 40, corner: 10 },
+                // Over the second column of the control centre.
+                control: controlPage === "" && mediaAvailable ? {
+                    x: systemState.hasBattery ? width / 2 + 5 + Tokens.header.cover.x : width - Tokens.space.panel - Tokens.header.cover.size,
+                    y: Tokens.space.panel + Tokens.header.height / 2, size: Tokens.header.cover.size, corner: Tokens.header.cover.corner } : null
             },
             clock: {
                 clock: { x: clockPillX, y: compactHeight / 2, size: Tokens.text.title },
