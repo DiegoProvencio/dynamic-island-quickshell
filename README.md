@@ -11,11 +11,11 @@ Your music, your earbuds and your quick settings in one pill at the top of the s
 - **Music.** Cover, title and synced lyrics in the pill; controls, spectrum and the whole lyrics when you open it. Any MPRIS player works.
 - **Earbuds.** A card as they connect, the charge of each one, and a katana that cuts the island in two when they leave.
 - **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer. The active countdown is a ring beside the island that empties as the time goes: point at it to see the time, click to pause it, or scroll to choose how many minutes to add.
-- **Calendar.** A month at a glance, with pages that turn.
+- **Calendar.** A month at a glance, with pages that turn. Connect [Google Calendar](docs/google-calendar.md) to see your agenda beside it, and choose the calendars and days that stand out.
 - **On-screen display.** Volume, brightness, charger and workspace, without a second program.
 - **Workspaces.** It can live in the middle of your bar and show them, and open into an overview with each screen in small.
 - **Privacy.** An orange dot while something listens to the microphone, a violet one while something records the screen. Click them to see which apps listen, and to mute the microphone.
-- **Next event.** With Google Calendar connected, a notice ten minutes before, with a button to join its video call.
+- **Next event.** With Google Calendar connected, a notice when the event's own notification is due, with a button to join its video call.
 - **Manners.** It leaves while a window fills the screen, and rests at 0 % CPU when nothing happens.
 
 <p align="center">

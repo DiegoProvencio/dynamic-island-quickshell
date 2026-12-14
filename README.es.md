@@ -10,11 +10,12 @@ Tu música, tus auriculares y tus ajustes rápidos en una píldora en lo alto de
 
 - **Música.** Portada, título y letra sincronizada en la píldora; controles, espectro y la letra entera al abrirla. Funciona con cualquier reproductor MPRIS.
 - **Auriculares.** Una tarjeta al conectarse, la carga de cada uno y una katana que parte la isla en dos cuando se van.
-- **Centro de control.** Wi-Fi, Bluetooth, salida de sonido, energía, volumen, brillo, luz nocturna, no molestar y un temporizador. La cuenta activa es un icono junto a la isla: pasa el puntero para ver el tiempo, pulsa para pausarla o gira la rueda para elegir cuántos minutos añadir.
-- **Calendario.** El mes de un vistazo, con páginas que se pasan.
+- **Centro de control.** Wi-Fi, Bluetooth, salida de sonido, energía, volumen, brillo, luz nocturna, no molestar y un temporizador. La cuenta activa es un anillo junto a la isla que se vacía con el tiempo: pasa el puntero para ver el tiempo, pulsa para pausarla o gira la rueda para elegir cuántos minutos añadir.
+- **Calendario.** El mes de un vistazo, con páginas que se pasan. Conecta [Google Calendar](docs/google-calendar.es.md) para ver tu agenda al lado y elige qué calendarios y días destacan.
 - **Indicadores.** Volumen, brillo, cargador y espacio de trabajo, sin otro programa.
-- **Espacios de trabajo.** Puede vivir en el centro de tu barra y mostrarlos.
-- **Privacidad.** Un punto naranja si algo escucha por el micrófono y uno violeta si algo graba la pantalla.
+- **Espacios de trabajo.** Puede vivir en el centro de tu barra y mostrarlos, y abrirse en una vista general con cada pantalla en pequeño.
+- **Privacidad.** Un punto naranja si algo escucha por el micrófono y uno violeta si algo graba la pantalla. Púlsalos para ver qué aplicaciones escuchan y silenciar el micrófono.
+- **Próximo evento.** Con Google Calendar conectado, un aviso a la hora de la notificación del evento, con un botón para unirse a su videollamada.
 - **Educada.** Se aparta cuando una ventana llena la pantalla, y en reposo gasta un 0 % de CPU.
 
 <p align="center">
