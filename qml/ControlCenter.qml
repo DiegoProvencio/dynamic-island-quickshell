@@ -58,55 +58,55 @@ Item {
         Item {
             id: header
             x: Tokens.space.panel
-            y: 18
+            y: Tokens.space.panel
             width: parent.width - 2 * x
-            height: 52
+            height: Tokens.header.height
+
+            readonly property real column: (width - 10) / 2
 
             LinkPlate {
                 shell: center.shell
-                anchors.left: parent.left
-                anchors.leftMargin: -8
-                y: -3
-                width: Math.max(clock.width, date.width) + 16
-                height: parent.height + 6
+                width: header.column
+                height: parent.height
+                radius: Tokens.radius.tile
                 label: center.shell.tr("Open the calendar")
                 onClicked: center.shell.openPanel("calendar")
-            }
-            Text {
-                id: clock
-                textFormat: Text.PlainText
-                anchors.verticalCenter: parent.top
-                anchors.verticalCenterOffset: 17
-                visible: !center.shell.clockFlying
-                text: center.shell.formatClock(center.shell.now)
-                color: center.shell.themeOnSurface
-                font.family: center.shell.uiFont
-                font.pixelSize: Tokens.text.display
-                font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
-            }
-            Row {
-                id: date
-                anchors.bottom: parent.bottom
-                spacing: 3
-                NoteText { shell: center.shell; text: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM")) }
-                IslandIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "chevronRight"
-                    size: 12
-                    color: center.shell.themeOnSurfaceVariant
+
+                Text {
+                    textFormat: Text.PlainText
+                    x: Tokens.header.inset
+                    anchors.verticalCenter: parent.top
+                    anchors.verticalCenterOffset: Tokens.header.title
+                    visible: !center.shell.clockFlying
+                    text: center.shell.formatClock(center.shell.now)
+                    color: center.shell.themeOnSurface
+                    font.family: center.shell.uiFont
+                    font.pixelSize: Tokens.text.display
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                }
+                Row {
+                    x: Tokens.header.inset
+                    anchors.verticalCenter: parent.top
+                    anchors.verticalCenterOffset: Tokens.header.note
+                    spacing: 3
+                    NoteText { shell: center.shell; text: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM")) }
+                    IslandIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "chevronRight"
+                        size: 12
+                        color: center.shell.themeOnSurfaceVariant
+                    }
                 }
             }
 
             LinkPlate {
                 shell: center.shell
-                id: battery
                 visible: center.system.hasBattery
                 anchors.right: parent.right
-                anchors.rightMargin: -8
-                y: -3
-                width: Math.max(charge.width, detail.width) + 16
-                height: parent.height + 6
+                width: header.column
+                height: parent.height
+                radius: Tokens.radius.tile
                 label: center.shell.tr("Battery and power")
                 onClicked: center.shell.controlPage = "power"
 
@@ -114,8 +114,9 @@ Item {
                     id: charge
                     shell: center.shell
                     anchors.right: parent.right
-                    anchors.rightMargin: 8
-                    y: 12
+                    anchors.rightMargin: Tokens.header.inset
+                    anchors.verticalCenter: parent.top
+                    anchors.verticalCenterOffset: Tokens.header.title
                     level: center.system.batteryLevel
                 }
                 IslandIcon {
@@ -128,11 +129,10 @@ Item {
                     color: center.shell.toneFor(Tokens.tone.green)
                 }
                 Row {
-                    id: detail
                     anchors.right: parent.right
-                    anchors.rightMargin: 8
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 3
+                    anchors.rightMargin: Tokens.header.inset
+                    anchors.verticalCenter: parent.top
+                    anchors.verticalCenterOffset: Tokens.header.note
                     spacing: 3
                     NoteText { shell: center.shell; text: center.system.batteryDetail }
                     IslandIcon {
@@ -142,19 +142,6 @@ Item {
                         color: center.shell.themeOnSurfaceVariant
                     }
                 }
-            }
-            IslandButton {
-                visible: center.shell.mediaAvailable
-                anchors.right: battery.visible ? battery.left : parent.right
-                anchors.rightMargin: 4
-                // In line with the charge beside it.
-                y: battery.y + charge.y + (charge.height - height) / 2
-                width: 36; height: 36
-                icon: "music"
-                iconSize: 19
-                label: center.shell.tr("Open the player")
-                foreground: center.shell.themeOnSurface
-                onClicked: center.shell.openPanel("player")
             }
         }
 
@@ -262,7 +249,7 @@ Item {
                 LevelSlider {
                     shell: center.shell
                     anchors.left: parent.left
-                    anchors.right: output.left
+                    anchors.right: player.visible ? player.left : output.left
                     anchors.rightMargin: 8
                     label: center.shell.tr("Volume")
                     value: center.system.volume
@@ -271,20 +258,24 @@ Item {
                     onMoved: (target) => center.system.setVolume(target)
                     onIconClicked: center.system.toggleMute()
                 }
-                Rectangle {
+                // What sounds, and where: both next to its volume.
+                TileButton {
+                    id: player
+                    shell: center.shell
+                    visible: center.shell.mediaAvailable
+                    anchors.right: output.left
+                    anchors.rightMargin: 8
+                    icon: "music"
+                    label: center.shell.tr("Open the player")
+                    onClicked: center.shell.openPanel("player")
+                }
+                TileButton {
                     id: output
+                    shell: center.shell
                     anchors.right: parent.right
-                    width: 40; height: 40; radius: 20
-                    antialiasing: true
-                    color: Qt.rgba(center.shell.themeOnSurface.r, center.shell.themeOnSurface.g, center.shell.themeOnSurface.b, 0.09)
-                    IslandButton {
-                        anchors.fill: parent
-                        icon: center.shell.sinkIcon(center.system.sink)
-                        iconSize: 19
-                        label: center.shell.tr("Choose the sound output")
-                        foreground: center.shell.themeOnSurface
-                        onClicked: center.shell.controlPage = "audio"
-                    }
+                    icon: center.shell.sinkIcon(center.system.sink)
+                    label: center.shell.tr("Choose the sound output")
+                    onClicked: center.shell.controlPage = "audio"
                 }
             }
             LevelSlider {

@@ -16,6 +16,8 @@ ShaderEffect {
     property real drop: 0
     readonly property real edge: Math.max(0, drop) + 10 * Math.max(0, detach)
     property color fill: "black"
+    // At the bottom, when it is not the same all over.
+    property color base: fill
     property color stroke: "transparent"
     property real line: 1.5
 

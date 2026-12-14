@@ -3,8 +3,9 @@
 // The silhouette of the notch: a body that hangs from the top edge of the
 // screen, joined to that edge by a concave curve at each side. As it comes off
 // (`detach`) its top corners round, the curves shrink and what still holds it
-// narrows towards the middle until it lets go. Filled, with a line along its
-// outline when it has a colour. See qml/NotchSurface.qml.
+// narrows towards the middle until it lets go. Filled from `fill`, at the top,
+// to `base`, with a line along its outline when it has a colour. See
+// qml/NotchSurface.qml.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -19,6 +20,7 @@ layout(std140, binding = 0) uniform buf {
     float overhang;     // how far it is drawn above the body
     float line;         // width of the line
     vec4 fill;          // Qt sends colours premultiplied
+    vec4 base;
     vec4 stroke;
     vec2 area;
     vec2 body;          // size of the body
@@ -45,5 +47,9 @@ void main() {
     float pixel = max(fwidth(p.y), 0.001);
     float inside = clamp(0.5 - d / pixel, 0.0, 1.0);
     float lined = clamp((d + line) / pixel + 0.5, 0.0, 1.0);
-    fragColor = mix(fill, stroke + fill * (1.0 - stroke.a), lined) * inside * qt_Opacity;
+    vec4 matter = mix(fill, base, smoothstep(0.0, 1.0, clamp(p.y / body.y, 0.0, 1.0)));
+    // A grain of noise keeps the long gradient from banding.
+    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    matter += step(0.001, distance(fill, base)) * vec4(0.0, 0.0, 0.0, grain / 255.0);
+    fragColor = mix(matter, stroke + matter * (1.0 - stroke.a), lined) * inside * qt_Opacity;
 }

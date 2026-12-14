@@ -461,7 +461,7 @@ Scope {
     // "power". Set when it opens, so a page does not slide back as it closes.
     property string controlPage: ""
     // As tall as its main page, and as what the page on screen holds.
-    readonly property real controlHeight: backlightDevice !== "" ? 394 : 340
+    readonly property real controlHeight: backlightDevice !== "" ? 400 : 346
     // 0 until the page open says its own: the panel waits as it is instead of
     // starting towards the height of the last one.
     property real controlPageHeight: 0
@@ -963,7 +963,7 @@ Scope {
             },
             clock: {
                 clock: { x: clockPillX, y: compactHeight / 2, size: Tokens.text.title },
-                control: controlPage === "" ? { x: Tokens.space.panel, y: 35, size: Tokens.text.display } : null
+                control: controlPage === "" ? { x: Tokens.space.panel + Tokens.header.inset, y: Tokens.space.panel + Tokens.header.title, size: Tokens.text.display } : null
             },
             title: {
                 music: showingLyricLine ? null : { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom },
@@ -980,7 +980,7 @@ Scope {
             },
             name: {
                 device: { x: deviceView.textX, y: compactHeight / 2, size: Tokens.text.body, width: deviceView.labelWidth + 2 },
-                details: { x: Tokens.space.panel, y: 30, size: Tokens.text.title, width: width - 2 * Tokens.space.panel - 140 }
+                details: { x: Tokens.space.panel + Tokens.header.inset, y: 30, size: Tokens.text.title, width: width - 2 * Tokens.space.panel - 160 }
             },
             budLeft: budSlots("left"),
             budRight: budSlots("right")
@@ -2455,6 +2455,9 @@ Scope {
                 ? Qt.rgba(root.tidePanel.r, root.tidePanel.g, root.tidePanel.b,
                     root.disconnecting ? Math.max(0.92, root.glassOpacity) : root.glassOpacity)
                 : root.themeSurfaceLow
+            // Open, the notch keeps its colour at the top and clears into
+            // glass further down: it does not turn into another thing.
+            readonly property color smoke: root.tideTheme ? Qt.rgba(0, 0, 0, root.glassOpacity) : surface
             // The notch is drawn by its own surface.
             color: root.notch ? "transparent" : surface
             Behavior on color { ColorAnimation { duration: 160 } }
@@ -2514,7 +2517,8 @@ Scope {
                 ear: card.ear
                 detach: root.detach
                 drop: card.y
-                fill: root.interpolateColor(card.surface, root.notchColor, root.attached)
+                fill: root.notchColor
+                base: root.interpolateColor(card.smoke, root.notchColor, root.attached)
                 stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
                 Behavior on stroke { ColorAnimation { duration: 320 } }
             }
@@ -2566,8 +2570,7 @@ Scope {
                 anchors.margins: 1
                 radius: Math.max(0, parent.radius - 1)
                 antialiasing: true
-                visible: root.tideTheme && root.attached < 1
-                opacity: 1 - root.attached
+                visible: root.tideTheme && !root.notch
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.10) }
                     GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.015) }

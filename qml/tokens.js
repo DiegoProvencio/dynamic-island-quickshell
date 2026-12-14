@@ -22,6 +22,11 @@ var space = { panel: 20, row: 14 }
 // and what the privacy dots take.
 var pill = { art: 11, text: 18, gap: 9, cover: 24, dots: 10 }
 
+// Header of the control centre: two tiles as wide as those below, seen only
+// under the pointer. From the edge of a tile to its text, and the middle of the
+// time and of the date from the top.
+var header = { height: 56, inset: 12, title: 20, note: 43 }
+
 // The timer's pill: the gap to the island (and to its own buttons), its ring,
 // and the margins at its start, at its end and after its buttons.
 var bubble = { gap: 8, ring: 20, start: 11, end: 14, buttonsEnd: 6 }
