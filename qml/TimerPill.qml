@@ -4,7 +4,9 @@ import "tokens.js" as Tokens
 // The countdown, in a pill of its own to the left of the compact island. It
 // has no logic: the time is the TimerController's, and its place and width
 // come from the one spring that moves the card (`timerSlot` in EarbudIsland).
-// When the pointer comes to it, it widens and its buttons join in.
+// When the pointer comes to it, it widens: a dial of minutes to add and a
+// button to cancel it join the time, that pauses it when pressed. Of a notch
+// it is one more stretch: its surface goes on beneath the island's.
 Item {
     id: pill
 
@@ -13,8 +15,18 @@ Item {
     // Whether it has a place now: not with a panel open, nor in full screen.
     readonly property bool wanted: shell.timerActive && !shell.expanded && !shell.fullscreenApp
     // The width it asks for, snapped like the card's.
-    readonly property real fullWidth: shell.snap(open ? Tokens.bubble.start + readout.width + Tokens.bubble.gap + buttons.width + Tokens.bubble.buttonsEnd
-        : Tokens.bubble.start + readout.width + Tokens.bubble.end)
+    readonly property real fullWidth: shell.snap(open ? openWidth : closedWidth)
+    readonly property real closedWidth: Tokens.bubble.start + readout.width + Tokens.bubble.end
+    readonly property real openWidth: timeOpen + readout.width + Tokens.bubble.gap + 4 + cancel.width + Tokens.bubble.buttonsEnd
+    // It widens to both sides of the time, that so stays under the pointer:
+    // the dial at its left, and at its right what cancels it.
+    readonly property real timeOpen: Tokens.bubble.buttonsEnd + dial.width + Tokens.bubble.gap
+    readonly property real widened: Math.max(0, Math.min(1, (width - closedWidth) / (openWidth - closedWidth)))
+
+    // What a press on the time takes: all the pill while there is nothing else.
+    function onTime(x) {
+        return !open || x >= readout.x - Tokens.bubble.gap / 2 && x <= readout.x + readout.width + Tokens.bubble.gap
+    }
 
     // It opens only for a pointer that comes to it once it is in place: one
     // that was already there had just pressed something else, and its next
@@ -48,31 +60,46 @@ Item {
         onTriggered: pill.open = pill.wanted
     }
 
-    BubbleSurface { shell: pill.shell }
+    BubbleSurface {
+        shell: pill.shell
+        under: pill.shell.timerJoin * pill.shell.compactHeight
+        shade: 1 - pill.shell.timerJoin
+    }
 
     Item {
         anchors.fill: parent
         clip: true
 
-        // As on the card: left opens its panel (the control centre, where the
-        // timer lives), as does right, middle plays or pauses, the wheel is the
-        // volume. Without hover effects the first click widens it.
+        // Left on the time pauses it and starts it again; a double click does
+        // it once. Right opens its panel (the control centre, where the timer
+        // lives), middle plays or pauses the music, the wheel is the volume, or
+        // turns the dial once that is out. Without hover effects the first
+        // click widens it.
         MouseArea {
+            id: area
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-            cursorShape: Qt.PointingHandCursor
+            hoverEnabled: true
+            cursorShape: offers ? Qt.PointingHandCursor : Qt.ArrowCursor
+            readonly property bool offers: containsMouse && pill.onTime(mouseX)
+            property double pressedAt: 0
             onClicked: mouse => {
-                if (mouse.button === Qt.RightButton)
+                if (mouse.button === Qt.RightButton) {
                     pill.shell.secondaryAction()
-                else if (mouse.button === Qt.MiddleButton)
+                } else if (mouse.button === Qt.MiddleButton) {
                     pill.shell.togglePlayback()
-                else if (pill.shell.config.hoverEffects === false && !pill.open)
-                    pill.open = pill.wanted
-                else if (pill.wanted)
-                    pill.shell.openPanel("control")
+                } else if (pill.wanted && Date.now() - pressedAt > 400) {
+                    pressedAt = Date.now()
+                    if (pill.shell.config.hoverEffects === false && !pill.open)
+                        pill.open = true
+                    else if (pill.onTime(mouse.x))
+                        pill.shell.toggleTimer()
+                }
             }
             onWheel: wheel => {
-                if (wheel.angleDelta.y !== 0)
+                if (pill.open)
+                    dial.roll(wheel.angleDelta.y)
+                else if (wheel.angleDelta.y !== 0)
                     pill.shell.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
             }
         }
@@ -82,43 +109,61 @@ Item {
             // Gone before the pill is too narrow for it.
             opacity: Math.max(0, Math.min(1, 2 * (pill.width - Tokens.bubble.start) / Tokens.bubble.ring - 1))
 
+            // Round the ring, as far from it at every side.
+            Rectangle {
+                x: readout.x - (height - Tokens.bubble.ring) / 2
+                width: readout.x + readout.width + Tokens.bubble.gap - x
+                height: 26
+                radius: height / 2
+                antialiasing: true
+                anchors.verticalCenter: parent.verticalCenter
+                color: pill.shell.themeOnSurface
+                opacity: !area.offers ? 0 : area.pressed ? 0.2 : 0.11
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+
+                Accessible.role: Accessible.Button
+                Accessible.name: pill.shell.timerPaused ? pill.shell.tr("Resume the timer") : pill.shell.tr("Pause the timer")
+                Accessible.onPressAction: pill.shell.toggleTimer()
+            }
             TimerReadout {
                 id: readout
                 shell: pill.shell
+                offers: area.offers
                 size: Tokens.bubble.ring
-                room: pill.width - Tokens.bubble.start
-                x: Tokens.bubble.start
+                room: pill.width - x
+                x: Tokens.bubble.start + (pill.timeOpen - Tokens.bubble.start) * pill.widened
                 anchors.verticalCenter: parent.verticalCenter
             }
-            Row {
-                id: buttons
+            // Where the island begins, when they are one.
+            Rectangle {
                 anchors.right: parent.right
-                anchors.rightMargin: Tokens.bubble.buttonsEnd
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
+                width: 1
+                height: Tokens.text.title
+                visible: opacity > 0
+                opacity: 0.16 * pill.shell.timerJoin
+                color: pill.shell.themeOnSurface
+            }
+            Item {
+                anchors.fill: parent
                 enabled: pill.open
                 opacity: pill.open ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
 
-                Chip {
+                StepDial {
+                    id: dial
                     shell: pill.shell
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 38; height: 26
-                    text: "+5"
-                    label: pill.shell.tr("Add five minutes")
-                    onClicked: pill.shell.extendTimer(300)
+                    // Before the time, wherever that is on its way.
+                    x: readout.x - Tokens.bubble.gap - width
+                    onPicked: minutes => pill.shell.extendTimer(60 * minutes)
                 }
                 IslandButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 30; height: 30
-                    icon: pill.shell.timerPaused ? "play" : "pause"
-                    iconSize: 17
-                    label: pill.shell.timerPaused ? pill.shell.tr("Resume the timer") : pill.shell.tr("Pause the timer")
-                    foreground: pill.shell.themeOnSurface
-                    onClicked: pill.shell.toggleTimer()
-                }
-                IslandButton {
+                    id: cancel
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.bubble.buttonsEnd
                     anchors.verticalCenter: parent.verticalCenter
                     width: 30; height: 30
                     icon: "close"

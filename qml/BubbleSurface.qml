@@ -2,19 +2,25 @@ import QtQuick
 
 // What the small pills beside the island are made of, the same as the island:
 // glass, the wallpaper's surface, or a notch of their own. Goes behind their
-// content and fills its parent.
+// content and fills its parent, or goes on (`under`) beneath the island.
 Item {
     id: bubble
 
     required property var shell
     readonly property real radius: shell.notch ? Math.min(shell.compactRadius, height * 0.4) : height / 2
 
+    property real under: 0
+    // Less of it when the island's own shadow is also this one's.
+    property real shade: 1
+
     anchors.fill: parent
+    anchors.rightMargin: -under
 
     // Glass would let its shadow through.
     SoftShadow {
         anchors.fill: parent
-        visible: bubble.shell.notch || bubble.shell.glassOpacity >= 0.9
+        visible: opacity > 0 && (bubble.shell.notch || bubble.shell.glassOpacity >= 0.9)
+        opacity: bubble.shade
         radius: bubble.radius
     }
     NotchSurface {

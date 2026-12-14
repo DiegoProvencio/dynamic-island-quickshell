@@ -59,7 +59,7 @@ Scope {
 
     // Adds time to the countdown, running or paused.
     function extend(seconds) {
-        if (!timerActive)
+        if (!timerActive || timerSeconds + seconds > 86400)
             return
         timerState.total += seconds
         if (timerPaused)

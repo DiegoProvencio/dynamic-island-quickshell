@@ -134,7 +134,7 @@ var es = {
     "Google Calendar account": "Cuenta de Google Calendar",
 
     // ── Music, calendar, timer and notices ──────────────────────────────────
-    "Add five minutes": "Añadir cinco minutos",
+    "Add %1 min": "Añadir %1 min",
     "Resume the timer": "Reanudar el temporizador",
     "Pause the timer": "Pausar el temporizador",
     "Cancel the timer": "Cancelar el temporizador",

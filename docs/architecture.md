@@ -1,6 +1,6 @@
 # How it is built
 
-One window, one card, many views. The notices have a small window of their own beside it (`NoticeWindow.qml`), on screen only while there is one, so they never wait for a panel nor make the island's bigger. A running timer has a pill of its own to the left of the card (`TimerPill.qml`), the two centred as a set: `timerSlot`, its width plus the gap, moves with the card's spring. It leaves while a panel is open. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
+One window, one card, many views. The notices have a small window of their own beside it (`NoticeWindow.qml`), on screen only while there is one, so they never wait for a panel nor make the island's bigger. A running timer has a pill of its own to the left of the card (`TimerPill.qml`), the two centred as a set: `timerSlot`, its width plus the gap, moves with the card's spring. It leaves while a panel is open. With the notch there is no gap: the timer's surface goes on beneath the card's and the two are one notch (`timerJoin`), that part only for the cut when the earbuds go. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
 
 ## The map
 

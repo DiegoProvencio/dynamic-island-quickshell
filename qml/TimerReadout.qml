@@ -8,6 +8,10 @@ Item {
 
     required property var shell
     property real size: 22
+    // The pointer is on it and a press would pause it, or start it again: the
+    // ring says which.
+    property bool offers: false
+    readonly property real dim: shell.timerPaused && !offers ? 0.6 : 1
     // Width it can be seen in: the digits wait until they fit.
     property real room: width
 
@@ -33,12 +37,12 @@ Item {
         LevelRing {
             id: ring
             anchors.verticalCenter: parent.verticalCenter
-            opacity: readout.shell.timerPaused ? 0.6 : 1
+            opacity: readout.dim
             Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
             IslandIcon {
                 anchors.centerIn: parent
-                visible: readout.shell.timerPaused
-                name: "pause"
+                visible: readout.shell.timerPaused || readout.offers
+                name: readout.offers && readout.shell.timerPaused ? "play" : "pause"
                 size: 11
                 color: readout.shell.toneFor(Tokens.tone.orange)
             }
@@ -52,7 +56,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: readout.shell.formatTime(readout.shell.timerSeconds)
             opacity: ink * Math.max(0, Math.min(1, 1 - (readout.width - readout.room) / 8))
-            property real ink: readout.shell.timerPaused ? 0.6 : 1
+            property real ink: readout.dim
             Behavior on ink { NumberAnimation { duration: Tokens.time.base } }
             color: readout.shell.toneFor(Tokens.tone.orange)
             font.family: readout.shell.uiFont

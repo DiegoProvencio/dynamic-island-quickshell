@@ -294,8 +294,14 @@ Scope {
     readonly property real seedWidth: notch ? 90 : 46
     readonly property real seedHeight: notch ? compactHeight : 46
     readonly property real seedRadius: notch ? compactRadius : 23
-    // Between the timer's pill and the card: the curves of two notches touch.
-    readonly property real timerGap: notch ? 2 * compactEar : Tokens.bubble.gap
+    // Between the timer's pill and the card: a notch holds both.
+    readonly property real timerGap: notch ? 0 : Tokens.bubble.gap
+    // 1 while they are one notch. They part for the cut, that is not for the
+    // timer, and meet again once the island has grown back.
+    property real timerJoin: notch && !disconnecting && !reviving && revivalWidth === 0 ? 1 : 0
+    // What the notch's shadow and outline take at its left for the timer.
+    readonly property real timerReach: notch ? Math.max(0, timerSlot) * timerJoin : 0
+    Behavior on timerJoin { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
     // And between the card, as it is now, and a notice.
     readonly property real noticeGap: notch ? compactEar + Math.max(card.ear, Tokens.bubble.gap * (1 - attached)) : Tokens.bubble.gap
 
@@ -1827,6 +1833,9 @@ Scope {
         function toggleBarMode() {
             settings.setOverride("barMode", !root.barMode)
         }
+        function toggleShape() {
+            settings.setOverride("shape", root.notch ? "pill" : "notch")
+        }
         function swipeStart() { root.startSwipe() }
         function swipeTo(offset: int) { root.moveSwipeTo(offset) }
         function swipeFinish(offset: int) { root.finishSwipe(offset) }
@@ -2307,11 +2316,13 @@ Scope {
             radius: card.radius
             topLeftRadius: card.topRadius
             topRightRadius: topLeftRadius
+            bottomLeftRadius: root.notch && root.timerSlot > 0 ? 0 : card.radius
             Region {
                 item: timerPill
                 radius: root.compactRadius
                 topLeftRadius: root.notch ? 0 : radius
                 topRightRadius: topLeftRadius
+                bottomRightRadius: topLeftRadius
             }
         }
         // Normal: below Waybar's reserved space. Bar mode: on top of the bar.
@@ -2411,18 +2422,27 @@ Scope {
             id: timerPill
             shell: root
             readonly property var span: Logic.timerPillSpan(card.x, card.width, root.revivalWidth, root.timerSlot, root.timerGap, root.compactHeight)
-            x: span.x
+            // On its own, with room for the curves of both.
+            x: span.x - (root.notch ? 2 * root.compactEar * (1 - root.timerJoin) : 0)
             width: span.width
-            height: Math.min(root.compactHeight, width)
+            // In a notch it comes out from behind the island.
+            height: root.notch ? root.compactHeight : Math.min(root.compactHeight, width)
+            transform: Scale {
+                origin.x: card.x + card.width / 2 - timerPill.x
+                xScale: root.notch ? 1 + (card.scale - 1) * root.timerJoin : 1
+                yScale: xScale
+            }
             // Level with the pills: a panel grows downwards. From the edge, if
             // they are notches.
             y: root.notch ? Math.min(0, card.y) : card.y + (Math.min(card.height, root.compactHeight) - height) / 2
             // It comes and goes with the island, but the cut is not for it.
-            opacity: root.disconnecting || root.reviving || revival.running ? 1 : card.opacity
+            // A panel comes off the edge without it.
+            opacity: root.disconnecting || root.reviving || revival.running ? 1 : card.opacity * (root.notch ? root.attached * root.attached : 1)
         }
 
         Item {
             id: cardShadow
+            z: root.notch ? -1 : 0   // the timer is one with the card
             x: card.x
             y: card.y
             width: card.width
@@ -2437,7 +2457,7 @@ Scope {
             scale: card.scale
             transformOrigin: Item.Top
 
-            SoftShadow { anchors.fill: parent; radius: card.radius }
+            SoftShadow { anchors.fill: parent; anchors.leftMargin: -root.timerReach; radius: card.radius }
         }
 
         Rectangle {
@@ -2519,8 +2539,23 @@ Scope {
                 drop: card.y
                 fill: root.notchColor
                 base: root.interpolateColor(card.smoke, root.notchColor, root.attached)
-                stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
-                Behavior on stroke { ColorAnimation { duration: 320 } }
+            }
+            // The line of an open special workspace, around the timer too.
+            Item {
+                x: -root.timerReach
+                width: parent.width + root.timerReach
+                height: parent.height
+                visible: root.notch && outline.stroke.a > 0
+                NotchSurface {
+                    id: outline
+                    radius: card.radius
+                    ear: card.ear
+                    detach: root.detach
+                    drop: card.y
+                    fill: "transparent"
+                    stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
+                    Behavior on stroke { ColorAnimation { duration: 320 } }
+                }
             }
 
             // Theme-tinted surface used while no media is available.

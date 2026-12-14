@@ -10,7 +10,7 @@ Tu música, tus auriculares y tus ajustes rápidos en una píldora en lo alto de
 
 - **Música.** Portada, título y letra sincronizada en la píldora; controles, espectro y la letra entera al abrirla. Funciona con cualquier reproductor MPRIS.
 - **Auriculares.** Una tarjeta al conectarse, la carga de cada uno y una katana que parte la isla en dos cuando se van.
-- **Centro de control.** Wi-Fi, Bluetooth, salida de sonido, energía, volumen, brillo, luz nocturna, no molestar y un temporizador. La cuenta activa también tiene su propia píldora junto a la isla.
+- **Centro de control.** Wi-Fi, Bluetooth, salida de sonido, energía, volumen, brillo, luz nocturna, no molestar y un temporizador. La cuenta activa se ve junto a la isla: pulsa el tiempo para pausarla o gira la rueda para elegir cuántos minutos añadir.
 - **Calendario.** El mes de un vistazo, con páginas que se pasan.
 - **Indicadores.** Volumen, brillo, cargador y espacio de trabajo, sin otro programa.
 - **Espacios de trabajo.** Puede vivir en el centro de tu barra y mostrarlos.

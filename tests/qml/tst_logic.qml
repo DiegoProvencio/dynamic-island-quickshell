@@ -33,6 +33,16 @@ TestCase {
         compare(Logic.shortPlace(undefined), "")
     }
 
+    function test_dial() {
+        compare(Logic.wrap(-1, 10), 9)
+        compare(Logic.wrap(20, 10), 0)
+        compare(Logic.dialOffset(3, 3, 10), 0)
+        compare(Logic.dialOffset(0, 9, 10), 1)
+        compare(Logic.dialOffset(9, 0, 10), -1)
+        compare(Logic.dialOffset(9, -1.5, 10), 0.5)
+        compare(Logic.dialOffset(4, 23.5, 10), 0.5)
+    }
+
     function test_calendar_notice_offline() {
         const tr = text => text
         const account = { state: "offline", configured: true }

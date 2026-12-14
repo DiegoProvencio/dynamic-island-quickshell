@@ -27,7 +27,7 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 
 | Timer | |
 |---|---|
-| `startTimer 25` | Minutes |
+| `startTimer 25` | Minutes. A click on the countdown beside the island pauses it and starts it again; with the pointer on it, a wheel chooses how many to add, from 1 to 60, and a click adds them |
 | `toggleTimer`, `cancelTimer` | Pause or resume, and cancel |
 
 | Workspaces | |
@@ -45,7 +45,7 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 |---|---|
 | `notice "Title" "Text"` | Show a notice of your own, to the right of the island |
 | `toggleCaffeine` | Keep the computer awake |
-| `toggleBarMode`, `toggleIdleClock` | Until the next start ([options](configuration.md)) |
+| `toggleShape`, `toggleBarMode`, `toggleIdleClock` | Until the next start ([options](configuration.md)) |
 | `previewConnect`, `previewDisconnect` | Play the earbuds' arrival and the katana without touching them |
 
 `swipeStart`, `swipeTo`, `swipeFinish`, `swipeCancel` and `viewSwipe` are for [touchpad gestures](hyprland.md#touchpad-gestures), and `clickOutside` is the island's own.

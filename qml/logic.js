@@ -13,6 +13,16 @@ function timerPillSpan(cardX, cardWidth, heldWidth, slot, gap, height) {
     return { x: edge - room, width: room - gap * Math.min(1, room / (height + gap)) }
 }
 
+// `index` brought into 0 … count - 1, going round both ways.
+function wrap(index, count) { return ((index % count) + count) % count }
+
+// How many steps `index` is from the front of a dial of `count` at `turn`, the
+// short way round.
+function dialOffset(index, turn, count) {
+    const offset = wrap(index - turn, count)
+    return offset > count / 2 ? offset - count : offset
+}
+
 // A place in a short line: what comes before its address ("Dentist, 5 High
 // Street" → "Dentist").
 function shortPlace(place) { return String(place || "").split(",")[0].trim() }

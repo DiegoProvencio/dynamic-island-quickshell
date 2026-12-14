@@ -348,12 +348,10 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
-                Chip {
+                StepDial {
                     shell: center.shell
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "+5 min"
-                    label: center.shell.tr("Add five minutes")
-                    onClicked: center.shell.extendTimer(300)
+                    onPicked: minutes => center.shell.extendTimer(60 * minutes)
                 }
                 IslandButton {
                     icon: center.shell.timerPaused ? "play" : "pause"
