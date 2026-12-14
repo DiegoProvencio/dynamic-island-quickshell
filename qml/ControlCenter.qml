@@ -67,7 +67,7 @@ Item {
             // fewer words: it must not reach what is next to it.
             readonly property real dateRoom: column - 2 * Tokens.header.inset - 15
             readonly property real chargeRoom: cover.visible
-                ? column - Tokens.header.inset - 15 - cover.offset - cover.width - 10 : dateRoom
+                ? column - Tokens.header.inset - 15 - cover.offset - cover.width - Tokens.header.inset - 4 : dateRoom
             readonly property string longDate: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM"))
             TextMetrics { id: dateSize; font: dateText.font; text: header.longDate }
             TextMetrics { id: chargeSize; font: dateText.font; text: center.system.batteryDetail }
@@ -117,7 +117,9 @@ Item {
                 shell: center.shell
                 visible: center.system.hasBattery
                 anchors.right: parent.right
-                width: header.column
+                // No wider than what it says.
+                width: Math.min(header.column, 2 * Tokens.header.inset
+                    + Math.max(chargeNote.width, charge.width + (center.system.charging ? 17 : 0)))
                 height: parent.height
                 radius: Tokens.radius.tile
                 label: center.shell.tr("Battery and power")
@@ -142,6 +144,7 @@ Item {
                     color: center.shell.toneFor(Tokens.tone.green)
                 }
                 Row {
+                    id: chargeNote
                     anchors.right: parent.right
                     anchors.rightMargin: Tokens.header.inset
                     anchors.verticalCenter: parent.top
@@ -162,8 +165,8 @@ Item {
             }
         }
 
-        // What sounds, over the tile of the charge as the round button of the
-        // tile below, and in line with it. It opens the player.
+        // What sounds, beside the charge and in line with the round button of
+        // the tile below. It opens the player.
         CoverButton {
             id: cover
             readonly property real offset: Tokens.header.cover.x

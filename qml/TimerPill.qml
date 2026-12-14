@@ -1,11 +1,11 @@
 import QtQuick
 import "tokens.js" as Tokens
 
-// The countdown, in a pill of its own to the left of the compact island. It
-// has no logic: the time is the TimerController's, and its place and width
+// The countdown, in a pill of its own to the left of the compact island: a ring
+// with the minutes left. It has no logic: the time is the TimerController's, and its place and width
 // come from the one spring that moves the card (`timerSlot` in EarbudIsland).
-// When the pointer comes to it, it widens: a dial of minutes to add and a
-// button to cancel it join the time, that pauses it when pressed. Of a notch
+// When the pointer comes to it, it widens: the whole time, that pauses it when
+// pressed, a dial of minutes to add and a button to cancel it. Of a notch
 // it is one more stretch: its surface goes on beneath the island's.
 Item {
     id: pill
@@ -16,16 +16,17 @@ Item {
     readonly property bool wanted: shell.timerActive && !shell.expanded && !shell.fullscreenApp
     // The width it asks for, snapped like the card's.
     readonly property real fullWidth: shell.snap(open ? openWidth : closedWidth)
-    readonly property real closedWidth: Tokens.bubble.start + readout.width + Tokens.bubble.end
+    readonly property real closedWidth: 2 * Tokens.bubble.side + Tokens.bubble.ring
     readonly property real openWidth: timeOpen + readout.width + Tokens.bubble.gap + 4 + cancel.width + Tokens.bubble.buttonsEnd
     // It widens to both sides of the time, that so stays under the pointer:
     // the dial at its left, and at its right what cancels it.
     readonly property real timeOpen: Tokens.bubble.buttonsEnd + dial.width + Tokens.bubble.gap
     readonly property real widened: Math.max(0, Math.min(1, (width - closedWidth) / (openWidth - closedWidth)))
 
-    // What a press on the time takes: all the pill while there is nothing else.
+    // What a press on the time takes: all the pill while there is nothing else
+    // in its place.
     function onTime(x) {
-        return !open || x >= readout.x - Tokens.bubble.gap / 2 && x <= readout.x + readout.width + Tokens.bubble.gap
+        return !open || widened < 0.95 || x >= readout.x - Tokens.bubble.gap / 2 && x <= readout.x + readout.width + Tokens.bubble.gap
     }
 
     // It opens only for a pointer that comes to it once it is in place: one
@@ -107,7 +108,7 @@ Item {
         Item {
             anchors.fill: parent
             // Gone before the pill is too narrow for it.
-            opacity: Math.max(0, Math.min(1, 2 * (pill.width - Tokens.bubble.start) / Tokens.bubble.ring - 1))
+            opacity: Math.max(0, Math.min(1, 2 * (pill.width - Tokens.bubble.side) / Tokens.bubble.ring - 1))
 
             // Round the ring, as far from it at every side.
             Rectangle {
@@ -118,7 +119,7 @@ Item {
                 antialiasing: true
                 anchors.verticalCenter: parent.verticalCenter
                 color: pill.shell.themeOnSurface
-                opacity: !area.offers ? 0 : area.pressed ? 0.2 : 0.11
+                opacity: !area.offers || !pill.open ? 0 : area.pressed ? 0.2 : 0.11
                 visible: opacity > 0
                 Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
 
@@ -132,7 +133,8 @@ Item {
                 offers: area.offers
                 size: Tokens.bubble.ring
                 room: pill.width - x
-                x: Tokens.bubble.start + (pill.timeOpen - Tokens.bubble.start) * pill.widened
+                alone: Math.max(0, 1 - 3 * pill.widened)
+                x: Tokens.bubble.side + (pill.timeOpen - Tokens.bubble.side) * pill.widened
                 anchors.verticalCenter: parent.verticalCenter
             }
             // Where the island begins, when they are one.
@@ -166,6 +168,10 @@ Item {
                     anchors.rightMargin: Tokens.bubble.buttonsEnd
                     anchors.verticalCenter: parent.verticalCenter
                     width: 30; height: 30
+                    // It goes over the time as the pill widens: until it is past
+                    // it, neither seen nor in the way of the pointer.
+                    enabled: opacity > 0.9
+                    opacity: Math.max(0, Math.min(1, (x - readout.x - readout.width) / Tokens.bubble.gap))
                     icon: "close"
                     iconSize: 16
                     label: pill.shell.tr("Cancel the timer")

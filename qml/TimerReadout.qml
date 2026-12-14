@@ -2,7 +2,8 @@ import QtQuick
 import "tokens.js" as Tokens
 
 // The countdown's ring and the time left, in the pill and the control centre.
-// `size` is the ring's diameter; the text follows it.
+// `size` is the ring's diameter; the text follows it. Where only the ring fits
+// (`alone`), it has the minutes left inside, or the seconds of the last one.
 Item {
     id: readout
 
@@ -15,7 +16,9 @@ Item {
     // Width it can be seen in: the digits wait until they fit.
     property real room: width
 
-    width: row.width * row.scale
+    property real alone: 0
+
+    width: row.width
     height: size
 
     // The last ten seconds beat.
@@ -30,9 +33,7 @@ Item {
     Row {
         id: row
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 10
-        scale: readout.size / 22
-        transformOrigin: Item.Left
+        spacing: Math.round(readout.size * 0.4)
 
         LevelRing {
             id: ring
@@ -43,11 +44,24 @@ Item {
                 anchors.centerIn: parent
                 visible: readout.shell.timerPaused || readout.offers
                 name: readout.offers && readout.shell.timerPaused ? "play" : "pause"
-                size: 11
+                size: readout.size / 2
                 color: readout.shell.toneFor(Tokens.tone.orange)
             }
-            width: 22; height: 22
-            thickness: 3
+            Text {
+                readonly property int shown: readout.seconds < 60 ? readout.seconds : Math.ceil(readout.seconds / 60)
+                anchors.centerIn: parent
+                visible: opacity > 0
+                opacity: readout.shell.timerPaused || readout.offers ? 0 : readout.alone
+                textFormat: Text.PlainText
+                text: shown
+                color: readout.shell.toneFor(Tokens.tone.orange)
+                font.family: readout.shell.uiFont
+                font.pixelSize: readout.size * (shown > 99 ? 0.34 : 0.44)
+                font.weight: Font.Bold
+                font.features: { "tnum": 1 }
+            }
+            width: readout.size; height: readout.size
+            thickness: readout.size * 0.125
             value: readout.shell.timerFraction
             color: readout.shell.toneFor(Tokens.tone.orange)
         }
@@ -60,7 +74,7 @@ Item {
             Behavior on ink { NumberAnimation { duration: Tokens.time.base } }
             color: readout.shell.toneFor(Tokens.tone.orange)
             font.family: readout.shell.uiFont
-            font.pixelSize: Tokens.text.title
+            font.pixelSize: Math.round(Tokens.text.title * Math.min(1.2, readout.size / 24))
             font.weight: Font.DemiBold
             font.features: { "tnum": 1 }
         }

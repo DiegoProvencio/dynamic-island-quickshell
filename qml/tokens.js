@@ -29,12 +29,12 @@ var pill = { art: 11, text: 18, gap: 9, cover: 24, dots: 10 }
 var header = { height: 56, inset: 12, title: 20, note: 43, cover: { x: 10, size: 40, corner: 12 } }
 
 // The timer's pill: the gap to the island (and to its own buttons), its ring,
-// and the margins at its start, at its end and after its buttons.
-var bubble = { gap: 8, ring: 20, start: 11, end: 14, buttonsEnd: 6 }
+// and the margins at each side of the ring alone and after its buttons.
+var bubble = { gap: 8, ring: 24, side: 8, buttonsEnd: 6 }
 
-// Minutes its dial offers to add, and its measures: the wheel from the start,
-// the number after it and the widest one.
-var dial = { steps: [1, 2, 3, 5, 10, 15, 20, 30, 45, 60], height: 28, start: 9, gap: 5, digits: 27, end: 8 }
+// Minutes its dial offers to add, and its measures: the margin at each side,
+// what is between its parts and the widest number.
+var dial = { steps: [1, 2, 3, 5, 10, 15, 20, 30, 45, 60], height: 28, side: 9, gap: 3, digits: 18 }
 
 // The earbuds in their panel: each one and their case, to scale, and where the
 // case stands, from the top.
