@@ -4,8 +4,8 @@ import QtQuick
 import "tokens.js" as Tokens
 import "logic.js" as Logic
 
-// The Google account behind the agenda: its calendars, when they were last
-// brought up to date, and leaving it.
+// The Google account behind the agenda: its calendars, which of them stand
+// out, when they were last brought up to date, and leaving it.
 Item {
     id: account
 
@@ -19,14 +19,16 @@ Item {
         anchors.top: parent.top
         anchors.bottom: foot.top
         anchors.bottomMargin: 8
-        width: parent.width
+        // The plate of a row starts before its text.
+        x: -8
+        width: parent.width + 8
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        spacing: 6
         model: account.agenda.calendars.length
         delegate: CalendarName {
             required property int index
             width: ListView.view.width
+            pickable: true
             shell: account.shell
             calendar: account.agenda.calendars[index] ?? null
             tint: account.tints[calendar?.color] ?? account.shell.themeOnSurface
@@ -38,6 +40,14 @@ Item {
         anchors.bottomMargin: Tokens.space.panel
         width: parent.width
         spacing: 10
+        NoteText {
+            shell: account.shell
+            width: parent.width
+            visible: account.agenda.calendars.length > 0
+            font.pixelSize: Tokens.text.caption
+            wrapMode: Text.Wrap
+            text: account.shell.tr("Click a calendar to highlight its days. Right-click a day to give it a colour.")
+        }
         NoteText {
             shell: account.shell
             width: parent.width

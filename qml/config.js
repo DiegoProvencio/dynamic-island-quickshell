@@ -23,7 +23,6 @@ var defaults = {
     timerSound: true,
     eventNotice: 10,
     eventNotices: "reminders",
-    highlightCalendars: [],
     overviewPreviews: true,
     nightTemperature: 4500,
     barScale: 1.15,
@@ -95,8 +94,6 @@ function sanitize(raw) {
     }
     result.eventNotices = oneOf(["reminders", "all", "never"], source.eventNotices,
         source.eventNotice === 0 ? "never" : defaults.eventNotices)
-    result.highlightCalendars = (Array.isArray(source.highlightCalendars) ? source.highlightCalendars : [])
-        .filter(name => typeof name === "string" && name.trim() !== "").map(name => name.trim()).slice(0, 10)
     result.shape = oneOf(shapes, source.shape, defaults.shape)
     result.theme = oneOf(themes, source.theme, defaults.theme)
     result.language = oneOf(languages, source.language, defaults.language)

@@ -246,6 +246,8 @@ Scope {
     // Google Calendar, for whoever set it up. The calendar reads it as
     // `shell.agenda`.
     readonly property CalendarController agenda: googleCalendar
+    readonly property MarksController marks: calendarMarks
+    MarksController { id: calendarMarks }
     CalendarController {
         id: googleCalendar
         tr: root.tr
@@ -253,7 +255,7 @@ Scope {
         open: root.mode === "calendar"
         noticeMinutes: root.config.eventNotice
         noticeMode: root.config.eventNotices
-        highlight: root.config.highlightCalendars
+        highlight: calendarMarks.calendars
         onEventNear: (event, minutes) => {
             const calendar = calendars.find(entry => entry.id === event.calendar)
             const place = Logic.shortPlace(event.place)

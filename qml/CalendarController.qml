@@ -24,9 +24,10 @@ Scope {
     // before when it is all of them; 0 for never.
     property string noticeMode: "reminders"
     property int noticeMinutes: 10
-    // The names of the calendars whose days stand out, and those of them there are.
+    // The names of the calendars whose days stand out (see MarksController), and
+    // those of them there are.
     property var highlight: []
-    readonly property var highlighted: Logic.calendarsNamed(calendars, highlight)
+    readonly property var highlighted: calendars.filter(calendar => highlight.includes(calendar.name))
     // What it has told of (Logic.calendarNotices).
     property var told: []
     property bool restored: false

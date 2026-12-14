@@ -29,7 +29,6 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 | `timerSound` | `true` | `true`, `false` | Sound when the timer ends |
 | `eventNotices` | `"reminders"` | `"reminders"`, `"all"`, `"never"` | Which events of Google Calendar to tell of: those with a notification, when it is due; all of them; or none |
 | `eventNotice` | `10` | 0 to 60 | With `"all"`, the minutes before each event; 0 for never |
-| `highlightCalendars` | `[]` | a list such as `["Exams"]` | Calendars of Google whose days and events stand out in their colour, by name |
 | `overviewPreviews` | `true` | `true`, `false` | The windows of each workspace in small in the overview |
 | `nightTemperature` | `4500` | 1000 to 20000 | Kelvin of the night light |
 

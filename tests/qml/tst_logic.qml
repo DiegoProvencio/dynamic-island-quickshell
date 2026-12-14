@@ -692,10 +692,17 @@ TestCase {
         compare(Logic.dayMarks(calendar.index, "2026-12-16", calendar.calendars), [])
     }
 
-    function test_calendars_named() {
-        const calendars = [{ id: "c0", name: "" }, { id: "c1", name: "Exámenes" }, { id: "c2", name: "Work" }]
-        same(Logic.calendarsNamed(calendars, ["exámenes", "gone"]).map(calendar => calendar.id), ["c1"])
-        same(Logic.calendarsNamed(calendars, []), [])
+    function test_marks() {
+        same(Logic.parseMarks(""), { calendars: [], days: {} })
+        same(Logic.parseMarks("[1]"), { calendars: [], days: {} })
+        same(Logic.parseMarks('{"calendars": "x", "days": 3}'), { calendars: [], days: {} })
+        same(Logic.parseMarks('{"calendars": ["Exams", "", 4], "days": {"2026-12-21": "green", "2026-12-22": "red", "x": "blue"}}'),
+            { calendars: ["Exams", ""], days: { "2026-12-21": "green" } })
+        const turns = [undefined]
+        for (let turn = 0; turn < 5; ++turn)
+            turns.push(Logic.nextMark(turns[turn]))
+        same(turns.slice(1), ["blue", "green", "orange", "indigo", ""])
+        compare(Logic.nextMark(""), "blue")
     }
 
     function test_day_coverage() {

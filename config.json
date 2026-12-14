@@ -31,7 +31,6 @@
     "timerSound": true,
     "eventNotice": 10,
     "eventNotices": "reminders",
-    "highlightCalendars": [],
     "overviewPreviews": true,
     "nightTemperature": 4500,
     "colorsCss": "",

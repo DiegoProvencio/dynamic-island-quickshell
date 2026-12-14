@@ -6,6 +6,8 @@ Se hace una sola vez, en unos cinco minutos. La isla solo **lee** tu calendario:
 
 Avisa de un evento, al lado de la isla, a la hora de sus notificaciones en Google Calendar; si no tiene ninguna, o solo correos, no avisa. Se cambia con `eventNotices` en la [configuración](configuration.md). La isla sincroniza cada pocas horas y al abrir el calendario, así que un evento recién creado puede que aún no lo conozca.
 
+En la página de la cuenta, pulsa un calendario para destacar sus días y eventos. Un clic derecho en cualquier día del mes le da un color propio; cada clic pasa al siguiente y, tras el último, se queda sin ninguno. Las dos cosas se guardan en `~/.local/state/island-shell/marks.json`.
+
 **Por qué hay pasos previos:** Google exige que cada programa tenga un permiso propio, una especie de carné. Como la isla no es de ninguna empresa, el carné lo creas tú, gratis y a tu nombre.
 
 ## 1. Crea el carné

@@ -49,6 +49,8 @@ var es = {
     "Listening": "Escuchando",
     "In %1 min": "En %1 min",
     "In %1": "En %1",
+    "Highlight %1": "Destacar %1",
+    "Click a calendar to highlight its days. Right-click a day to give it a colour.": "Pulsa un calendario para destacar sus días. Clic derecho en un día para darle un color.",
     "Now": "Ahora",
     "No sound outputs": "No hay salidas de sonido",
     "On mute": "En silencio",

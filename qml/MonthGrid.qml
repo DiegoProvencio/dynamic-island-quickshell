@@ -64,8 +64,11 @@ Item {
             readonly property bool today: day.toDateString() === sheet.today
             readonly property string key: Logic.dayKey(day)
             readonly property var marks: Logic.dayMarks(sheet.shell.agenda.index, key, sheet.shell.agenda.calendars)
-            // The colour of a calendar that stands out, on its days.
-            readonly property string special: Logic.dayMarks(sheet.shell.agenda.index, key, sheet.shell.agenda.highlighted)[0] ?? ""
+            // What makes it stand out: a colour of its own (see MarksController),
+            // or that of a calendar that does.
+            readonly property string tone: sheet.shell.marks.days[key] ?? ""
+            readonly property string named: Logic.dayMarks(sheet.shell.agenda.index, key, sheet.shell.agenda.highlighted)[0] ?? ""
+            readonly property bool special: tone !== "" || named !== ""
             x: (index % 7) * width
             y: sheet.headed + Math.floor(index / 7) * height
             width: sheet.width / 7
@@ -78,8 +81,8 @@ Item {
                 anchors.centerIn: parent
                 width: 32; height: 30; radius: 9
                 antialiasing: true
-                visible: cell.special !== ""
-                color: sheet.tints[cell.special] ?? sheet.shell.themeOnSurface
+                visible: cell.special
+                color: cell.tone !== "" ? sheet.shell.toneFor(Tokens.tone[cell.tone]) : sheet.tints[cell.named] ?? sheet.shell.themeOnSurface
                 opacity: cell.inMonth ? 0.36 : 0.14
             }
             Rectangle {
@@ -104,11 +107,11 @@ Item {
                 text: cell.day.getDate()
                 color: cell.today
                     ? (sheet.shell.tideTheme ? "white" : sheet.shell.themeSurfaceLow)
-                    : cell.inMonth && cell.special === "" && cell.day.getDay() % 6 === 0 ? sheet.shell.themeOnSurfaceVariant : sheet.shell.themeOnSurface
+                    : cell.inMonth && !cell.special && cell.day.getDay() % 6 === 0 ? sheet.shell.themeOnSurfaceVariant : sheet.shell.themeOnSurface
                 opacity: cell.inMonth || cell.today ? 1 : 0.28
                 font.family: sheet.shell.uiFont
                 font.pixelSize: Tokens.text.body
-                font.weight: cell.today || cell.special !== "" ? Font.Bold : Font.Medium
+                font.weight: cell.today || cell.special ? Font.Bold : Font.Medium
                 font.features: { "tnum": 1 }
             }
             Rectangle {
@@ -138,10 +141,16 @@ Item {
             MouseArea {
                 id: pointer
                 anchors.fill: parent
-                enabled: sheet.shell.agenda.configured
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
+                // Without Google a day has nothing to open, but takes a colour.
+                readonly property bool opens: sheet.shell.agenda.configured
+                acceptedButtons: opens ? Qt.LeftButton | Qt.RightButton : Qt.RightButton
+                hoverEnabled: opens
+                cursorShape: opens ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: event => {
+                    if (event.button === Qt.RightButton) {
+                        sheet.shell.marks.turnDay(cell.key)
+                        return
+                    }
                     sheet.picked(cell.key, cell.day.getFullYear() * 12 + cell.day.getMonth()
                         - (sheet.shell.now.getFullYear() * 12 + sheet.shell.now.getMonth()))
                 }
