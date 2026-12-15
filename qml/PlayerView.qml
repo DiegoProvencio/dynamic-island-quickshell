@@ -250,7 +250,10 @@ Item {
             anchors.right: center.left
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            width: 92
+            // Without lyrics it takes the room of their line, as far as the
+            // column of the track: alone at the right it belonged to nothing.
+            width: lyricStrip.usable ? 92 : column.width - 71
+            Behavior on width { NumberAnimation { duration: Tokens.time.page; easing.type: Easing.OutCubic } }
             label: player.shell.tr("Volume")
             glides: true
             value: player.shell.system.volumeMuted ? 0 : player.shell.system.volume
