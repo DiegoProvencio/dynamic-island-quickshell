@@ -98,7 +98,7 @@ var es = {
     "Off": "Desactivado",
     "No network": "Sin conexión",
     "Unavailable": "No disponible",
-    "Do not disturb": "No molestar",
+    "Focus": "No molestar",
     "Night light": "Luz nocturna",
     "Caffeine": "Cafeína",
     "Muted": "Silenciado",

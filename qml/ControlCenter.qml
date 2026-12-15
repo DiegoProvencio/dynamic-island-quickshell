@@ -189,7 +189,8 @@ Item {
                 id: toggles
                 transform: Rise { shell: center.shell; step: 2 }
                 width: parent.width
-                spacing: 10
+                // Five names need all the room there is.
+                spacing: count > 4 ? 6 : 10
                 // Those that this system cannot do leave their room to the rest.
                 readonly property int count: Math.max(1, children.filter(toggle => toggle.available).length)
                 readonly property real cell: (width - (count - 1) * spacing) / count
@@ -198,7 +199,7 @@ Item {
                     shell: center.shell
                     width: toggles.cell
                     icon: "moon"
-                    caption: center.shell.tr("Do not disturb")
+                    caption: center.shell.tr("Focus")
                     active: center.system.dndState === "on"
                     available: center.system.dndState !== "na"
                     accent: center.shell.toneFor(Tokens.tone.indigo)

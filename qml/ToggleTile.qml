@@ -50,13 +50,14 @@ Rectangle {
         textFormat: Text.PlainText
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 9
-        x: 4
-        width: parent.width - 8
+        x: 2
+        width: parent.width - 4
         horizontalAlignment: Text.AlignHCenter
         text: toggle.caption
         color: toggle.active ? toggle.ink : toggle.shell.themeOnSurfaceVariant
         font.family: toggle.shell.uiFont
-        font.pixelSize: Tokens.text.caption
+        // Five to a row, all of them a little smaller.
+        font.pixelSize: Tokens.text.caption - (toggle.width < 80 ? 1 : 0)
         font.weight: Font.Medium
         elide: Text.ElideRight
         Behavior on color { ColorAnimation { duration: Tokens.time.base } }
