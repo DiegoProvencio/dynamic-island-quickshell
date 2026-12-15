@@ -88,8 +88,38 @@ Scope {
     // Where each window is (Logic.workspaceWindows).
     property var workspaceWindows: ({})
 
+    // ── The wallpaper, for the overview ────────────────────────────────────
+    // "auto", "none" or a path (config.wallpaper).
+    property string wallpaperChoice: "none"
+    property url wallpaper: ""
+    // With the hour of its last change: the same path may be another picture.
+    function readWallpaper(text) {
+        const [, stamp, path] = text.match(/^(\d+) (\/.+)/) ?? []
+        wallpaper = path ? Logic.fileUrl(path) + "?" + stamp : ""
+    }
+    function findWallpaper() {
+        if (wallpaperChoice === "none")
+            wallpaper = ""
+        else
+            wallpaperProbe.running = true
+    }
+    onWallpaperChoiceChanged: findWallpaper()
+    onScreenNameChanged: findWallpaper()
+    Process {
+        id: wallpaperProbe
+        command: [Quickshell.shellDir + "/scripts/wallpaper.sh", controller.screenName, controller.wallpaperChoice]
+        stdout: StdioCollector { id: wallpaperOutput }
+        onExited: controller.readWallpaper(wallpaperOutput.text)
+    }
+
     onBarModeChanged: if (barMode && available) barProbe.running = true
-    onOverviewOpenChanged: if (overviewOpen && available) clientsProbe.running = true
+    onOverviewOpenChanged: {
+        if (!overviewOpen)
+            return
+        findWallpaper()
+        if (available)
+            clientsProbe.running = true
+    }
     Component.onCompleted: {
         if (!available)
             return

@@ -67,6 +67,8 @@ Rectangle {
             antialiasing: true
             color: option.selected ? option.accent : Qt.rgba(option.ink.r, option.ink.g, option.ink.b, 0.1)
             Behavior on color { ColorAnimation { duration: Tokens.time.base } }
+            scale: mouse.pressed ? 0.92 : mouse.containsMouse ? 1.05 : 1
+            Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
             IslandIcon {
                 anchors.centerIn: parent
                 name: option.icon

@@ -31,7 +31,7 @@ Item {
     // Dragged past an end it gives a little that way, less and less, and comes
     // back when it is let go.
     property real pull: 0
-    Behavior on pull { enabled: !mouse.pressed; SpringAnimation { spring: 4; damping: 0.36; epsilon: 0.05 } }
+    SpringAnimation { id: back; target: slider; property: "pull"; to: 0; spring: 4; damping: 0.36; epsilon: 0.05 }
     property real swell: mouse.pressed ? 1.04 : 1
     Behavior on swell { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
     transform: Scale {
@@ -111,6 +111,7 @@ Item {
 
         function update(x) {
             const past = x < 0 ? x : Math.max(0, x - slider.width)
+            back.stop()
             slider.pull = Math.sign(past) * Tokens.slider.stretch * (1 - Math.exp(-Math.abs(past) / 60))
             slider.dragValue = Math.max(0, Math.min(1, (x - slider.height / 2) / (slider.width - slider.height)))
             slider.moved(slider.dragValue)
@@ -131,9 +132,9 @@ Item {
             onIcon = false
             update(event.x)
         }
-        onCanceled: slider.pull = 0
+        onCanceled: back.start()
         onReleased: {
-            slider.pull = 0
+            back.start()
             if (onIcon)
                 slider.iconClicked()
             else
@@ -142,6 +143,7 @@ Item {
         onWheel: (wheel) => {
             if (wheel.angleDelta.y === 0)
                 return
+            landing.stop()
             const next = Math.max(0, Math.min(1, slider.value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05)))
             // Scrolling up never lowers a value above the range (volume over 100 %).
             if (wheel.angleDelta.y > 0 && next <= slider.value)

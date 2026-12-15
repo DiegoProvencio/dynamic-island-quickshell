@@ -150,6 +150,11 @@ function groupWorkspaceApps(text) {
     return apps
 }
 
+// The address of a file for an Image: its path may have spaces, accents or "#".
+function fileUrl(path) {
+    return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+}
+
 // Where each window is on its screen, for the overview: { workspace: [{ address,
 // appId, x, y, width, height }] } in fractions of the screen, the topmost
 // last. `clients` is `hyprctl clients -j`, whose sizes are the layout's, and

@@ -14,6 +14,16 @@ Item {
     readonly property string meet: Logic.calendarLink(event.meet)
     readonly property string link: Logic.calendarLink(event.link)
 
+    // Its parts come up one after the other as it opens (the clock is in ms).
+    property real clock: 0
+    readonly property int span: Tokens.time.enter + 4 * Tokens.agenda.entrance.stagger
+    function lift(part) {
+        const t = Math.max(0, Math.min(1, (clock - part * Tokens.agenda.entrance.stagger) / Tokens.time.enter))
+        return 1 - Math.pow(1 - t, 3)
+    }
+    Component.onCompleted: arrive.start()
+    NumberAnimation { id: arrive; target: detail; property: "clock"; from: 0; to: detail.span; duration: detail.span }
+
     function open(url) {
         Qt.openUrlExternally(url)
         shell.closePanel()
@@ -24,6 +34,8 @@ Item {
         spacing: 10
 
         Text {
+            opacity: detail.lift(0)
+            transform: Translate { y: (1 - detail.lift(0)) * Tokens.agenda.entrance.distance }
             textFormat: Text.PlainText
             width: parent.width
             text: detail.event.title || detail.shell.tr("Untitled")
@@ -38,6 +50,8 @@ Item {
         Column {
             width: parent.width
             spacing: 2
+            opacity: detail.lift(1)
+            transform: Translate { y: (1 - detail.lift(1)) * Tokens.agenda.entrance.distance }
             Text {
                 textFormat: Text.PlainText
                 width: parent.width
@@ -59,6 +73,8 @@ Item {
             shell: detail.shell
             width: parent.width
             visible: text !== ""
+            opacity: detail.lift(2)
+            transform: Translate { y: (1 - detail.lift(2)) * Tokens.agenda.entrance.distance }
             text: detail.event.place
             wrapMode: Text.Wrap
             maximumLineCount: 2
@@ -69,12 +85,16 @@ Item {
             width: parent.width
             calendar: detail.shell.agenda.calendars.find(calendar => calendar.id === detail.event.calendar) ?? null
             tint: detail.tint
+            opacity: detail.lift(3)
+            transform: Translate { y: (1 - detail.lift(3)) * Tokens.agenda.entrance.distance }
         }
     }
     Row {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Tokens.space.panel
         spacing: 8
+        opacity: detail.lift(4)
+        transform: Translate { y: (1 - detail.lift(4)) * Tokens.agenda.entrance.distance }
         Chip {
             shell: detail.shell
             visible: detail.meet !== ""

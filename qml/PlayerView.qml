@@ -252,6 +252,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 92
             label: player.shell.tr("Volume")
+            glides: true
             value: player.shell.system.volumeMuted ? 0 : player.shell.system.volume
             color: player.shell.themeOnSurface
             onMoved: (level) => player.shell.system.setVolume(level)

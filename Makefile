@@ -16,6 +16,7 @@ test: check
 	bash tests/test-gcal.sh
 	tests/test-player-position.sh
 	tests/test-quick-toggles.sh
+	tests/test-wallpaper.sh
 	tests/test-shaders.sh
 	tests/test-i18n.sh
 	tests/test-qml.sh

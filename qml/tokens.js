@@ -57,10 +57,15 @@ var overview = {
     gap: 8, margin: 18,
     entrance: { distance: 8, stagger: 25 },
     plain: { width: 84, height: 84, columns: 6, label: 20, x: 22, y: 22 },
-    preview: { width: 148, height: 112, columns: 3, label: 16, x: 18, y: 99, inset: 7, strip: 26 }
+    preview: { width: 176, height: 126, columns: 3, label: 16, x: 19, y: 112, inset: 7, strip: 28 }
 }
 // Connected calendar: fixed two-column panel and compact agenda rows.
-var agenda = { month: 252, gap: 24, pane: 244, event: 38, heading: 22, note: 30, apart: 5, bar: 3, notice: 38 }
+// `entrance`: how far the parts of an event come up as it opens and the wait
+// between one and the next, in milliseconds.
+var agenda = {
+    month: 252, gap: 24, pane: 244, event: 38, heading: 22, note: 30, apart: 5, bar: 3, notice: 38,
+    entrance: { distance: 6, stagger: 30 }
+}
 
 // `out` old content leaves, `handover` the new one waits before entering,
 // `enter` it fades in and `unfold` its rows settle; `quick` hover and colour

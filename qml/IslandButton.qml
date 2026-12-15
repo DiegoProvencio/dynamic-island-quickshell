@@ -74,6 +74,7 @@ Item {
 
             // A changed glyph (play/pause, repeat) springs in from 80 %.
             property string shown: ""
+            Component.onCompleted: shown = name
             onNameChanged: {
                 if (shown !== "") {
                     leaving.last = shown

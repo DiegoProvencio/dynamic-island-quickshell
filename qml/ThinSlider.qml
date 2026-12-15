@@ -12,6 +12,14 @@ Item {
     property color trackColor: Qt.rgba(color.r, color.g, color.b, 0.16)
     readonly property bool held: mouse.pressed
     readonly property real position: Math.max(0, Math.min(1, held ? mouse.fraction : value))
+    // Whether it goes to a new value or jumps to it. Not for a position, which
+    // moves all the time.
+    property bool glides: false
+    property real place: position
+    Behavior on place {
+        enabled: slider.glides && !slider.held
+        NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic }
+    }
     readonly property bool hot: mouse.containsMouse || held
 
     // While dragging, and once on release.
@@ -34,7 +42,7 @@ Item {
         Behavior on height { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
         Rectangle {
-            width: Math.max(parent.height, parent.width * slider.position)
+            width: Math.max(parent.height, parent.width * slider.place)
             height: parent.height
             radius: parent.radius
             antialiasing: true
@@ -44,7 +52,7 @@ Item {
         }
     }
     Rectangle {
-        x: (slider.width - width) * slider.position
+        x: (slider.width - width) * slider.place
         anchors.verticalCenter: parent.verticalCenter
         width: 12; height: 12; radius: 6
         antialiasing: true

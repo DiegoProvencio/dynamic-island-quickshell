@@ -3,10 +3,12 @@ pragma ComponentBehavior: Bound
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
+import "tokens.js" as Tokens
 
-// A workspace in small: each window in its place, as it looked when the
-// overview opened. One capture per window and no more, so it costs nothing
-// while it is open. Until it comes, or if it does not, a window is a plain pane.
+// The windows of a workspace in small, each in its place, as it
+// looked when the overview opened. One capture per window and no more: following them,
+// even once a second, keeps the whole island drawing. Until its picture comes,
+// or if it does not, a window is a plain pane.
 Item {
     id: preview
 
@@ -27,7 +29,7 @@ Item {
             y: Math.round(modelData.y * preview.height)
             width: Math.max(2, Math.round(modelData.width * preview.width))
             height: Math.max(2, Math.round(modelData.height * preview.height))
-            radius: 3
+            radius: 2
             color: Qt.rgba(preview.ink.r, preview.ink.g, preview.ink.b, 0.14)
 
             // Drawn larger and scaled down with mipmaps: straight from the
@@ -43,6 +45,7 @@ Item {
                 captureSource: pane.toplevel?.wayland ?? null
                 live: false
                 opacity: hasContent ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
             }
         }
     }

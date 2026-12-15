@@ -29,6 +29,11 @@ Item {
     signal between()
 
     onTextChanged: {
+        // Another one before the last could be read: it takes its place.
+        if (leaving) {
+            (showingA ? labelA : labelB).text = text
+            return
+        }
         leaving = true
         const incoming = showingA ? labelB : labelA
         const outgoing = showingA ? labelA : labelB

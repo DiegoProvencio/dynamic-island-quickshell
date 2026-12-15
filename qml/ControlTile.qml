@@ -45,7 +45,7 @@ Rectangle {
         antialiasing: true
         color: Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b, chipMouse.containsMouse ? 0.2 : 0.12)
         scale: chipMouse.pressed ? 0.9 : chipMouse.containsMouse ? 1.06 : 1
-        Behavior on color { ColorAnimation { duration: Tokens.time.base } }
+        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
         Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
         Accessible.role: Accessible.CheckBox
@@ -56,7 +56,7 @@ Rectangle {
         FillDisc {
             id: disc
             on: tile.active
-            color: Qt.lighter(tile.shell.toneFor(Tokens.tone.blue), chipMouse.containsMouse ? 1.1 : 1)
+            tone: Qt.lighter(tile.shell.toneFor(Tokens.tone.blue), chipMouse.containsMouse ? 1.1 : 1)
         }
         IslandIcon {
             anchors.centerIn: parent

@@ -28,7 +28,19 @@ PanelWindow {
     implicitWidth: cardWidth + Tokens.notice.apart + Tokens.notice.shade
     implicitHeight: 2 * Tokens.notice.apart + tall(3) + Tokens.notice.shade
     color: "transparent"
-    visible: count > 0 || moving
+    visible: open
+    // The last card needs the window for as long as it takes to leave.
+    property bool open: false
+    onCountChanged: {
+        if (count > 0) {
+            emptied.stop()
+            open = true
+        } else {
+            emptied.restart()
+        }
+    }
+    Component.onCompleted: open = count > 0
+    Timer { id: emptied; interval: 2 * Tokens.time.base; onTriggered: corner.open = false }
     screen: host.screen
     // Below what others reserve, and it reserves nothing.
     exclusionMode: ExclusionMode.Normal

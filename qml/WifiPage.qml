@@ -128,12 +128,18 @@ ControlPage {
             }
 
             Item {
+                id: reveal
                 visible: entry.asked
                 x: 11
                 anchors.top: row.bottom
                 anchors.topMargin: 4
                 width: parent.width - 22
                 height: 36
+                // It comes down out of its row.
+                property real arrival: entry.asked ? 1 : 0
+                Behavior on arrival { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+                opacity: arrival
+                transform: Translate { y: (reveal.arrival - 1) * 8 }
 
                 Rectangle {
                     anchors.left: parent.left

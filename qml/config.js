@@ -24,6 +24,7 @@ var defaults = {
     eventNotice: 10,
     eventNotices: "reminders",
     overviewPreviews: true,
+    wallpaper: "auto",
     nightTemperature: 4500,
     barScale: 1.15,
     barMode: true,

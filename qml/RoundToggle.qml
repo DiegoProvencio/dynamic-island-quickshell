@@ -31,13 +31,13 @@ Item {
         antialiasing: true
         color: Qt.rgba(toggle.ink.r, toggle.ink.g, toggle.ink.b, mouse.pressed ? 0.2 : mouse.containsMouse ? 0.16 : 0.09)
         scale: mouse.pressed ? 0.9 : 1
-        Behavior on color { ColorAnimation { duration: Tokens.time.base } }
+        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
         Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
         FillDisc {
             id: disc
             on: toggle.active
-            color: Qt.lighter(toggle.accent, mouse.containsMouse ? 1.1 : 1)
+            tone: Qt.lighter(toggle.accent, mouse.containsMouse ? 1.1 : 1)
         }
         IslandIcon {
             anchors.centerIn: parent

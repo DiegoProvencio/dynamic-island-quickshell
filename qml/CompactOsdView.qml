@@ -38,13 +38,32 @@ ModeView {
             : osdView.isPower ? "bolt"
             : osdView.shownValue <= 0.001 ? "volumeMute"
             : osdView.shownValue < 0.5 ? "volumeLow" : "volumeHigh"
-        onNameChanged: osdIconPop.restart()
-        NumberAnimation {
-            id: osdIconPop
-            target: osdIcon; property: "scale"
-            from: 0.8; to: 1; duration: Tokens.time.base
-            easing.type: Easing.OutBack
+        // The glyph that is leaving stays in the ghost while this one comes.
+        property string last: ""
+        Component.onCompleted: last = name
+        onNameChanged: {
+            osdGhost.name = last
+            last = name
+            // Not as the view comes in: it would bring the icon of the last time.
+            if (osdView.presence > 0.5)
+                osdIconSwap.restart()
         }
+        ParallelAnimation {
+            id: osdIconSwap
+            NumberAnimation { target: osdIcon; property: "opacity"; from: 0; to: 1; duration: Tokens.time.base; easing.type: Easing.OutCubic }
+            NumberAnimation { target: osdIcon; property: "scale"; from: 0.86; to: 1; duration: Tokens.time.base; easing.type: Easing.OutCubic }
+            NumberAnimation { target: osdGhost; property: "opacity"; from: 1; to: 0; duration: Tokens.time.quick; easing.type: Easing.OutCubic }
+            NumberAnimation { target: osdGhost; property: "scale"; from: 1; to: 0.86; duration: Tokens.time.quick; easing.type: Easing.OutCubic }
+        }
+    }
+    IslandIcon {
+        id: osdGhost
+        visible: opacity > 0 && !osdView.isWorkspace
+        x: osdIcon.x
+        anchors.verticalCenter: parent.verticalCenter
+        size: osdIcon.size
+        color: osdIcon.color
+        opacity: 0
     }
 
     // ── Level ───────────────────────────────────────────────────────────────
@@ -86,6 +105,17 @@ ModeView {
         font.pixelSize: Tokens.text.body
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
+        // Reaching either end of the scale answers with a small beat.
+        transformOrigin: Item.Right
+        SequentialAnimation {
+            id: beat
+            NumberAnimation { target: percent; property: "scale"; to: 1.18; duration: Tokens.time.quick; easing.type: Easing.OutCubic }
+            NumberAnimation { target: percent; property: "scale"; to: 1; duration: Tokens.time.base; easing.type: Easing.OutCubic }
+        }
+    }
+    onShownValueChanged: {
+        if (activeContent && isLevel && (shownValue <= 0.001 || Math.abs(shownValue - 1) < 0.001))
+            beat.restart()
     }
 
     // ── Power ───────────────────────────────────────────────────────────────
@@ -108,6 +138,8 @@ ModeView {
         anchors.rightMargin: Tokens.pill.text + osdView.shell.dotRoom
         anchors.verticalCenter: parent.verticalCenter
         level: osdView.shell.osdValue * 100
+        // The level is set as the view comes: nothing to roll from.
+        rolls: false
     }
 
     WorkspaceRow {

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "tokens.js" as Tokens
 
 // The look of Waybar's workspaces: their labels (`workspaceLabels`) in the outline
 // colour, the focused one on a primary_fixed pill. Unlike Waybar the pill is a
@@ -143,6 +144,9 @@ Item {
                 color: slot.current ? (row.special ? row.shell.specialAccentText : row.shell.waybarActiveText)
                     : slotHover.containsMouse ? row.shell.waybarPrimary : row.shell.waybarOutline
                 Behavior on color { ColorAnimation { duration: 200 } }
+                // Pressed, it gives a little: the click is felt before the drop moves.
+                scale: slotHover.pressed ? 0.86 : 1
+                Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
                 font.family: row.shell.labelFont
                 font.pixelSize: Math.round(13 * row.unit)
                 font.weight: Font.Bold

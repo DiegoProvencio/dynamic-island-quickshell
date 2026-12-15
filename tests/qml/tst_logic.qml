@@ -537,6 +537,10 @@ TestCase {
         verify(Logic.noticeDuration("Tiempo cumplido", true) > 9000)
     }
 
+    function test_file_url() {
+        compare(Logic.fileUrl("/home/me/Imágenes/a #1?.png"), "file:///home/me/Im%C3%A1genes/a%20%231%3F.png")
+    }
+
     function test_notices_queue() {
         let list = []
         for (let id = 1; id <= 9; id++)

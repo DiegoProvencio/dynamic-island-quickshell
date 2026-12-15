@@ -6,6 +6,8 @@ ModeView {
     id: view
 
     property Component content
+    // What travels out of it still shows it: it waits (see TravellingTile).
+    property bool held: false
 
     // Grows and shrinks with the card, as one surface: at its full size it
     // would be seen cut at the sides until the card reached it.
@@ -32,7 +34,7 @@ ModeView {
 
     Loader {
         anchors.fill: parent
-        active: view.visible
+        active: view.visible || view.held
         sourceComponent: view.content
     }
 }

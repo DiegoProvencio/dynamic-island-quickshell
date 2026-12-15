@@ -26,6 +26,11 @@ Item {
     property var stretches: []
 
     onTextChanged: {
+        // A second that goes by while they roll does not cut them short.
+        if (!rolls && spin.running && text.length === present.length) {
+            present = text
+            return
+        }
         past = present
         present = text
         spin.stop()

@@ -31,8 +31,7 @@ ControlPage {
             x: 18
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
-            Text {
-                textFormat: Text.PlainText
+            RollingText {
                 text: page.shell.tr("%1%", Math.round(page.system.batteryLevel))
                 color: page.ink
                 font.family: page.shell.uiFont

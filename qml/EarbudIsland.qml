@@ -142,7 +142,10 @@ Scope {
         labels: root.config.workspaceLabels
         barMode: root.barMode
         overviewOpen: root.mode === "overview"
+        wallpaperChoice: root.overviewPreviews ? root.config.wallpaper : "none"
     }
+    // The wallpaper once it can be drawn, or "" (a video, for one, cannot be).
+    readonly property string wallpaper: paper.status === Image.Ready ? workspaces.wallpaper : ""
     readonly property int workspaceId: workspaces.workspaceId
     readonly property var workspaceIds: workspaces.workspaceIds
     readonly property bool specialOpen: workspaces.specialOpen
@@ -894,6 +897,11 @@ Scope {
     readonly property bool overviewPreviews: config.overviewPreviews !== false && workspaceIds.length <= 9
     readonly property var overviewTile: overviewPreviews ? Tokens.overview.preview : Tokens.overview.plain
     readonly property real screenRatio: workspaces.screenRatio
+    // What the overview's tiles show, for the travellers that bring them.
+    property var workspaceFaces: ({})
+    function placeFace(index, item) {
+        workspaceFaces = Object.assign({}, workspaceFaces, { [index]: item })
+    }
     readonly property int overviewColumns: Math.max(1, Math.min(overviewTile.columns, workspaceIds.length))
     readonly property int overviewRows: Math.ceil(workspaceIds.length / overviewColumns)
 
@@ -2562,7 +2570,7 @@ Scope {
                         PanelView { shell: root; modeName: "lyrics"; content: Component { LyricsView { shell: root } } }
                         PanelView { shell: root; modeName: "control"; content: Component { ControlCenter { shell: root } } }
                         PanelView { shell: root; modeName: "calendar"; content: Component { CalendarView { shell: root } } }
-                        PanelView { shell: root; modeName: "overview"; content: Component { WorkspaceOverview { shell: root } } }
+                        PanelView { shell: root; modeName: "overview"; held: root.workspacesFlying; content: Component { WorkspaceOverview { shell: root } } }
                         PanelView { shell: root; modeName: "details"; content: Component { DeviceDetailsView { shell: root } } }
 
                         // What two views share, on its way from one to the other.
@@ -2601,6 +2609,15 @@ Scope {
                             id: travelTiles
                             model: root.workspaceSlots
                             delegate: TravellingTile { shell: root }
+                        }
+                        // The wallpaper, kept decoded for the overview (same
+                        // sourceSize as WorkspaceScreen).
+                        Image {
+                            id: paper
+                            source: workspaces.wallpaper
+                            sourceSize.width: 512
+                            asynchronous: true
+                            visible: false
                         }
                         // Covers of the neighbouring tracks, kept decoded (same
                         // sourceSize as CoverArt) for an instant swipe.

@@ -34,6 +34,12 @@ Item {
     }
 
     readonly property var notice: Logic.calendarNotice(agenda.account, agenda.signingIn, loaded, agenda.calendars, shell.tr)
+    // The strip slides in and out; while it folds away it keeps what it said.
+    property var heldNotice: null
+    onNoticeChanged: if (notice !== null) heldNotice = notice
+    Component.onCompleted: heldNotice = notice
+    property real noticeShown: loaded && notice !== null ? 1 : 0
+    Behavior on noticeShown { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
     readonly property bool syncing: agenda.task === "sync"
     // The line under the title, for what needs nobody.
     readonly property string caption: {
@@ -151,15 +157,17 @@ Item {
             AgendaNotice {
                 id: strip
                 width: parent.width
-                visible: pane.loaded && pane.notice !== null
+                visible: pane.noticeShown > 0
+                opacity: pane.noticeShown
+                y: (pane.noticeShown - 1) * 8
                 shell: pane.shell
-                notice: pane.notice
-                enabled: !pane.syncing
+                notice: pane.heldNotice
+                enabled: !pane.syncing && pane.notice !== null
                 onClicked: pane.act(pane.notice.action)
             }
             AgendaList {
-                anchors.top: strip.visible ? strip.bottom : parent.top
-                anchors.topMargin: strip.visible ? 8 : 0
+                anchors.top: parent.top
+                anchors.topMargin: pane.noticeShown * (strip.height + 8)
                 anchors.bottom: parent.bottom
                 width: parent.width
                 visible: pane.loaded
