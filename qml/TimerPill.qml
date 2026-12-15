@@ -117,31 +117,10 @@ Item {
         Accessible.name: paused ? pill.shell.tr("Resume the timer") : pill.shell.tr("Pause the timer")
         Accessible.onPressAction: pill.shell.toggleTimer()
 
-        // What is left. Never narrower than it is tall, so it stays round.
-        // Only a change that can be seen glides: a second is not one.
-        Rectangle {
-            id: drain
-            property real share: 0
-            readonly property real target: pill.shell.timerFraction
-            onTargetChanged: {
-                glide.stop()
-                if (Math.abs(target - share) * plate.width < 2 || pill.presence === 0) {
-                    share = target
-                } else {
-                    glide.to = target
-                    glide.start()
-                }
-            }
-            Component.onCompleted: share = target
-            NumberAnimation { id: glide; target: drain; property: "share"; duration: Tokens.time.page; easing.type: Easing.OutCubic }
-
-            width: height + (parent.width - height) * share
-            height: parent.height
-            radius: height / 2
-            antialiasing: true
-            color: plate.tone
-            opacity: (plate.paused ? 0.16 : 0.32) + (area.offers ? area.pressed ? 0.14 : 0.08 : 0)
-            Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+        TimerDrain {
+            shell: pill.shell
+            lit: area.offers
+            pressed: area.offers && area.pressed
         }
 
         IslandIcon {
@@ -164,8 +143,10 @@ Item {
             NumberAnimation { target: mark; property: "beat"; to: 1; duration: 420; easing.type: Easing.OutCubic }
         }
 
-        Text {
+        RollingText {
             id: time
+            // Each second only changes; minutes added roll (see the dial).
+            rolls: false
             x: pill.between(Tokens.timer.text, Tokens.timer.openText)
             // Up, to leave room for the line below.
             y: (parent.height - height) / 2 - 8 * pill.spread
@@ -173,7 +154,6 @@ Item {
             scale: pill.between(0.8, 1)
             // As wide as its figures at their widest: it does not shake.
             width: ruler.settled
-            textFormat: Text.PlainText
             text: pill.shell.formatTime(pill.shell.timerSeconds)
             color: pill.shell.themeOnSurface
             opacity: plate.paused && !area.offers ? 0.6 : 1
@@ -218,7 +198,11 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         opacity: pill.uncovered(x)
         scale: 0.8 + 0.2 * opacity
-        onPicked: minutes => pill.shell.extendTimer(60 * minutes)
+        onPicked: minutes => {
+            time.rolls = true
+            pill.shell.extendTimer(60 * minutes)
+            time.rolls = false
+        }
     }
     IslandButton {
         id: cancel

@@ -67,8 +67,7 @@ Item {
                 label: center.shell.tr("Open the calendar")
                 onClicked: center.shell.openPanel("calendar")
 
-                Text {
-                    textFormat: Text.PlainText
+                RollingText {
                     x: Tokens.header.inset
                     anchors.verticalCenter: parent.top
                     anchors.verticalCenterOffset: Tokens.header.title
@@ -306,16 +305,22 @@ Item {
 
         // ── Timer ───────────────────────────────────────────────────────────
         Item {
+            id: timerSlot
             x: Tokens.space.panel
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 18
+            anchors.bottomMargin: 15
             width: parent.width - 2 * x
-            height: 34
+            height: 40
             transform: Rise { shell: center.shell; step: 5 }
+            // 0 the minutes to start one, 1 the one that is running.
+            property real running: center.shell.timerActive ? 1 : 0
+            Behavior on running { NumberAnimation { duration: Tokens.time.appear; easing.type: Easing.OutCubic } }
 
             Item {
                 anchors.fill: parent
-                visible: !center.shell.timerActive
+                opacity: Math.max(0, 1 - 2 * parent.running)
+                visible: opacity > 0
+                enabled: !center.shell.timerActive
 
                 IslandIcon {
                     id: timerIcon
@@ -353,38 +358,14 @@ Item {
                 }
             }
 
-            TimerReadout {
+            TimerRow {
                 shell: center.shell
-                x: 20 - size / 2
-                anchors.verticalCenter: parent.verticalCenter
-                visible: center.shell.timerActive
-                size: 27
-            }
-            Row {
-                visible: center.shell.timerActive
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
-                StepDial {
-                    shell: center.shell
-                    unit: true
-                    anchors.verticalCenter: parent.verticalCenter
-                    onPicked: minutes => center.shell.extendTimer(60 * minutes)
-                }
-                IslandButton {
-                    icon: center.shell.timerPaused ? "play" : "pause"
-                    iconSize: 18
-                    label: center.shell.timerPaused ? center.shell.tr("Resume the timer") : center.shell.tr("Pause the timer")
-                    foreground: center.shell.themeOnSurface
-                    onClicked: center.shell.toggleTimer()
-                }
-                IslandButton {
-                    icon: "close"
-                    iconSize: 17
-                    label: center.shell.tr("Cancel the timer")
-                    foreground: center.shell.themeOnSurface
-                    onClicked: center.shell.cancelTimer()
-                }
+                anchors.fill: parent
+                opacity: Math.max(0, 2 * parent.running - 1)
+                scale: 0.94 + 0.06 * parent.running
+                transformOrigin: Item.Left
+                visible: opacity > 0
+                enabled: center.shell.timerActive
             }
         }
     }

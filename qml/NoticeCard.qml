@@ -39,7 +39,20 @@ Item {
         solid: false
     }
 
+    // Lit under the pointer, and gives a little when it is pressed.
+    Rectangle {
+        anchors.fill: parent
+        radius: Tokens.notice.radius
+        antialiasing: true
+        color: card.shell.themeOnSurface
+        opacity: press.pressed ? 0.08 : card.touched ? 0.045 : 0
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+    }
+    scale: press.pressed ? 0.98 : 1
+    Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+
     MouseArea {
+        id: press
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor

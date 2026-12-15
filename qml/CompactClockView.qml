@@ -8,9 +8,8 @@ ModeView {
     id: view
     modeName: "clock"
 
-    Text {
+    RollingText {
         id: time
-        textFormat: Text.PlainText
         x: view.shell.clockPillX
         anchors.verticalCenter: parent.verticalCenter
         visible: !view.shell.clockFlying

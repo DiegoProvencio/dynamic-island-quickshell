@@ -28,6 +28,22 @@ Item {
 
     implicitHeight: 40
 
+    // Dragged past an end it gives a little that way, less and less, and comes
+    // back when it is let go.
+    property real pull: 0
+    Behavior on pull { enabled: !mouse.pressed; SpringAnimation { spring: 4; damping: 0.36; epsilon: 0.05 } }
+    property real swell: mouse.pressed ? 1.04 : 1
+    Behavior on swell { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+    transform: Scale {
+        origin.x: slider.pull < 0 ? slider.width : 0
+        origin.y: slider.height / 2
+        xScale: 1 + Math.abs(slider.pull) / Math.max(1, slider.width)
+        yScale: slider.swell
+    }
+    // Its icon jumps as it reaches an end by hand.
+    readonly property int end: position <= 0 ? -1 : position >= 1 ? 1 : 0
+    onEndChanged: if (end !== 0 && held) bump.restart()
+
     Accessible.role: Accessible.Slider
     Accessible.name: label
     Accessible.onIncreaseAction: slider.moved(Math.min(1, slider.value + 0.05))
@@ -55,11 +71,17 @@ Item {
     }
 
     IslandIcon {
+        id: glyph
         x: (parent.height - size) / 2
         anchors.verticalCenter: parent.verticalCenter
         name: slider.icon
         size: 18
         color: slider.iconColor
+        SequentialAnimation {
+            id: bump
+            NumberAnimation { target: glyph; property: "scale"; to: 1.18; duration: 100; easing.type: Easing.OutCubic }
+            NumberAnimation { target: glyph; property: "scale"; to: 1; duration: Tokens.time.base; easing.type: Easing.OutCubic }
+        }
     }
 
     // Written twice, each one cut where the fill ends: it changes colour as the
@@ -88,6 +110,8 @@ Item {
         property real pressX: 0
 
         function update(x) {
+            const past = x < 0 ? x : Math.max(0, x - slider.width)
+            slider.pull = Math.sign(past) * Tokens.slider.stretch * (1 - Math.exp(-Math.abs(past) / 60))
             slider.dragValue = Math.max(0, Math.min(1, (x - slider.height / 2) / (slider.width - slider.height)))
             slider.moved(slider.dragValue)
         }
@@ -107,7 +131,9 @@ Item {
             onIcon = false
             update(event.x)
         }
+        onCanceled: slider.pull = 0
         onReleased: {
+            slider.pull = 0
             if (onIcon)
                 slider.iconClicked()
             else

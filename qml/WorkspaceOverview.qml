@@ -38,7 +38,16 @@ Item {
                 readonly property bool special: current && overview.shell.specialOpen
                 readonly property var apps: overview.shell.workspaceApps[workspace] || []
                 readonly property bool empty: overview.shell.workspaceEmpty(workspace)
+                // Nothing in it: an outline and no screen. The current one is drawn
+                // whole, as the traveller that brings it.
+                readonly property bool hollow: empty && !current
                 readonly property bool flying: overview.shell.workspacesFlying
+                // One that travellers bring from the pill is not to come in again.
+                property bool brought: flying
+                onFlyingChanged: if (flying) brought = true
+                readonly property real entrance: brought ? 1 : Math.max(0, Math.min(1,
+                    (overview.shell.unfold * Tokens.time.unfold - index * Tokens.overview.entrance.stagger)
+                    / Math.max(1, Tokens.time.unfold - index * Tokens.overview.entrance.stagger)))
                 // More than three apps: two icons and "+N".
                 readonly property int listed: apps.length > 3 ? 2 : apps.length
                 readonly property color surfaceInk: overview.shell.themeOnSurface
@@ -53,7 +62,9 @@ Item {
                     : current ? overview.shell.waybarActive
                     : Qt.rgba(surfaceInk.r, surfaceInk.g, surfaceInk.b,
                         mouse.pressed ? 0.17 : mouse.containsMouse ? 0.13 : overview.shell.workspaceTileAlpha(workspace))
-                scale: mouse.pressed ? 0.96 : 1
+                opacity: entrance
+                scale: mouse.pressed ? 0.96 : mouse.containsMouse ? 1.02 : 1
+                transform: Translate { y: (1 - tile.entrance) * Tokens.overview.entrance.distance }
                 // Only for the pointer: landing from the pill must not fade.
                 Behavior on color { enabled: mouse.containsMouse || tile.leaving; ColorAnimation { duration: Tokens.time.quick } }
                 property bool leaving: false
@@ -66,7 +77,7 @@ Item {
 
                 // Its windows, on a darker screen: the tile keeps its colour around.
                 Rectangle {
-                    visible: overview.shell.overviewPreviews
+                    visible: overview.shell.overviewPreviews && !tile.hollow
                     x: overview.look.inset ?? 0
                     y: x
                     width: parent.width - 2 * x
@@ -90,6 +101,19 @@ Item {
                         }
                     }
                 }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b,
+                        mouse.containsMouse ? 0.42 : 0.12)
+                    opacity: tile.hollow && !tile.flying ? 1 : 0
+                    visible: opacity > 0
+                    antialiasing: true
+                    Behavior on opacity { enabled: !tile.flying; NumberAnimation { duration: Tokens.time.base } }
+                    Behavior on border.color { ColorAnimation { duration: Tokens.time.quick } }
+                }
                 Text {
                     x: overview.look.x - width / 2
                     y: overview.look.y - height / 2
@@ -97,7 +121,8 @@ Item {
                     text: overview.shell.workspaceLabel(tile.workspace)
                     color: tile.ink
                     visible: !tile.flying
-                    opacity: tile.current ? 1 : overview.shell.workspaceInkAlpha(tile.workspace)
+                    opacity: tile.current || mouse.containsMouse ? 1 : overview.shell.workspaceInkAlpha(tile.workspace)
+                    Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
                     font.family: overview.shell.labelFont
                     font.pixelSize: overview.look.label
                     font.weight: Font.Bold

@@ -16,6 +16,10 @@ Item {
     readonly property string today: Logic.dayKey(shell.now)
     readonly property var event: item.entry?.event ?? null
     readonly property bool past: event !== null && !event.allDay && event.end < shell.now.getTime()
+    readonly property bool happening: event !== null && !event.allDay
+        && event.start <= shell.now.getTime() && event.end >= shell.now.getTime()
+    readonly property real elapsed: happening
+        ? Math.max(0, Math.min(1, (shell.now.getTime() - event.start) / Math.max(1, event.end - event.start))) : 0
     // Of a calendar that stands out.
     readonly property bool special: event !== null && shell.agenda.highlighted.some(calendar => calendar.id === event.calendar)
     readonly property real apart: item.kind === "day" && !first ? Tokens.agenda.apart : 0
@@ -50,22 +54,38 @@ Item {
         opacity: row.past ? 0.1 : 0.2
     }
     LinkPlate {
+        id: plate
         anchors.fill: parent
         visible: row.event !== null
         shell: row.shell
         label: row.title + ", " + row.detail
         onClicked: row.opened()
     }
-    Rectangle {
+    // Its calendar's colour. Of one that is happening now, what is gone of it
+    // is dim and what is left is not.
+    Item {
         visible: row.event !== null
-        x: 5
+        x: 5 + (Tokens.agenda.bar - width) / 2
         anchors.verticalCenter: parent.verticalCenter
-        width: Tokens.agenda.bar
+        width: Tokens.agenda.bar + (plate.hovered ? 1 : 0)
         height: parent.height - 10
-        radius: width / 2
-        antialiasing: true
-        color: row.tint
-        opacity: row.past ? 0.5 : 1
+        Behavior on width { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            antialiasing: true
+            color: row.tint
+            opacity: row.past ? 0.5 : row.happening ? 0.34 : 1
+        }
+        Rectangle {
+            visible: row.happening
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: Math.max(width, parent.height * (1 - row.elapsed))
+            radius: width / 2
+            antialiasing: true
+            color: row.tint
+        }
     }
     Column {
         x: row.event ? 16 : 5

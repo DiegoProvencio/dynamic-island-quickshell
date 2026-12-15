@@ -46,12 +46,16 @@ var timer = { apart: 2, beside: 8, growth: 16, inset: 3, gap: 6, control: 32,
 // what is between its parts and the widest number.
 var dial = { steps: [1, 2, 3, 5, 10, 15, 20, 30, 45, 60], height: 28, side: 9, gap: 3, digits: 18 }
 
+// How far a thick slider gives when it is dragged past its end.
+var slider = { stretch: 8 }
+
 // The earbuds in their panel: each one and their case, to scale, and where the
 // case stands, from the top.
 var earbuds = { bud: 78, box: 94, floor: 181 }
 // The tiles of the overview, how many go in a row and the middle of their label.
 var overview = {
     gap: 8, margin: 18,
+    entrance: { distance: 8, stagger: 25 },
     plain: { width: 84, height: 84, columns: 6, label: 20, x: 22, y: 22 },
     preview: { width: 148, height: 112, columns: 3, label: 16, x: 18, y: 99, inset: 7, strip: 26 }
 }
@@ -60,11 +64,13 @@ var agenda = { month: 252, gap: 24, pane: 244, event: 38, heading: 22, note: 30,
 
 // `out` old content leaves, `handover` the new one waits before entering,
 // `enter` it fades in and `unfold` its rows settle; `quick` hover and colour
-// feedback, `base` state changes; `page` a page of the calendar turning. The
-// countdown appears in `appear`, takes `unroll` to show what it has and folds once
-// the pointer has been out of it for `linger`. A pointer that has not moved for
+// feedback, `base` state changes; `page` a page of the calendar turning, `roll`
+// the figures of a time, `pick` the mark of a day going to another, `fill` the
+// colour of a button turned on and a switch changing sides. The countdown
+// appears in `appear`, takes `unroll` to show what it has and folds once the
+// pointer has been out of it for `linger`. A pointer that has not moved for
 // `parked` holds no notice.
-var time = { out: 110, handover: 50, enter: 200, unfold: 520, quick: 140, base: 200, page: 400, appear: 300, unroll: 420, linger: 260, parked: 10000 }
+var time = { out: 110, handover: 50, enter: 200, unfold: 520, quick: 140, base: 200, page: 400, roll: 420, appear: 300, pick: 300, fill: 260, unroll: 420, linger: 260, parked: 10000 }
 
 // Springs for the card and what travels with it (see SpringMorph). Opening a
 // panel overshoots by under 2 %, folding it not at all; `adjust` is for one
@@ -79,3 +85,10 @@ var spring = {
 
 // The colours with a meaning, as in the Tide theme (see ThemeController.toneFor).
 var tone = { blue: "#0a84ff", green: "#34c759", orange: "#ff9f0a", red: "#ff453a", indigo: "#5e5ce6", brown: "#bf8f5f" }
+
+// Small movements. `nudge` is how far a button that skips pushes its icon,
+// `slide` how far a title travels as it leaves and as it comes (up is negative)
+// and `lyric` the opacity of a line of the lyrics by its distance to the current
+// one (the last holds for all further); `lineFade` and `lineGrow`, how long it
+// takes to change.
+var motion = { nudge: 3, slide: { out: -4, come: 5 }, lyric: [1, 0.5, 0.34, 0.22], lineFade: 360, lineGrow: 400 }

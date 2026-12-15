@@ -27,7 +27,7 @@ Item {
         id: track
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        height: slider.hot ? 6 : 4
+        height: slider.held ? 8 : slider.hot ? 6 : 4
         radius: height / 2
         antialiasing: true
         color: slider.trackColor
@@ -49,7 +49,8 @@ Item {
         width: 12; height: 12; radius: 6
         antialiasing: true
         color: slider.color
-        scale: slider.hot ? 1 : 0.4
+        // Grows once more under the pointer's grip.
+        scale: slider.held ? 1.25 : slider.hot ? 1 : 0.4
         opacity: slider.hot ? 1 : 0
         Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }

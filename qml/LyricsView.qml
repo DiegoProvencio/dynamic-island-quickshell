@@ -80,18 +80,38 @@ Item {
         }
     }
 
-    // Without lyrics the panel folds to the header and this line.
-    Text {
-        textFormat: Text.PlainText
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: cover.bottom
-        anchors.topMargin: 20
+    // Without lyrics the panel folds to the header and this note, centred in
+    // what is left: icon over text, or side by side if the room is short.
+    Item {
+        id: note
+        anchors { left: parent.left; right: parent.right; top: cover.bottom; bottom: parent.bottom }
         visible: !lyrics.shell.lyricsSynced
-        text: lyrics.shell.lyricsPending ? lyrics.shell.tr("Looking for the lyrics…") : lyrics.shell.tr("No synced lyrics for this song")
-        color: lyrics.shell.themeOnSurfaceVariant
-        font.family: lyrics.shell.uiFont
-        font.pixelSize: Tokens.text.body
-        font.weight: Font.Medium
+        readonly property bool stacked: height >= 90
+        readonly property real gap: stacked ? 6 : 8
+        readonly property real span: stacked ? noteIcon.height + gap + noteText.height : noteIcon.width + gap + noteText.width
+
+        IslandIcon {
+            id: noteIcon
+            name: "lyrics"
+            size: 20
+            color: lyrics.shell.themeOnSurfaceVariant
+            opacity: 0.7
+            x: note.stacked ? (note.width - width) / 2 : (note.width - note.span) / 2
+            y: note.stacked ? (note.height - note.span) / 2 : (note.height - height) / 2
+        }
+        Text {
+            id: noteText
+            textFormat: Text.PlainText
+            width: Math.min(implicitWidth, note.width - 2 * Tokens.space.panel - (note.stacked ? 0 : noteIcon.width + note.gap))
+            elide: Text.ElideRight
+            x: note.stacked ? (note.width - width) / 2 : noteIcon.x + noteIcon.width + note.gap
+            y: note.stacked ? noteIcon.y + noteIcon.height + note.gap : (note.height - height) / 2
+            text: lyrics.shell.lyricsPending ? lyrics.shell.tr("Looking for the lyrics…") : lyrics.shell.tr("No synced lyrics for this song")
+            color: lyrics.shell.themeOnSurfaceVariant
+            font.family: lyrics.shell.uiFont
+            font.pixelSize: Tokens.text.body
+            font.weight: Font.Medium
+        }
     }
 
     // For the line that comes from the pill (see EarbudIsland.slotFor).
@@ -135,15 +155,17 @@ Item {
             text: modelData.text || "♪"
             wrapMode: Text.WordWrap
             color: lyrics.shell.themeOnSurface
+            // Dimmer the farther from the current one.
+            readonly property real dim: Tokens.motion.lyric[Math.min(Math.abs(index - lyrics.shell.lyricIndex), Tokens.motion.lyric.length - 1)]
             // The line on its way from the pill comes down over these.
-            opacity: lyrics.shell.lyricFlying && index < lyrics.shell.lyricIndex ? 0 : current ? 1 : lineMouse.containsMouse ? 0.7 : 0.34
+            opacity: lyrics.shell.lyricFlying && index < lyrics.shell.lyricIndex ? 0 : !current && lineMouse.containsMouse ? 0.7 : dim
             scale: current ? 1 : 0.95
             transformOrigin: Item.Left
             font.family: lyrics.shell.uiFont
             font.pixelSize: Tokens.text.heading
             font.weight: Font.Bold
-            Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Tokens.motion.lineFade; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: Tokens.motion.lineGrow; easing.type: Easing.OutQuint } }
 
             MouseArea {
                 id: lineMouse

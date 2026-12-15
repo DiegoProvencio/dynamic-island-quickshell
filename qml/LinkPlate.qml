@@ -9,6 +9,7 @@ Rectangle {
     required property var shell
     property string label: ""
     readonly property color ink: shell.themeOnSurface
+    readonly property alias hovered: mouse.containsMouse
 
     signal clicked()
 

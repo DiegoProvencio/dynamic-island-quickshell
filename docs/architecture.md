@@ -15,14 +15,16 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `WorkspacePreview` | The windows of a workspace in small, one capture each, in the overview |
-| `TimerWindow`, `TimerPill` | The countdown, in a capsule beside the island |
+| `TimerWindow`, `TimerPill`, `TimerRow` | The countdown, in a capsule beside the island and in the control centre; both empty with `TimerDrain` |
 | `NoticeWindow`, `NoticeCard` | The notices, cards stacked at the top right corner |
 | `NotchSurface`, `BubbleSurface` | What the notch, and what floats apart from the island, are made of |
 | `Traveller`, `Travelling*`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
+| `RollingText`, `SwapText`, `FadingText`, `FillDisc` | Small changes: figures that roll, a text that gives way to another, a button that fills with its colour |
 | `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
 | `qml/logic.js`, `qml/config.js`, `qml/i18n.js` | Pure functions, options and languages: no state, all tested |
 | `scripts/` | What QML cannot do: Bluetooth, the earbuds' protocol, lyrics, cover colours |
+| `assets/sounds` | The sound of a finished timer and the script that makes it (`make sounds`) |
 | `tests/` | No hardware, no network, no sound |
 
 Every view receives the root as `shell`, and reads from it the state, the colours and the actions: `shell.trackTitle`, `shell.themePrimary`, `shell.togglePlayback()`.

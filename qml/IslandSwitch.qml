@@ -24,17 +24,19 @@ Rectangle {
     Accessible.checked: checked
     Accessible.onPressAction: control.toggled()
 
+    // It stretches half way, and while it is held, towards where it would go.
     Rectangle {
-        x: control.checked ? parent.width - width - 3 : 3
+        property real travel: control.checked ? 1 : 0
+        property real grip: mouse.pressed ? 4 : 0
+        Behavior on travel { NumberAnimation { duration: Tokens.time.fill; easing.type: Easing.InOutQuad } }
+        Behavior on grip { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+        width: 20 + grip + 7 * Math.sin(Math.PI * travel)
+        x: 3 + (control.width - 6 - width) * travel
         anchors.verticalCenter: parent.verticalCenter
-        width: mouse.pressed ? 24 : 20
         height: 20
         radius: 10
         antialiasing: true
         color: "white"
-        // Together: held at the far end, it stretches without leaving it.
-        Behavior on x { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
-        Behavior on width { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
     }
     MouseArea {
         id: mouse

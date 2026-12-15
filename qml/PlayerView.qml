@@ -51,27 +51,25 @@ Item {
         height: cover.height
         transform: Rise { shell: player.shell; step: 1 }
 
-        Text {
+        SwapText {
             id: title
-            textFormat: Text.PlainText
             anchors.left: parent.left
             anchors.right: spectrum.left
             anchors.rightMargin: 14
-            text: player.shell.trackTitle || player.shell.tr("Now playing")
-            opacity: player.shell.titleFlying ? 0 : 1
+            value: player.shell.trackTitle || player.shell.tr("Now playing")
+            dim: player.shell.titleFlying ? 0 : 1
             color: player.shell.themeOnSurface
             font.family: player.shell.uiFont
             font.pixelSize: Tokens.text.title
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
-        Text {
-            textFormat: Text.PlainText
+        SwapText {
             anchors.left: parent.left
             anchors.right: title.right
             anchors.top: title.bottom
             anchors.topMargin: 1
-            text: player.shell.trackArtist || player.shell.tr("Unknown artist")
+            value: player.shell.trackArtist || player.shell.tr("Unknown artist")
             color: player.shell.themeOnSurfaceVariant
             font.family: player.shell.uiFont
             font.pixelSize: Tokens.text.label
@@ -110,6 +108,9 @@ Item {
             shell: player.shell
             y: 59
             font.pixelSize: Tokens.text.caption
+            // Brighter while the bar is dragged, to read what it is choosing.
+            color: seek.held ? player.shell.themeOnSurface : player.shell.themeOnSurfaceVariant
+            Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
             text: player.shell.formatTime(player.progress * player.shell.trackLength)
         }
         NoteText {
@@ -140,6 +141,7 @@ Item {
             PlayerButton {
                 shell: player.shell
                 icon: "previous"; iconSize: 20
+                nudge: -1
                 label: player.shell.tr("Previous track")
                 onClicked: player.shell.queueTrackChange(-1)
             }
@@ -157,6 +159,7 @@ Item {
             PlayerButton {
                 shell: player.shell
                 icon: "next"; iconSize: 20
+                nudge: 1
                 label: player.shell.tr("Next track")
                 onClicked: player.shell.queueTrackChange(1)
             }
