@@ -3,14 +3,14 @@
 // Pure helpers used by EarbudIsland.qml: no QML objects, no state, so they
 // can be tested on their own (tests/qml/tst_logic.qml).
 
-// The timer's pill, to the left of the card: `slot` is its width plus the gap.
-// After the katana cut the card is born small; meanwhile the pill keeps to the
-// edge of the one that was cut (`heldWidth`), or it would jump.
-function timerPillSpan(cardX, cardWidth, heldWidth, slot, gap, height) {
-    const room = Math.max(0, slot)
-    const edge = cardX + cardWidth / 2 - Math.max(cardWidth, heldWidth) / 2
-    // As it comes out (or goes back) it still touches the card.
-    return { x: edge - room, width: room - gap * Math.min(1, room / (height + gap)) }
+// `index` brought into 0 … count - 1, going round both ways.
+function wrap(index, count) { return ((index % count) + count) % count }
+
+// How many steps `index` is from the front of a dial of `count` at `turn`, the
+// short way round.
+function dialOffset(index, turn, count) {
+    const offset = wrap(index - turn, count)
+    return offset > count / 2 ? offset - count : offset
 }
 
 // A place in a short line: what comes before its address ("Dentist, 5 High
@@ -148,6 +148,11 @@ function groupWorkspaceApps(text) {
             list.push({ name: name, count: 1, appId: String(client["class"] || client.initialClass || "") })
     }
     return apps
+}
+
+// The address of a file for an Image: its path may have spaces, accents or "#".
+function fileUrl(path) {
+    return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
 }
 
 // Where each window is on its screen, for the overview: { workspace: [{ address,
@@ -483,6 +488,21 @@ function noticeDuration(text, offers) {
     return Math.min(offers ? 12000 : 9000, (offers ? 9000 : 4000) + 60 * String(text).length)
 }
 
+// How many notices are up at once, and how many more may wait.
+var noticesShown = 3
+var noticesWaiting = 4
+
+// The list with a notice more. The same one again (two events may share their
+// title) takes the place and the id of the old one. With too many waiting, the
+// one that has waited the longest goes: those on screen stay.
+function withNotice(list, notice) {
+    const same = other => other.title === notice.title && (other.event?.id ?? "") === (notice.event?.id ?? "")
+    const old = list.find(same)
+    if (old)
+        return list.map(other => other === old ? Object.assign({}, notice, { id: old.id }) : other)
+    return list.slice(0, noticesShown).concat(list.slice(noticesShown).concat([notice]).slice(-noticesWaiting))
+}
+
 // ── Earbuds ────────────────────────────────────────────────────────────────
 
 // A line of earbuds.py → { left, right, case, noise }, each part
@@ -655,8 +675,9 @@ function calendarEvent(raw, color) {
     }
     const text = value => typeof value === "string" ? value : ""
     const link = value => text(value).startsWith("https://") ? value : ""
+    const remind = Array.isArray(raw.remind) ? raw.remind.filter(value => Number.isInteger(value) && value >= 0) : []
     return { id: text(raw.id), calendar: raw.calendar, color: color, title: text(raw.title), place: text(raw.place),
-        meet: link(raw.meet), link: link(raw.link), allDay: allDay, start: start, end: end, first: first, last: last }
+        meet: link(raw.meet), link: link(raw.link), remind: remind, allDay: allDay, start: start, end: end, first: first, last: last }
 }
 
 // The cache file → { syncedAt, covers, calendars, events }, null if it is not
@@ -752,6 +773,27 @@ function dayMarks(index, key, calendars) {
     return colors.slice(0, 3)
 }
 
+// What stands out in the calendar, from its file (see MarksController).
+function parseMarks(text) {
+    let read = null
+    try { read = JSON.parse(text) } catch (error) {}
+    const days = {}
+    for (const key in read?.days ?? {})
+        if (/^\d{4}-\d\d-\d\d$/.test(key) && /^#[0-9a-f]{6}$/i.test(read.days[key]))
+            days[key] = read.days[key]
+    return { calendars: Array.isArray(read?.calendars) ? read.calendars.filter(name => typeof name === "string") : [], days: days }
+}
+// The colours a day can take: those of the user's own calendars, each once, or
+// `spare` without any. Few, as they come one after another.
+function markColors(calendars, spare) {
+    const own = [...new Set(calendars.map(calendar => calendar.color))]
+    return (own.length > 0 ? own : spare).slice(0, 6)
+}
+// The one after `color`, the first for none, and "" after the last.
+function nextMark(color, colors) {
+    return colors[colors.indexOf(color) + 1] ?? ""
+}
+
 // What is known of a day: "full", "partial" (some calendar could not be read)
 // or "none". Only a "full" day without events is free.
 function dayCoverage(covers, calendars, key) {
@@ -833,16 +875,46 @@ function scanDelay(soon, failures) {
     return soon ? Math.min(60000, 2500 * Math.pow(2, Math.max(0, Math.min(5, failures)))) : 60000
 }
 
-// The events about to start that have not been told yet (`told`, their keys):
-// [{ event, key, minutes }], the first to start first. The key has the start
-// in it, so one that is moved is told again. A computer that wakes up late
-// tells of it with the minutes that are left.
-function calendarNotices(events, now, minutes, told) {
-    const key = event => event.calendar + "/" + event.id + "@" + event.start
-    return events.filter(event => !event.allDay && event.start > now && event.start - now <= minutes * 60000
-            && !told.includes(key(event)))
-        .sort((a, b) => a.start - b.start)
-        .map(event => ({ event: event, key: key(event), minutes: Math.ceil((event.start - now) / 60000) }))
+// The events to tell of now, the first to start first: [{ event, keys,
+// minutes }], without those in `told`, the keys of the ones before. `mode`:
+//   "reminders"  each at the time of its notifications in Google Calendar,
+//                once if several are due. One that is over an hour late (the
+//                computer slept) is left out, unless the event is that near
+//   "all"        `minutes` before each one, but for those of a whole day
+// The key has the start in it, so an event that is moved is told of again.
+function calendarNotices(events, now, told, mode, minutes) {
+    const minute = 60000, hour = 60 * minute
+    const found = []
+    for (const event of mode === "never" ? [] : events) {
+        const start = event.allDay ? dayStart(event.first).getTime() : event.start
+        const left = start - now
+        // "At the time of the event" is told when it has just begun.
+        if (left <= (mode === "all" ? 0 : -5 * minute))
+            continue
+        const before = mode === "reminders" ? event.remind : event.allDay || minutes <= 0 ? [] : [minutes]
+        const keys = before.filter(value => left <= value * minute && (value * minute - left <= hour || left <= hour))
+            .map(value => event.calendar + "/" + event.id + "@" + start + "-" + value)
+            .filter(key => !told.includes(key))
+        if (keys.length > 0)
+            found.push({ event: event, keys: keys, start: start, minutes: Math.max(0, Math.ceil(left / minute)) })
+    }
+    return found.sort((a, b) => a.start - b.start)
+}
+
+// When an event is, for its notice: what is left, or the day if it is not today.
+function calendarNoticeTime(event, now, tr, clock, shortDate) {
+    const today = dayKey(new Date(now))
+    const date = event.allDay ? dayStart(event.first) : new Date(event.start)
+    const key = dayKey(date)
+    const day = key === today ? tr("Today") : key === addDays(today, 1) ? tr("Tomorrow") : shortDate(date)
+    if (event.allDay)
+        return day
+    const minutes = Math.ceil((event.start - now) / 60000)
+    if (minutes <= 0)
+        return tr("Now")
+    if (minutes < 60)
+        return tr("In %1 min", minutes)
+    return key === today ? tr("In %1", formatDuration(minutes * 60)) : day + " " + clock(date)
 }
 
 function calendarLink(url) {

@@ -13,24 +13,20 @@ TestCase {
         compare(JSON.stringify(actual), JSON.stringify(expected))
     }
 
-    function test_timer_pill_span() {
-        // Set centred on 640: pill 92 + gap 8 + card 160.
-        same(Logic.timerPillSpan(290, 160, 0, 100, 8, 34), { x: 190, width: 92 })
-        // Nothing without a slot, nor while the spring dips under zero.
-        compare(Logic.timerPillSpan(240, 160, 0, 0, 8, 34).width, 0)
-        same(Logic.timerPillSpan(240, 160, 0, -2, 8, 34), { x: 240, width: 0 })
-        // The card is reborn small at the same centre: the pill does not move.
-        same(Logic.timerPillSpan(360, 20, 160, 100, 8, 34), { x: 190, width: 92 })
-        same(Logic.timerPillSpan(280, 180, 160, 100, 8, 34), { x: 180, width: 92 })
-        // It comes out of the card: the gap opens as the drop grows to its height.
-        same(Logic.timerPillSpan(240, 160, 0, 21, 8, 34), { x: 219, width: 17 })
-        same(Logic.timerPillSpan(240, 160, 0, 42, 8, 34), { x: 198, width: 34 })
-    }
-
     function test_short_place() {
         compare(Logic.shortPlace("Dentist, 5 High Street"), "Dentist")
         compare(Logic.shortPlace("Room 3"), "Room 3")
         compare(Logic.shortPlace(undefined), "")
+    }
+
+    function test_dial() {
+        compare(Logic.wrap(-1, 10), 9)
+        compare(Logic.wrap(20, 10), 0)
+        compare(Logic.dialOffset(3, 3, 10), 0)
+        compare(Logic.dialOffset(0, 9, 10), 1)
+        compare(Logic.dialOffset(9, 0, 10), -1)
+        compare(Logic.dialOffset(9, -1.5, 10), 0.5)
+        compare(Logic.dialOffset(4, 23.5, 10), 0.5)
     }
 
     function test_calendar_notice_offline() {
@@ -541,6 +537,30 @@ TestCase {
         verify(Logic.noticeDuration("Tiempo cumplido", true) > 9000)
     }
 
+    function test_file_url() {
+        compare(Logic.fileUrl("/home/me/Imágenes/a #1?.png"), "file:///home/me/Im%C3%A1genes/a%20%231%3F.png")
+    }
+
+    function test_notices_queue() {
+        let list = []
+        for (let id = 1; id <= 9; id++)
+            list = Logic.withNotice(list, { id: id, title: "Notice " + id, event: null })
+        // Those on screen stay; of those that wait, the oldest go.
+        compare(list.map(notice => notice.id).join(), "1,2,3,6,7,8,9")
+        // The first ones fill what is free before any waits.
+        compare(Logic.withNotice([], { id: 1, title: "One" }).length, 1)
+    }
+
+    function test_notices_same_again() {
+        let list = Logic.withNotice([], { id: 1, title: "Low battery", detail: "20%", event: null })
+        list = Logic.withNotice(list, { id: 2, title: "Class", event: { id: "a" } })
+        list = Logic.withNotice(list, { id: 3, title: "Class", event: { id: "b" } })
+        compare(list.length, 3)
+        list = Logic.withNotice(list, { id: 4, title: "Low battery", detail: "10%", event: null })
+        compare(list.map(notice => notice.id).join(), "1,2,3")
+        compare(list[0].detail, "10%")
+    }
+
     function test_low_battery_step() {
         compare(Logic.lowBatteryStep(50, 100), 0)
         compare(Logic.lowBatteryStep(20, 100), 20)
@@ -696,6 +716,26 @@ TestCase {
         compare(Logic.dayMarks(calendar.index, "2026-12-16", calendar.calendars), [])
     }
 
+    function test_marks() {
+        same(Logic.parseMarks(""), { calendars: [], days: {} })
+        same(Logic.parseMarks("[1]"), { calendars: [], days: {} })
+        same(Logic.parseMarks('{"calendars": "x", "days": 3}'), { calendars: [], days: {} })
+        same(Logic.parseMarks('{"calendars": ["A", "", 4], "days": {"2026-12-21": "#16A765", "2026-12-22": "red", "x": "#16a765"}}'),
+            { calendars: ["A", ""], days: { "2026-12-21": "#16A765" } })
+    }
+
+    function test_mark_colors() {
+        const spare = ["#000001", "#000002"]
+        same(Logic.markColors([], spare), spare)
+        const colors = Logic.markColors([{ color: "#111111" }, { color: "#222222" }, { color: "#111111" }], spare)
+        same(colors, ["#111111", "#222222"])
+        compare(Logic.nextMark(undefined, colors), "#111111")
+        compare(Logic.nextMark("#111111", colors), "#222222")
+        compare(Logic.nextMark("#222222", colors), "")
+        // Of a calendar that is no longer there: from the start.
+        compare(Logic.nextMark("#333333", colors), "#111111")
+    }
+
     function test_day_coverage() {
         const covers = { from: "2026-12-01", to: "2027-01-01" }
         const yes = { loaded: true }, no = { loaded: false }
@@ -774,20 +814,71 @@ TestCase {
         const now = Date.UTC(2026, 2, 1, 10, 0)
         const at = minutes => now + minutes * 60000
         const events = [
-            { id: "soon", calendar: "a", start: at(6), allDay: false },
-            { id: "late", calendar: "a", start: at(4), allDay: false },
-            { id: "far", calendar: "a", start: at(11), allDay: false },
-            { id: "begun", calendar: "a", start: at(-1), allDay: false },
-            { id: "day", calendar: "a", start: at(5), allDay: true }
+            { id: "soon", calendar: "a", start: at(6), allDay: false, remind: [] },
+            { id: "late", calendar: "a", start: at(4), allDay: false, remind: [] },
+            { id: "far", calendar: "a", start: at(11), allDay: false, remind: [] },
+            { id: "begun", calendar: "a", start: at(-1), allDay: false, remind: [] },
+            { id: "day", calendar: "a", first: "2026-03-01", start: at(5), allDay: true, remind: [] }
         ]
-        const found = Logic.calendarNotices(events, now, 10, [])
+        const found = Logic.calendarNotices(events, now, [], "all", 10)
         same(found.map(entry => [entry.event.id, entry.minutes]), [["late", 4], ["soon", 6]])
-        const told = found.map(entry => entry.key)
-        compare(Logic.calendarNotices(events, now, 10, told).length, 0)
+        const told = [].concat(...found.map(entry => entry.keys))
+        compare(Logic.calendarNotices(events, now, told, "all", 10).length, 0)
         // Moved to another time, it is news.
         events[0].start = at(8)
-        same(Logic.calendarNotices(events, now, 10, told).map(entry => entry.event.id), ["soon"])
-        compare(Logic.calendarNotices(events, now, 0, []).length, 0)
+        same(Logic.calendarNotices(events, now, told, "all", 10).map(entry => entry.event.id), ["soon"])
+        compare(Logic.calendarNotices(events, now, [], "all", 0).length, 0)
+    }
+
+    function test_calendar_reminders() {
+        const start = new Date(2026, 2, 1, 18, 0).getTime()
+        const event = { id: "e", calendar: "a", start: start, first: "2026-03-01", allDay: false, remind: [10, 30, 1440] }
+        const at = (minutes, told, more) => Logic.calendarNotices([Object.assign({}, event, more)],
+            start - minutes * 60000, told ?? [], "reminders", 10)
+        // Each at its time, with what is left.
+        compare(at(1441).length, 0)
+        compare(at(1440)[0].minutes, 1440)
+        const first = at(30, at(1440)[0].keys)
+        compare(first[0].minutes, 30)
+        compare(at(29, first[0].keys.concat(at(1440)[0].keys)).length, 0)
+        // Several due at once are one notice.
+        compare(at(5).length, 1)
+        compare(at(5)[0].keys.length, 3)
+        compare(at(5, at(5)[0].keys).length, 0)
+        // Over an hour late it is left out, unless the event is that near.
+        compare(at(1380).length, 1)
+        compare(at(1379).length, 0)
+        compare(at(60).length, 1)
+        // Moved, it is news.
+        compare(at(5, at(5)[0].keys, { start: start + 60000 }).length, 1)
+        // At the time of the event.
+        compare(at(1, [], { remind: [0] }).length, 0)
+        compare(at(0, [], { remind: [0] })[0].minutes, 0)
+        compare(at(-4, [], { remind: [0] }).length, 1)
+        compare(at(-5, [], { remind: [0] }).length, 0)
+        // Without notifications, and with them turned off.
+        compare(at(5, [], { remind: [] }).length, 0)
+        compare(Logic.calendarNotices([event], start - 300000, [], "never", 10).length, 0)
+        // Those of a whole day count from its midnight.
+        const eve = new Date(2026, 1, 28, 9, 0).getTime()
+        const day = Object.assign({}, event, { allDay: true, start: 0, remind: [900] })
+        compare(Logic.calendarNotices([day], eve - 60000, [], "reminders", 10).length, 0)
+        compare(Logic.calendarNotices([day], eve, [], "reminders", 10).length, 1)
+    }
+
+    function test_calendar_notice_time() {
+        const now = new Date(2026, 2, 1, 10, 0).getTime()
+        const tr = (text, value) => text.replace("%1", value)
+        const read = event => Logic.calendarNoticeTime(event, now, tr, () => "18:00", () => "5 mar")
+        const at = minutes => read({ allDay: false, start: now + minutes * 60000 })
+        compare(at(0), "Now")
+        compare(at(10), "In 10 min")
+        compare(at(90), "In 1 h 30 min")
+        compare(at(32 * 60), "Tomorrow 18:00")
+        compare(at(80 * 60), "5 mar 18:00")
+        compare(read({ allDay: true, first: "2026-03-01" }), "Today")
+        compare(read({ allDay: true, first: "2026-03-02" }), "Tomorrow")
+        compare(read({ allDay: true, first: "2026-03-05" }), "5 mar")
     }
 
     function test_workspace_windows() {

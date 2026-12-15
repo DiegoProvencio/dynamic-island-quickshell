@@ -32,6 +32,9 @@ Scope {
     readonly property bool timerPaused: timerActive && timerState.left > 0
     readonly property real timerFraction: timerActive ? timerSeconds / timerState.total : 0
 
+    // When it ends, unless it is paused.
+    readonly property date ends: new Date(timerState.endsAt)
+
     // Returns whether a countdown of `seconds` (1 s to 24 h) was started.
     function start(seconds) {
         const total = Math.round(Number(seconds))
@@ -59,7 +62,7 @@ Scope {
 
     // Adds time to the countdown, running or paused.
     function extend(seconds) {
-        if (!timerActive)
+        if (!timerActive || timerSeconds + seconds > 86400)
             return
         timerState.total += seconds
         if (timerPaused)

@@ -1,6 +1,6 @@
 # Dynamic Island for Hyprland
 
-Your music, your earbuds, your notices and your quick settings in one pill at the top of the screen, which grows when you need it. Built with [Quickshell](https://quickshell.org).
+Your music, your earbuds and your quick settings in one pill at the top of the screen, which grows when you need it, with its notices as cards in the top right corner. Built with [Quickshell](https://quickshell.org).
 
 **English** · [Español](README.es.md)
 
@@ -10,12 +10,12 @@ Your music, your earbuds, your notices and your quick settings in one pill at th
 
 - **Music.** Cover, title and synced lyrics in the pill; controls, spectrum and the whole lyrics when you open it. Any MPRIS player works.
 - **Earbuds.** A card as they connect, the charge of each one, and a katana that cuts the island in two when they leave.
-- **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer. The active countdown also has its own pill beside the island.
-- **Calendar.** A month at a glance, with pages that turn.
+- **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer. The countdown runs in a capsule beside the island that empties as the time goes: click it to pause, or point at it to add minutes or cancel it.
+- **Calendar.** A month at a glance, with pages that turn. Connect [Google Calendar](docs/google-calendar.md) to see your agenda beside it, and choose the calendars and days that stand out.
 - **On-screen display.** Volume, brightness, charger and workspace, without a second program.
 - **Workspaces.** It can live in the middle of your bar and show them, and open into an overview with each screen in small.
 - **Privacy.** An orange dot while something listens to the microphone, a violet one while something records the screen. Click them to see which apps listen, and to mute the microphone.
-- **Next event.** With Google Calendar connected, a notice ten minutes before, with a button to join its video call.
+- **Next event.** With Google Calendar connected, a notice when the event's own notification is due, with a button to join its video call.
 - **Manners.** It leaves while a window fills the screen, and rests at 0 % CPU when nothing happens.
 
 <p align="center">
@@ -50,7 +50,7 @@ exec-once = qs -c island-shell
 ```sh
 sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg python \
   bluez bluez-utils pipewire wireplumber cava imagemagick curl networkmanager upower \
-  power-profiles-daemon brightnessctl hyprsunset swaync inter-font noto-fonts-cjk sound-theme-freedesktop
+  power-profiles-daemon brightnessctl hyprsunset swaync inter-font noto-fonts-cjk
 ```
 
 Cover colours also use [Matugen](https://github.com/InioX/matugen) (`matugen-bin` in the AUR).
@@ -90,6 +90,7 @@ Put only what you want to change in `~/.config/island-shell/config.json`. It app
 |---|---|
 | `barMode` | `true`: always there, in the middle of your bar. `false`: it comes out when there is something to say |
 | `idleClock` | Without bar mode, rest as a small clock instead of hiding |
+| `shape` | `"pill"`, floating in the bar, or `"notch"`, hanging from the top edge |
 | `theme` | `"tide"`, dark glass, or `"matugen"`, your wallpaper's colours |
 | `workspaceLabels` | `"numbers"`, `"kanji"`, `"dots"` or your own list |
 | `barScale` | Size of the pill, 0.8 to 1.6 |

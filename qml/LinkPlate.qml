@@ -1,13 +1,15 @@
 import QtQuick
 import "tokens.js" as Tokens
 
-// Lights up behind a text that opens something.
+// Lights up behind a text that opens something. Among tiles it takes their
+// measures: it must line up with them.
 Rectangle {
     id: link
 
     required property var shell
     property string label: ""
     readonly property color ink: shell.themeOnSurface
+    readonly property alias hovered: mouse.containsMouse
 
     signal clicked()
 

@@ -12,11 +12,13 @@ Column {
     required property var shell
     // Not where something else takes the end of the pill. In the control
     // centre it is the microphone's button that tells.
-    property real shade: shell.expanded || shell.mode === "notice" ? 0 : 1
+    property real shade: shell.expanded ? 0 : 1
     Behavior on shade { NumberAnimation { duration: Tokens.time.quick } }
 
     opacity: shade * shell.detailsBaseOpacity
-    spacing: 4
+    // The gap lives inside each dot's slot, so that a dot leaving or coming
+    // moves the other one smoothly instead of snapping it to the middle.
+    spacing: 0
 
     Repeater {
         model: [
@@ -36,7 +38,7 @@ Column {
             }
 
             width: 6
-            height: 6
+            height: 10 * presence   // the dot and its gap, 4 px
             visible: presence > 0
             Accessible.role: Accessible.Indicator
             Accessible.name: modelData.name
@@ -51,11 +53,11 @@ Column {
                 opacity: 0
             }
             Rectangle {
-                anchors.fill: parent
-                radius: 3
+                anchors.centerIn: parent
+                width: 6; height: 6; radius: 3
                 antialiasing: true
                 color: dot.tone
-                scale: dot.presence
+                scale: Math.max(0, dot.presence)
             }
             ParallelAnimation {
                 id: call

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "shaders.js" as Shaders
 
 // The lit edge of the card: assets/shaders/rim.frag.
 ShaderEffect {
@@ -9,5 +10,5 @@ ShaderEffect {
     property real bevel: 5
     property size area: Qt.size(width, height)
 
-    fragmentShader: "file://" + Quickshell.shellDir + "/assets/shaders/rim.frag.qsb"
+    fragmentShader: Shaders.url(Quickshell.shellDir, "rim.frag")
 }

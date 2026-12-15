@@ -26,9 +26,11 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 | `batteryWarnings` | `true` | `true`, `false` | Notices at 20 % and 10 %, of the laptop and of the earbuds |
 | `earbudDetails` | `true` | `true`, `false` | Ask the earbuds for the charge of each one ([which brands](earbuds.md)) |
 | `privacy` | `true` | `true`, `false` | Dots while the microphone or the screen is being used |
-| `timerSound` | `true` | `true`, `false` | Sound when the timer ends |
-| `eventNotice` | `10` | 0 to 60 | Minutes before an event of Google Calendar to tell of it, 0 for never |
+| `timerSound` | `true` | `true`, `false` | A soft sound when the timer reaches its end; never when you cancel it |
+| `eventNotices` | `"reminders"` | `"reminders"`, `"all"`, `"never"` | Which events of Google Calendar to tell of: those with a notification, when it is due; all of them; or none |
+| `eventNotice` | `10` | 0 to 60 | With `"all"`, the minutes before each event; 0 for never |
 | `overviewPreviews` | `true` | `true`, `false` | The windows of each workspace in small in the overview |
+| `wallpaper` | `"auto"` | `"auto"`, `"none"`, a path | The picture behind them. Found by itself with awww, swww, hyprpaper, wpaperd, swaybg or Waypaper |
 | `nightTemperature` | `4500` | 1000 to 20000 | Kelvin of the night light |
 
 ## Where and how it rests
@@ -48,9 +50,10 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 
 | Option | Default | Values | |
 |---|---|---|---|
+| `shape` | `"pill"` | `"pill"`, `"notch"` | A pill that floats in the bar, or a notch that hangs from the top edge of the screen. The notch is solid: black, or the surface of your wallpaper's colours. A panel comes off the edge and is a card: with the pill, of glass; with the notch, of the same black that clears into glass towards the bottom |
 | `theme` | `"tide"` | `"tide"`, `"matugen"` | Dark glass, or the colours of your wallpaper |
-| `blur` | `true` | `true`, `false` | Blur what is behind the glass (Hyprland 0.57 or later) |
-| `glassOpacity` | `0.85` | 0.2 to 1 | How solid the glass is |
+| `blur` | `true` | `true`, `false` | Blur what is behind the glass (Hyprland 0.57 or later). With the notch, only in the panels |
+| `glassOpacity` | `0.85` | 0.2 to 1 | How solid the glass is. With the notch, at the bottom of the panels |
 | `coverAccent` | `true` | `true`, `false` | Take the accent from the cover that is playing (needs Matugen) |
 | `hoverEffects` | `true` | `true`, `false` | Grow a little, and say more, under the pointer |
 | `font` | `""` | a font family | Empty takes Inter, or the first good one you have |

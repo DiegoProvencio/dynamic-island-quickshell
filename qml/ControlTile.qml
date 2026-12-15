@@ -43,10 +43,9 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: 38; height: 38; radius: 19
         antialiasing: true
-        color: tile.active ? Qt.lighter(tile.shell.toneFor(Tokens.tone.blue), chipMouse.containsMouse ? 1.1 : 1)
-            : Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b, chipMouse.containsMouse ? 0.2 : 0.12)
+        color: Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b, chipMouse.containsMouse ? 0.2 : 0.12)
         scale: chipMouse.pressed ? 0.9 : chipMouse.containsMouse ? 1.06 : 1
-        Behavior on color { ColorAnimation { duration: Tokens.time.base } }
+        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
         Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
         Accessible.role: Accessible.CheckBox
@@ -54,8 +53,14 @@ Rectangle {
         Accessible.checked: tile.active
         Accessible.onPressAction: tile.toggled()
 
+        FillDisc {
+            id: disc
+            on: tile.active
+            tone: Qt.lighter(tile.shell.toneFor(Tokens.tone.blue), chipMouse.containsMouse ? 1.1 : 1)
+        }
         IslandIcon {
             anchors.centerIn: parent
+            scale: 1 + 0.12 * disc.jump
             name: tile.icon
             size: 19
             color: tile.active ? (tile.shell.tideTheme ? "white" : tile.shell.themeSurfaceLow) : tile.ink

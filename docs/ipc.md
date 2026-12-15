@@ -27,7 +27,7 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 
 | Timer | |
 |---|---|
-| `startTimer 25` | Minutes |
+| `startTimer 25` | Minutes. A click on the countdown beside the island pauses it and starts it again; with the pointer on it, a wheel chooses how many to add, from 1 to 60, and a click adds them |
 | `toggleTimer`, `cancelTimer` | Pause or resume, and cancel |
 
 | Workspaces | |
@@ -43,9 +43,9 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 
 | Other | |
 |---|---|
-| `notice "Title" "Text"` | Show a notice of your own |
+| `notice "Title" "Text"` | Show a notice of your own, in a card at the top right corner of the screen |
 | `toggleCaffeine` | Keep the computer awake |
-| `toggleBarMode`, `toggleIdleClock` | Until the next start ([options](configuration.md)) |
+| `toggleShape`, `toggleBarMode`, `toggleIdleClock` | Until the next start ([options](configuration.md)) |
 | `previewConnect`, `previewDisconnect` | Play the earbuds' arrival and the katana without touching them |
 
 `swipeStart`, `swipeTo`, `swipeFinish`, `swipeCancel` and `viewSwipe` are for [touchpad gestures](hyprland.md#touchpad-gestures), and `clickOutside` is the island's own.
@@ -56,4 +56,4 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 make && qs -c island-shell ipc call island notice "Build" "It compiles"
 ```
 
-One that arrives while another is up waits for its turn, up to four. The island does not replace your notification daemon.
+Up to three are on screen at once, and four more may wait for their turn. The same title again brings its card up to date. The island does not replace your notification daemon.

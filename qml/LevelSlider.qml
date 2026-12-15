@@ -28,6 +28,22 @@ Item {
 
     implicitHeight: 40
 
+    // Dragged past an end it gives a little that way, less and less, and comes
+    // back when it is let go.
+    property real pull: 0
+    SpringAnimation { id: back; target: slider; property: "pull"; to: 0; spring: 4; damping: 0.36; epsilon: 0.05 }
+    property real swell: mouse.pressed ? 1.04 : 1
+    Behavior on swell { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
+    transform: Scale {
+        origin.x: slider.pull < 0 ? slider.width : 0
+        origin.y: slider.height / 2
+        xScale: 1 + Math.abs(slider.pull) / Math.max(1, slider.width)
+        yScale: slider.swell
+    }
+    // Its icon jumps as it reaches an end by hand.
+    readonly property int end: position <= 0 ? -1 : position >= 1 ? 1 : 0
+    onEndChanged: if (end !== 0 && held) bump.restart()
+
     Accessible.role: Accessible.Slider
     Accessible.name: label
     Accessible.onIncreaseAction: slider.moved(Math.min(1, slider.value + 0.05))
@@ -42,6 +58,7 @@ Item {
     }
 
     Rectangle {
+        id: fill
         height: parent.height
         // It fills up as the control centre opens.
         width: height + (parent.width - height) * slider.position * slider.shell.unfold
@@ -54,26 +71,33 @@ Item {
     }
 
     IslandIcon {
+        id: glyph
         x: (parent.height - size) / 2
         anchors.verticalCenter: parent.verticalCenter
         name: slider.icon
         size: 18
         color: slider.iconColor
+        SequentialAnimation {
+            id: bump
+            NumberAnimation { target: glyph; property: "scale"; to: 1.18; duration: 100; easing.type: Easing.OutCubic }
+            NumberAnimation { target: glyph; property: "scale"; to: 1; duration: Tokens.time.base; easing.type: Easing.OutCubic }
+        }
     }
 
-    Text {
-        textFormat: Text.PlainText
-        anchors.right: parent.right
-        anchors.rightMargin: 14
-        anchors.verticalCenter: parent.verticalCenter
-        text: slider.shell.tr("%1%", Math.round(slider.position * 100))
-        // Flips once the fill reaches the label.
-        color: slider.position > 0.9 ? slider.iconColor : slider.foreground
-        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
-        font.family: slider.shell.uiFont
-        font.pixelSize: Tokens.text.label
-        font.weight: Font.DemiBold
-        font.features: { "tnum": 1 }
+    // Written twice, each one cut where the fill ends: it changes colour as the
+    // fill goes under it.
+    Item {
+        x: fill.width
+        width: slider.width - x
+        height: parent.height
+        clip: true
+        SliderReading { owner: slider; end: parent.width; color: slider.foreground }
+    }
+    Item {
+        width: fill.width
+        height: parent.height
+        clip: true
+        SliderReading { owner: slider; end: slider.width; color: slider.iconColor }
     }
 
     MouseArea {
@@ -86,6 +110,9 @@ Item {
         property real pressX: 0
 
         function update(x) {
+            const past = x < 0 ? x : Math.max(0, x - slider.width)
+            back.stop()
+            slider.pull = Math.sign(past) * Tokens.slider.stretch * (1 - Math.exp(-Math.abs(past) / 60))
             slider.dragValue = Math.max(0, Math.min(1, (x - slider.height / 2) / (slider.width - slider.height)))
             slider.moved(slider.dragValue)
         }
@@ -105,7 +132,9 @@ Item {
             onIcon = false
             update(event.x)
         }
+        onCanceled: back.start()
         onReleased: {
+            back.start()
             if (onIcon)
                 slider.iconClicked()
             else
@@ -114,6 +143,7 @@ Item {
         onWheel: (wheel) => {
             if (wheel.angleDelta.y === 0)
                 return
+            landing.stop()
             const next = Math.max(0, Math.min(1, slider.value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05)))
             // Scrolling up never lowers a value above the range (volume over 100 %).
             if (wheel.angleDelta.y > 0 && next <= slider.value)

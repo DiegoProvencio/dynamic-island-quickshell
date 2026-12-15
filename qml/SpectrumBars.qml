@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "shaders.js" as Shaders
 
 // The bars of the spectrum, drawn by assets/shaders/spectrum.frag: one item
 // with one property to change per frame of CAVA, where a rectangle per bar
@@ -52,6 +53,6 @@ Item {
         readonly property color tertiary: spectrum.tertiary
         property matrix4x4 bars
         property real rest: 0
-        fragmentShader: "file://" + Quickshell.shellDir + "/assets/shaders/spectrum.frag.qsb"
+        fragmentShader: Shaders.url(Quickshell.shellDir, "spectrum.frag")
     }
 }

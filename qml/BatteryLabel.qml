@@ -7,11 +7,13 @@ Row {
 
     required property var shell
     property real level: -1     // 0–100, negative when unknown
+    // False where the figure is set as the view arrives, not changed in sight.
+    property bool rolls: true
 
     spacing: 6
 
-    Text {
-        textFormat: Text.PlainText
+    RollingText {
+        rolls: label.rolls
         anchors.verticalCenter: parent.verticalCenter
         text: label.level < 0 ? "—" : label.shell.tr("%1%", Math.round(label.level))
         color: label.shell.themeOnSurface

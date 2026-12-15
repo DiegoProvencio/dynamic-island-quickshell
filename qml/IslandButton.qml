@@ -15,6 +15,8 @@ Item {
 
     // Keeps an accent tint while a mode (shuffle, repeat…) is on.
     property bool active: false
+    // -1 or 1 for one that skips: its icon leans that way when pressed.
+    property int nudge: 0
 
     signal clicked()
 
@@ -45,9 +47,25 @@ Item {
         Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
         Behavior on border.color { ColorAnimation { duration: Tokens.time.quick } }
 
+        // The one that goes fades under the one that comes.
+        IslandIcon {
+            id: leaving
+            property string last: ""
+            anchors.centerIn: parent
+            name: last
+            size: button.iconSize
+            color: glyphIcon.color
+            opacity: 0
+            visible: opacity > 0
+            NumberAnimation on opacity { id: fading; running: false; from: 0.8; to: 0; duration: Tokens.time.quick }
+        }
         IslandIcon {
             id: glyphIcon
+            // Back with a spring that hardly rebounds.
+            property real push: mouse.pressed ? button.nudge * Tokens.motion.nudge : 0
+            Behavior on push { SpringAnimation { spring: 4; damping: 0.45; epsilon: 0.01 } }
             anchors.centerIn: parent
+            anchors.horizontalCenterOffset: push
             name: button.icon
             size: button.iconSize
             color: button.filled ? button.contrastColor : button.active ? button.accent : button.foreground
@@ -55,7 +73,16 @@ Item {
             Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
 
             // A changed glyph (play/pause, repeat) springs in from 80 %.
-            onNameChanged: glyphPop.restart()
+            property string shown: ""
+            Component.onCompleted: shown = name
+            onNameChanged: {
+                if (shown !== "") {
+                    leaving.last = shown
+                    fading.restart()
+                    glyphPop.restart()
+                }
+                shown = name
+            }
             NumberAnimation {
                 id: glyphPop
                 target: glyphIcon

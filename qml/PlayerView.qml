@@ -51,27 +51,25 @@ Item {
         height: cover.height
         transform: Rise { shell: player.shell; step: 1 }
 
-        Text {
+        SwapText {
             id: title
-            textFormat: Text.PlainText
             anchors.left: parent.left
             anchors.right: spectrum.left
             anchors.rightMargin: 14
-            text: player.shell.trackTitle || player.shell.tr("Now playing")
-            opacity: player.shell.titleFlying ? 0 : 1
+            value: player.shell.trackTitle || player.shell.tr("Now playing")
+            dim: player.shell.titleFlying ? 0 : 1
             color: player.shell.themeOnSurface
             font.family: player.shell.uiFont
             font.pixelSize: Tokens.text.title
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
-        Text {
-            textFormat: Text.PlainText
+        SwapText {
             anchors.left: parent.left
             anchors.right: title.right
             anchors.top: title.bottom
             anchors.topMargin: 1
-            text: player.shell.trackArtist || player.shell.tr("Unknown artist")
+            value: player.shell.trackArtist || player.shell.tr("Unknown artist")
             color: player.shell.themeOnSurfaceVariant
             font.family: player.shell.uiFont
             font.pixelSize: Tokens.text.label
@@ -90,10 +88,13 @@ Item {
             maxHeight: height
             minimumHeight: 3
             amplitudeScale: height / 100
-            readonly property bool dim: player.shell.tideTheme && !player.shell.displayPlaying
-            primary: dim ? player.shell.tideVioletPaused : player.shell.accentPrimary
-            secondary: dim ? player.shell.tideVioletPaused : player.shell.accentSecondary
-            tertiary: dim ? player.shell.tideVioletPaused : player.shell.accentTertiary
+            // Paused they lose their colour as they go down.
+            property real calm: player.shell.tideTheme && !player.shell.displayPlaying ? 1 : 0
+            Behavior on calm { NumberAnimation { duration: Tokens.time.fill; easing.type: Easing.OutQuad } }
+            function tinted(accent) { return player.shell.blendTint(accent, player.shell.tideVioletPaused, calm) }
+            primary: tinted(player.shell.accentPrimary)
+            secondary: tinted(player.shell.accentSecondary)
+            tertiary: tinted(player.shell.accentTertiary)
         }
 
         ThinSlider {
@@ -110,6 +111,9 @@ Item {
             shell: player.shell
             y: 59
             font.pixelSize: Tokens.text.caption
+            // Brighter while the bar is dragged, to read what it is choosing.
+            color: seek.held ? player.shell.themeOnSurface : player.shell.themeOnSurfaceVariant
+            Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
             text: player.shell.formatTime(player.progress * player.shell.trackLength)
         }
         NoteText {
@@ -140,6 +144,7 @@ Item {
             PlayerButton {
                 shell: player.shell
                 icon: "previous"; iconSize: 20
+                nudge: -1
                 label: player.shell.tr("Previous track")
                 onClicked: player.shell.queueTrackChange(-1)
             }
@@ -157,6 +162,7 @@ Item {
             PlayerButton {
                 shell: player.shell
                 icon: "next"; iconSize: 20
+                nudge: 1
                 label: player.shell.tr("Next track")
                 onClicked: player.shell.queueTrackChange(1)
             }
@@ -190,7 +196,7 @@ Item {
             height: parent.height
             radius: height / 2
             antialiasing: true
-            readonly property bool usable: player.shell.lyricsSynced
+            readonly property bool usable: player.shell.lyricsRoom
             readonly property color ink: player.shell.themeOnSurface
             color: Qt.rgba(ink.r, ink.g, ink.b, !usable ? 0 : stripMouse.containsMouse ? 0.13 : 0.07)
             Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
@@ -247,8 +253,12 @@ Item {
             anchors.right: center.left
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            width: 92
+            // Without lyrics it takes the room of their line, as far as the
+            // column of the track: alone at the right it belonged to nothing.
+            width: lyricStrip.usable ? 92 : column.width - 71
+            Behavior on width { NumberAnimation { duration: Tokens.time.page; easing.type: Easing.OutCubic } }
             label: player.shell.tr("Volume")
+            glides: true
             value: player.shell.system.volumeMuted ? 0 : player.shell.system.volume
             color: player.shell.themeOnSurface
             onMoved: (level) => player.shell.system.setVolume(level)

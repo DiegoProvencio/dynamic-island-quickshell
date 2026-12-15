@@ -1,23 +1,30 @@
 # How it is built
 
-One window, one card, many views. A running timer has a pill of its own to the left of the card (`TimerPill.qml`), the two centred as a set: `timerSlot`, its width plus the gap, moves with the card's spring. It leaves while a panel is open. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
+One window, one card, many views. Two things live apart from it, each in a window of its own that is on screen only while it is needed: a running timer, in a capsule to the left of the island (`TimerWindow.qml`, `TimerPill.qml`), and the notices, cards at the top right corner of the screen (`NoticeWindow.qml`, `NoticeCard.qml`). The timer follows the card's edge but never moves it, grows sideways under the pointer, never below the island, and leaves while a panel is open; a notice does not wait for one to close. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
 
 ## The map
 
 | Where | What |
 |---|---|
 | `qml/EarbudIsland.qml` | What shows, the card and its motion, gestures, commands, the window |
-| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, earbuds and Google Calendar |
+| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, notices, earbuds, Google Calendar and what the user highlights in it (`MarksController`) |
 | `qml/Compact*View.qml` | The pill's views, on top of `ModeView` |
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
+| `PageSlide` | How those pages, and the ones of the agenda, come in and leave |
+| `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
-| `WorkspacePreview` | The windows of a workspace in small, one capture each, in the overview |
+| `WorkspaceScreen`, `WorkspacePreview` | A workspace in small, in the overview: the wallpaper (`scripts/wallpaper.sh` finds it) and on it its windows, one capture each as it opens. Following them live kept the island drawing. `TravellingTile` carries the very same item while the tiles fly. A click on a window goes to it |
+| `TimerWindow`, `TimerPill`, `TimerRow` | The countdown, in a capsule beside the island and in the control centre; both empty with `TimerDrain` |
+| `NoticeWindow`, `NoticeCard` | The notices, cards stacked at the top right corner |
+| `NotchSurface`, `BubbleSurface` | What the notch, and what floats apart from the island, are made of |
 | `Traveller`, `Travelling*`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
+| `RollingText`, `SwapText`, `FadingText`, `FillDisc` | Small changes: figures that roll, a text that gives way to another, a button that fills with its colour |
 | `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
 | `qml/logic.js`, `qml/config.js`, `qml/i18n.js` | Pure functions, options and languages: no state, all tested |
 | `scripts/` | What QML cannot do: Bluetooth, the earbuds' protocol, lyrics, cover colours |
+| `assets/sounds` | The sound of a finished timer and the script that makes it (`make sounds`) |
 | `tests/` | No hardware, no network, no sound |
 
 Every view receives the root as `shell`, and reads from it the state, the colours and the actions: `shell.trackTitle`, `shell.themePrimary`, `shell.togglePlayback()`.
@@ -28,9 +35,8 @@ The first that applies wins:
 
 1. the earbuds connecting or disconnecting;
 2. an open panel;
-3. a notice;
-4. the volume, brightness, charger or workspace;
-5. the view you picked, or else music and the workspaces or the clock. The timer is drawn beside the card when it is compact.
+3. the volume, brightness, charger or workspace;
+4. the view you picked, or else music and the workspaces or the clock. The timer floats beside the card while that is compact.
 
 ## Adding a view
 
@@ -42,6 +48,8 @@ The first that applies wins:
 ## Rules that save you an afternoon
 
 - Quickshell reloads when the **content** of a file changes. Test the reload as well as the start: a component declared inline can load once and fail the second time, so new ones get a file.
+- What must survive a reload goes in `PersistentProperties` as plain values or JSON text: an array belongs to the engine that goes.
+- The JavaScript engine is Qt's, not a browser's: `flatMap`, for one, is missing.
 - Inside `onSomethingChanged`, bindings that depend on `something` may still hold the old value.
 - Nothing animates for ever. At rest the island draws zero frames; keep it so.
 - Text that comes from outside is always `Text.PlainText`.
@@ -49,7 +57,7 @@ The first that applies wins:
 
 ## Shaders
 
-The compiled `.qsb` files are in the repository, so running the island needs no compiler. After editing a `.frag` or `.vert`, run `make shaders` (it needs `qsb`, from `qt6-shadertools`); a test notices if you forget.
+The compiled `.qsb` files are in the repository, so running the island needs no compiler. After editing a `.frag` or `.vert`, run `make shaders` (it needs `qsb`, from `qt6-shadertools`); a test notices if you forget. Load them with `Shaders.url()`: Qt keeps a shader it has loaded for as long as the island runs, so a reload would go on with the old one if its address were the same.
 
 ## Tests
 

@@ -14,29 +14,16 @@ Item {
     readonly property var system: shell.system
 
     // ── Pages ───────────────────────────────────────────────────────────────
-    readonly property string page: shell.controlPage
-    // The page on screen, kept while it slides out.
-    property string shownPage: page
-    onPageChanged: if (page !== "") shownPage = page
-    // 0: main page, 1: `shownPage`.
-    property real depth: page !== "" ? 1 : 0
-    Behavior on depth { NumberAnimation { duration: Tokens.time.out + Tokens.time.enter; easing.type: Easing.OutSine } }
-    // One leaves before the other can be read, both sliding the same way
-    // and no further than the margin, where the card would cut them.
-    readonly property real gone: Math.min(1, depth / 0.46)
-    readonly property real come: Math.max(0, (depth - 0.46) / 0.54)
+    PageSlide { id: pages; page: center.shell.controlPage }
 
     Loader {
-        id: pageLoader
         width: parent.width
         height: parent.height
-        x: Tokens.space.panel * (1 - center.come)
-        opacity: center.come
-        active: center.depth > 0
-        // Not before it has arrived: the second click of a double one would
-        // land on a row that was not there for the first.
-        enabled: center.page !== "" && center.depth === 1
-        sourceComponent: ({ wifi: wifiPage, bluetooth: bluetoothPage, audio: audioPage, power: powerPage, privacy: privacyPage })[center.shownPage] ?? null
+        x: pages.pageX
+        opacity: pages.come
+        active: pages.depth > 0
+        enabled: pages.arrived
+        sourceComponent: ({ wifi: wifiPage, bluetooth: bluetoothPage, audio: audioPage, power: powerPage, privacy: privacyPage })[pages.shown] ?? null
     }
     Component { id: wifiPage; WifiPage { shell: center.shell } }
     Component { id: bluetoothPage; BluetoothPage { shell: center.shell } }
@@ -49,64 +36,78 @@ Item {
         width: parent.width
         // Its own, also while the panel takes the height of a page.
         height: center.shell.controlHeight
-        x: -Tokens.space.panel * center.gone
-        opacity: 1 - center.gone
+        x: pages.mainX
+        opacity: 1 - pages.gone
         visible: opacity > 0
-        enabled: center.page === ""
+        enabled: pages.page === ""
 
         // ── Time and date, battery ──────────────────────────────────────────
         Item {
             id: header
             x: Tokens.space.panel
-            y: 18
+            y: Tokens.space.panel
             width: parent.width - 2 * x
-            height: 52
+            height: Tokens.header.height
+
+            readonly property real column: (width - 10) / 2
+            // Room for a note with its arrow. One that is too long is said in
+            // fewer words: it must not reach what is next to it.
+            readonly property real dateRoom: column - 2 * Tokens.header.inset - 15
+            readonly property real chargeRoom: cover.visible
+                ? column - Tokens.header.inset - 15 - cover.offset - cover.width - Tokens.header.inset - 4 : dateRoom
+            readonly property string longDate: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM"))
+            TextMetrics { id: dateSize; font: dateText.font; text: header.longDate }
+            TextMetrics { id: chargeSize; font: dateText.font; text: center.system.batteryDetail }
 
             LinkPlate {
                 shell: center.shell
-                anchors.left: parent.left
-                anchors.leftMargin: -8
-                y: -3
-                width: Math.max(clock.width, date.width) + 16
-                height: parent.height + 6
+                width: header.column
+                height: parent.height
+                radius: Tokens.radius.tile
                 label: center.shell.tr("Open the calendar")
                 onClicked: center.shell.openPanel("calendar")
-            }
-            Text {
-                id: clock
-                textFormat: Text.PlainText
-                anchors.verticalCenter: parent.top
-                anchors.verticalCenterOffset: 17
-                visible: !center.shell.clockFlying
-                text: center.shell.formatClock(center.shell.now)
-                color: center.shell.themeOnSurface
-                font.family: center.shell.uiFont
-                font.pixelSize: Tokens.text.display
-                font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
-            }
-            Row {
-                id: date
-                anchors.bottom: parent.bottom
-                spacing: 3
-                NoteText { shell: center.shell; text: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM")) }
-                IslandIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "chevronRight"
-                    size: 12
-                    color: center.shell.themeOnSurfaceVariant
+
+                RollingText {
+                    x: Tokens.header.inset
+                    anchors.verticalCenter: parent.top
+                    anchors.verticalCenterOffset: Tokens.header.title
+                    visible: !center.shell.clockFlying
+                    text: center.shell.formatClock(center.shell.now)
+                    color: center.shell.themeOnSurface
+                    font.family: center.shell.uiFont
+                    font.pixelSize: Tokens.text.display
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                }
+                Row {
+                    x: Tokens.header.inset
+                    anchors.verticalCenter: parent.top
+                    anchors.verticalCenterOffset: Tokens.header.note
+                    spacing: 3
+                    NoteText {
+                        id: dateText
+                        shell: center.shell
+                        text: dateSize.advanceWidth <= header.dateRoom ? header.longDate
+                            : center.shell.formatDate(center.shell.now, center.shell.tr("ddd, d MMMM"))
+                    }
+                    IslandIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "chevronRight"
+                        size: 12
+                        color: center.shell.themeOnSurfaceVariant
+                    }
                 }
             }
 
             LinkPlate {
                 shell: center.shell
-                id: battery
                 visible: center.system.hasBattery
                 anchors.right: parent.right
-                anchors.rightMargin: -8
-                y: -3
-                width: Math.max(charge.width, detail.width) + 16
-                height: parent.height + 6
+                // No wider than what it says.
+                width: Math.min(header.column, 2 * Tokens.header.inset
+                    + Math.max(chargeNote.width, charge.width + (center.system.charging ? 17 : 0)))
+                height: parent.height
+                radius: Tokens.radius.tile
                 label: center.shell.tr("Battery and power")
                 onClicked: center.shell.controlPage = "power"
 
@@ -114,8 +115,9 @@ Item {
                     id: charge
                     shell: center.shell
                     anchors.right: parent.right
-                    anchors.rightMargin: 8
-                    y: 12
+                    anchors.rightMargin: Tokens.header.inset
+                    anchors.verticalCenter: parent.top
+                    anchors.verticalCenterOffset: Tokens.header.title
                     level: center.system.batteryLevel
                 }
                 IslandIcon {
@@ -128,13 +130,17 @@ Item {
                     color: center.shell.toneFor(Tokens.tone.green)
                 }
                 Row {
-                    id: detail
+                    id: chargeNote
                     anchors.right: parent.right
-                    anchors.rightMargin: 8
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 3
+                    anchors.rightMargin: Tokens.header.inset
+                    anchors.verticalCenter: parent.top
+                    anchors.verticalCenterOffset: Tokens.header.note
                     spacing: 3
-                    NoteText { shell: center.shell; text: center.system.batteryDetail }
+                    NoteText {
+                        shell: center.shell
+                        text: chargeSize.advanceWidth <= header.chargeRoom || center.system.batteryTime === ""
+                            ? center.system.batteryDetail : center.system.batteryTime
+                    }
                     IslandIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "chevronRight"
@@ -143,19 +149,17 @@ Item {
                     }
                 }
             }
-            IslandButton {
-                visible: center.shell.mediaAvailable
-                anchors.right: battery.visible ? battery.left : parent.right
-                anchors.rightMargin: 4
-                // In line with the charge beside it.
-                y: battery.y + charge.y + (charge.height - height) / 2
-                width: 36; height: 36
-                icon: "music"
-                iconSize: 19
-                label: center.shell.tr("Open the player")
-                foreground: center.shell.themeOnSurface
-                onClicked: center.shell.openPanel("player")
-            }
+        }
+
+        // What sounds, beside the charge and in line with the round button of
+        // the tile below. It opens the player.
+        CoverButton {
+            id: cover
+            readonly property real offset: Tokens.header.cover.x
+            shell: center.shell
+            visible: center.shell.mediaAvailable
+            x: center.system.hasBattery ? header.x + header.width - header.column + offset : header.x + header.width - width
+            y: header.y + (header.height - height) / 2
         }
 
         Column {
@@ -301,19 +305,27 @@ Item {
 
         // ── Timer ───────────────────────────────────────────────────────────
         Item {
+            id: timerSlot
             x: Tokens.space.panel
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 18
+            anchors.bottomMargin: 15
             width: parent.width - 2 * x
-            height: 34
+            height: 40
             transform: Rise { shell: center.shell; step: 5 }
+            // 0 the minutes to start one, 1 the one that is running.
+            property real running: center.shell.timerActive ? 1 : 0
+            Behavior on running { NumberAnimation { duration: Tokens.time.appear; easing.type: Easing.OutCubic } }
 
             Item {
                 anchors.fill: parent
-                visible: !center.shell.timerActive
+                opacity: Math.max(0, 1 - 2 * parent.running)
+                visible: opacity > 0
+                enabled: !center.shell.timerActive
 
                 IslandIcon {
                     id: timerIcon
+                    // Under the icons of the sliders.
+                    x: 20 - size / 2
                     anchors.verticalCenter: parent.verticalCenter
                     name: "timer"
                     size: 19
@@ -346,38 +358,14 @@ Item {
                 }
             }
 
-            TimerReadout {
+            TimerRow {
                 shell: center.shell
-                anchors.verticalCenter: parent.verticalCenter
-                visible: center.shell.timerActive
-                size: 27
-            }
-            Row {
-                visible: center.shell.timerActive
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
-                Chip {
-                    shell: center.shell
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "+5 min"
-                    label: center.shell.tr("Add five minutes")
-                    onClicked: center.shell.extendTimer(300)
-                }
-                IslandButton {
-                    icon: center.shell.timerPaused ? "play" : "pause"
-                    iconSize: 18
-                    label: center.shell.timerPaused ? center.shell.tr("Resume the timer") : center.shell.tr("Pause the timer")
-                    foreground: center.shell.themeOnSurface
-                    onClicked: center.shell.toggleTimer()
-                }
-                IslandButton {
-                    icon: "close"
-                    iconSize: 17
-                    label: center.shell.tr("Cancel the timer")
-                    foreground: center.shell.themeOnSurface
-                    onClicked: center.shell.cancelTimer()
-                }
+                anchors.fill: parent
+                opacity: Math.max(0, 2 * parent.running - 1)
+                scale: 0.94 + 0.06 * parent.running
+                transformOrigin: Item.Left
+                visible: opacity > 0
+                enabled: center.shell.timerActive
             }
         }
     }

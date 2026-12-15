@@ -20,23 +20,24 @@ Item {
     Item {
         id: header
         x: Tokens.space.panel
-        y: Tokens.space.panel
+        y: Tokens.space.panel - 4
         width: parent.width - 2 * x
-        height: 38
+        height: 46
 
         LinkPlate {
             shell: view.shell
-            x: -8
-            y: -4
-            width: Math.max(title.width + 18, doing.width) + 16
-            height: parent.height + 8
+            width: Math.max(title.width + 18, doing.width) + 2 * Tokens.header.inset
+            height: parent.height
+            radius: Tokens.radius.tile
             label: view.shell.tr("Other Bluetooth devices")
             onClicked: view.shell.openControlPage("bluetooth")
         }
         Text {
             id: title
+            x: Tokens.header.inset
+            y: 4
             textFormat: Text.PlainText
-            width: Math.min(implicitWidth, header.width - release.width - 40)
+            width: Math.min(implicitWidth, header.width - release.width - 60)
             // On its way from the pill or back it is drawn by its Traveller.
             opacity: view.shell.nameFlying ? 0 : 1
             text: view.shell.deviceLabel
@@ -59,7 +60,9 @@ Item {
         NoteText {
             id: doing
             shell: view.shell
+            x: Tokens.header.inset
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: 4
             readonly property int lowest: view.buds.lowest
             readonly property string status: Logic.earbudsStatus(view.buds.left, view.buds.right, view.shell.tr)
             text: lowest < 0 || lowest >= 35 ? status

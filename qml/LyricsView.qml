@@ -13,10 +13,10 @@ Item {
     CoverArt {
         id: cover
         x: Tokens.space.panel
-        y: 18
+        y: Tokens.space.panel
         width: 40; height: 40
         shell: lyrics.shell
-        radius: 10
+        radius: 12
         visible: !lyrics.shell.coverFlying
     }
     Item {
@@ -33,24 +33,22 @@ Item {
             anchors.right: buttons.left
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            Text {
-                textFormat: Text.PlainText
+            SwapText {
                 width: parent.width
-                text: lyrics.shell.trackTitle
-                opacity: lyrics.shell.titleFlying ? 0 : 1
+                value: lyrics.shell.trackTitle
+                dim: lyrics.shell.titleFlying ? 0 : 1
                 color: lyrics.shell.themeOnSurface
                 font.family: lyrics.shell.uiFont
                 font.pixelSize: Tokens.text.body
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
-            Text {
-                textFormat: Text.PlainText
+            SwapText {
                 width: parent.width
-                text: lyrics.shell.trackArtist
+                value: lyrics.shell.trackArtist
                 // The cover passes over it on its way in.
-                opacity: lyrics.shell.coverFlying ? 0 : 1
-                Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+                dim: lyrics.shell.coverFlying ? 0 : 1
+                Behavior on dim { NumberAnimation { duration: Tokens.time.quick } }
                 color: lyrics.shell.themeOnSurfaceVariant
                 font.family: lyrics.shell.uiFont
                 font.pixelSize: Tokens.text.caption
@@ -80,18 +78,40 @@ Item {
         }
     }
 
-    // Without lyrics the panel folds to the header and this line.
-    Text {
-        textFormat: Text.PlainText
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: cover.bottom
-        anchors.topMargin: 20
-        visible: !lyrics.shell.lyricsSynced
-        text: lyrics.shell.lyricsPending ? lyrics.shell.tr("Looking for the lyrics…") : lyrics.shell.tr("No synced lyrics for this song")
-        color: lyrics.shell.themeOnSurfaceVariant
-        font.family: lyrics.shell.uiFont
-        font.pixelSize: Tokens.text.body
-        font.weight: Font.Medium
+    // Without lyrics the panel folds to the header and this note, centred in
+    // what is left: icon over text, or side by side if the room is short.
+    Item {
+        id: note
+        anchors { left: parent.left; right: parent.right; top: cover.bottom; bottom: parent.bottom }
+        opacity: lyrics.shell.lyricsSynced ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
+        readonly property bool stacked: height >= 90
+        readonly property real gap: stacked ? 6 : 8
+        readonly property real span: stacked ? noteIcon.height + gap + noteText.height : noteIcon.width + gap + noteText.width
+
+        IslandIcon {
+            id: noteIcon
+            name: "lyrics"
+            size: 20
+            color: lyrics.shell.themeOnSurfaceVariant
+            opacity: 0.7
+            x: note.stacked ? (note.width - width) / 2 : (note.width - note.span) / 2
+            y: note.stacked ? (note.height - note.span) / 2 : (note.height - height) / 2
+        }
+        Text {
+            id: noteText
+            textFormat: Text.PlainText
+            width: Math.min(implicitWidth, note.width - 2 * Tokens.space.panel - (note.stacked ? 0 : noteIcon.width + note.gap))
+            elide: Text.ElideRight
+            x: note.stacked ? (note.width - width) / 2 : noteIcon.x + noteIcon.width + note.gap
+            y: note.stacked ? noteIcon.y + noteIcon.height + note.gap : (note.height - height) / 2
+            text: lyrics.shell.lyricsPending ? lyrics.shell.tr("Looking for the lyrics…") : lyrics.shell.tr("No synced lyrics for this song")
+            color: lyrics.shell.themeOnSurfaceVariant
+            font.family: lyrics.shell.uiFont
+            font.pixelSize: Tokens.text.body
+            font.weight: Font.Medium
+        }
     }
 
     // For the line that comes from the pill (see EarbudIsland.slotFor).
@@ -107,6 +127,9 @@ Item {
         id: list
         anchors { left: parent.left; right: parent.right; top: headerBar.bottom; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; topMargin: 14; bottomMargin: 10 }
         visible: lyrics.shell.lyricsSynced
+        // Those of another song come in as it does.
+        onVisibleChanged: if (visible) arrive.restart()
+        NumberAnimation { id: arrive; target: list; property: "opacity"; from: 0; to: 1; duration: Tokens.time.page; easing.type: Easing.OutCubic }
         model: lyrics.shell.lyricLines
         currentIndex: lyrics.shell.lyricIndex
         clip: true
@@ -135,15 +158,17 @@ Item {
             text: modelData.text || "♪"
             wrapMode: Text.WordWrap
             color: lyrics.shell.themeOnSurface
+            // Dimmer the farther from the current one.
+            readonly property real dim: Tokens.motion.lyric[Math.min(Math.abs(index - lyrics.shell.lyricIndex), Tokens.motion.lyric.length - 1)]
             // The line on its way from the pill comes down over these.
-            opacity: lyrics.shell.lyricFlying && index < lyrics.shell.lyricIndex ? 0 : current ? 1 : lineMouse.containsMouse ? 0.7 : 0.34
+            opacity: lyrics.shell.lyricFlying && index < lyrics.shell.lyricIndex ? 0 : !current && lineMouse.containsMouse ? 0.7 : dim
             scale: current ? 1 : 0.95
             transformOrigin: Item.Left
             font.family: lyrics.shell.uiFont
             font.pixelSize: Tokens.text.heading
             font.weight: Font.Bold
-            Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-            Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Tokens.motion.lineFade; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: Tokens.motion.lineGrow; easing.type: Easing.OutQuint } }
 
             MouseArea {
                 id: lineMouse

@@ -4,6 +4,7 @@
     "barScale": 1.15,
     "monitor": "",
     "workspaceLabels": "numbers",
+    "shape": "pill",
     "theme": "tide",
     "blur": true,
     "glassOpacity": 0.85,
@@ -29,7 +30,9 @@
     "privacy": true,
     "timerSound": true,
     "eventNotice": 10,
+    "eventNotices": "reminders",
     "overviewPreviews": true,
+    "wallpaper": "auto",
     "nightTemperature": 4500,
     "colorsCss": "",
     "matugenConfig": ""

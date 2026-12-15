@@ -25,17 +25,13 @@ Traveller {
         color: tile.special ? tile.shell.specialAccent : tile.current ? tile.shell.waybarActive
             : Qt.rgba(tile.ink.r, tile.ink.g, tile.ink.b, tile.shell.workspaceTileAlpha(tile.workspace) * tile.grown)
     }
-    // The screen that the overview has in it.
-    Rectangle {
-        readonly property var look: tile.shell.overviewTile
-        visible: tile.current && tile.shell.overviewPreviews
+    // Its screen and its apps: the very ones that the overview has.
+    ShaderEffectSource {
+        anchors.fill: parent
+        sourceItem: tile.shell.workspaceFaces[tile.index] ?? null
+        visible: tile.flying && sourceItem !== null
         opacity: tile.grown
-        x: (look.inset ?? 0) * tile.grown
-        y: x
-        width: Math.max(0, parent.width - 2 * x)
-        height: Math.max(0, parent.height - y - (look.strip ?? 0) * tile.grown)
-        radius: Math.max(0, tile.corner - x)
-        color: Qt.rgba(0, 0, 0, 0.55)
+        smooth: true
     }
     Text {
         x: tile.inkX - width / 2

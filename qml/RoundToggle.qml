@@ -29,14 +29,19 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: 44; height: 44; radius: 22
         antialiasing: true
-        color: toggle.active ? Qt.lighter(toggle.accent, mouse.containsMouse ? 1.1 : 1)
-            : Qt.rgba(toggle.ink.r, toggle.ink.g, toggle.ink.b, mouse.pressed ? 0.2 : mouse.containsMouse ? 0.16 : 0.09)
+        color: Qt.rgba(toggle.ink.r, toggle.ink.g, toggle.ink.b, mouse.pressed ? 0.2 : mouse.containsMouse ? 0.16 : 0.09)
         scale: mouse.pressed ? 0.9 : 1
-        Behavior on color { ColorAnimation { duration: Tokens.time.base } }
+        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
         Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
+        FillDisc {
+            id: disc
+            on: toggle.active
+            tone: Qt.lighter(toggle.accent, mouse.containsMouse ? 1.1 : 1)
+        }
         IslandIcon {
             anchors.centerIn: parent
+            scale: 1 + 0.12 * disc.jump
             name: toggle.icon
             size: 20
             color: toggle.active ? (toggle.shell.tideTheme ? "white" : toggle.shell.themeSurfaceLow) : toggle.ink

@@ -4,6 +4,10 @@
 
 Optional, and read only: the island asks for your events and the names of your calendars, and cannot change them. Without it the calendar is the plain month.
 
+An event is announced, in a card at the top right corner, when its notifications in Google Calendar are due; one with none, or only e-mails, is not. `eventNotices` in the [configuration](configuration.md) changes it. The island syncs every few hours and when you open the calendar, so an event you have just created may not be known yet.
+
+In the account's page, click a calendar to make its days and events stand out. A right click on any day of the month gives it the colour of one of your calendars; each click turns to the next one, and after the last it has none. Both are kept in `~/.local/state/island-shell/marks.json`.
+
 Google has no key to share for this, so you make your own, once:
 
 1. Install `secret-tool` (package `libsecret`) and have a keyring running: GNOME Keyring, or any other with the Secret Service.
