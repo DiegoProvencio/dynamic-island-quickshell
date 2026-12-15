@@ -3,9 +3,10 @@
 // The design scale every view draws from. Sizes are logical pixels, times
 // milliseconds. Add a value here before using a new one in a view.
 
-// Text: caption (notes), label (buttons, secondary), body (default), title
-// (names, the clock), heading (panel titles, counters), display (big clock).
-var text = { caption: 11, label: 12, body: 13, title: 16, heading: 20, display: 28 }
+// Text: caption (notes), label (buttons, secondary), body (default), notice
+// (what a notification says), title (names, the clock), heading (panel titles,
+// counters), display (big clock).
+var text = { caption: 11, label: 12, body: 13, notice: 14, title: 16, heading: 20, display: 28 }
 
 // From the top edge to a panel that came off it (see EarbudIsland.detach).
 var afloat = 8
@@ -28,10 +29,18 @@ var pill = { art: 11, text: 18, gap: 9, cover: 24, dots: 10 }
 // buttons of the tiles.
 var header = { height: 56, inset: 12, title: 20, note: 43, cover: { x: 10, size: 40, corner: 12 } }
 
-// The pills that float beside the island: the gap to it, how far from the
-// edge of the screen they stay beside the notch, the margin to the plates in
-// them, and the margin of a text. What they show has the size of a cover.
-var satellite = { gap: 8, apart: 4, inset: 4, text: 10 }
+// A notice: its card, the gap to the next one, how far it stays from the corner
+// of the screen, its margin at both sides, the square of its icon and the room
+// that its shadow needs.
+var notice = { width: 340, height: 74, radius: 22, gap: 10, apart: 8, side: 15, tile: 44, shade: 36 }
+
+// The countdown beside the island: the gap to it, how far from the edge of the
+// screen it stays beside the notch, how much taller it grows under the pointer,
+// and the size of what it uncovers (`control`) and the gap between its parts.
+// In its plate, `inset` from the edge: the middle of the icon, where the text
+// starts and what follows it, at rest and open.
+var timer = { apart: 2, beside: 8, growth: 16, inset: 3, gap: 6, control: 32,
+    mark: 15, text: 28, end: 12, openMark: 22, openText: 40, openEnd: 16 }
 
 // Minutes its dial offers to add, and its measures: the margin at each side,
 // what is between its parts and the widest number.
@@ -51,10 +60,11 @@ var agenda = { month: 252, gap: 24, pane: 244, event: 38, heading: 22, note: 30,
 
 // `out` old content leaves, `handover` the new one waits before entering,
 // `enter` it fades in and `unfold` its rows settle; `quick` hover and colour
-// feedback, `base` state changes; `page` a page of the calendar turning. A
-// satellite appears in `satellite`, takes `unroll` to show what it has and
-// folds once the pointer has been out of it for `linger`.
-var time = { out: 110, handover: 50, enter: 200, unfold: 520, quick: 140, base: 200, page: 400, satellite: 300, unroll: 420, linger: 260 }
+// feedback, `base` state changes; `page` a page of the calendar turning. The
+// countdown appears in `appear`, takes `unroll` to show what it has and folds once
+// the pointer has been out of it for `linger`. A pointer that has not moved for
+// `parked` holds no notice.
+var time = { out: 110, handover: 50, enter: 200, unfold: 520, quick: 140, base: 200, page: 400, appear: 300, unroll: 420, linger: 260, parked: 10000 }
 
 // Springs for the card and what travels with it (see SpringMorph). Opening a
 // panel overshoots by under 2 %, folding it not at all; `adjust` is for one

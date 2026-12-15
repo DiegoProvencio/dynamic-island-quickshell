@@ -43,7 +43,7 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 
 | Other | |
 |---|---|
-| `notice "Title" "Text"` | Show a notice of your own, to the right of the island |
+| `notice "Title" "Text"` | Show a notice of your own, in a card at the top right corner of the screen |
 | `toggleCaffeine` | Keep the computer awake |
 | `toggleShape`, `toggleBarMode`, `toggleIdleClock` | Until the next start ([options](configuration.md)) |
 | `previewConnect`, `previewDisconnect` | Play the earbuds' arrival and the katana without touching them |
@@ -56,4 +56,4 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 make && qs -c island-shell ipc call island notice "Build" "It compiles"
 ```
 
-One that arrives while another is up waits for its turn, up to four. The island does not replace your notification daemon.
+Up to three are on screen at once, and four more may wait for their turn. The same title again brings its card up to date. The island does not replace your notification daemon.

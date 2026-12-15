@@ -48,6 +48,8 @@ var es = {
     "Other Bluetooth devices": "Otros dispositivos Bluetooth",
     "Listening": "Escuchando",
     "In %1 min": "En %1 min",
+    "ends %1": "fin %1",
+    "Paused": "En pausa",
     "In %1": "En %1",
     "Highlight %1": "Destacar %1",
     "Click a calendar to highlight its days. Right-click a day to give it a colour.": "Pulsa un calendario para destacar sus días. Clic derecho en un día para darle un color.",

@@ -537,6 +537,26 @@ TestCase {
         verify(Logic.noticeDuration("Tiempo cumplido", true) > 9000)
     }
 
+    function test_notices_queue() {
+        let list = []
+        for (let id = 1; id <= 9; id++)
+            list = Logic.withNotice(list, { id: id, title: "Notice " + id, event: null })
+        // Those on screen stay; of those that wait, the oldest go.
+        compare(list.map(notice => notice.id).join(), "1,2,3,6,7,8,9")
+        // The first ones fill what is free before any waits.
+        compare(Logic.withNotice([], { id: 1, title: "One" }).length, 1)
+    }
+
+    function test_notices_same_again() {
+        let list = Logic.withNotice([], { id: 1, title: "Low battery", detail: "20%", event: null })
+        list = Logic.withNotice(list, { id: 2, title: "Class", event: { id: "a" } })
+        list = Logic.withNotice(list, { id: 3, title: "Class", event: { id: "b" } })
+        compare(list.length, 3)
+        list = Logic.withNotice(list, { id: 4, title: "Low battery", detail: "10%", event: null })
+        compare(list.map(notice => notice.id).join(), "1,2,3")
+        compare(list[0].detail, "10%")
+    }
+
     function test_low_battery_step() {
         compare(Logic.lowBatteryStep(50, 100), 0)
         compare(Logic.lowBatteryStep(20, 100), 20)

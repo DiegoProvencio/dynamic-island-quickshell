@@ -483,6 +483,21 @@ function noticeDuration(text, offers) {
     return Math.min(offers ? 12000 : 9000, (offers ? 9000 : 4000) + 60 * String(text).length)
 }
 
+// How many notices are up at once, and how many more may wait.
+var noticesShown = 3
+var noticesWaiting = 4
+
+// The list with a notice more. The same one again (two events may share their
+// title) takes the place and the id of the old one. With too many waiting, the
+// one that has waited the longest goes: those on screen stay.
+function withNotice(list, notice) {
+    const same = other => other.title === notice.title && (other.event?.id ?? "") === (notice.event?.id ?? "")
+    const old = list.find(same)
+    if (old)
+        return list.map(other => other === old ? Object.assign({}, notice, { id: old.id }) : other)
+    return list.slice(0, noticesShown).concat(list.slice(noticesShown).concat([notice]).slice(-noticesWaiting))
+}
+
 // ── Earbuds ────────────────────────────────────────────────────────────────
 
 // A line of earbuds.py → { left, right, case, noise }, each part

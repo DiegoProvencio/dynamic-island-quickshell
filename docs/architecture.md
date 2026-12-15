@@ -1,13 +1,13 @@
 # How it is built
 
-One window, one card, many views. Two small pills float beside it, in a window of their own (`SatelliteWindow.qml`) that is on screen only while there is one of them: a running timer to its left (`TimerPill.qml`) and the notices to its right (`NoticeBubble.qml`). They follow the card's edges but never move it. Both are a `Satellite`: a drop with an icon that unrolls away from the island and rolls up before it goes. The timer leaves while a panel is open; a notice does not wait for one to close. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
+One window, one card, many views. Two things live apart from it, each in a window of its own that is on screen only while it is needed: a running timer, in a capsule to the left of the island (`TimerWindow.qml`, `TimerPill.qml`), and the notices, cards at the top right corner of the screen (`NoticeWindow.qml`, `NoticeCard.qml`). The timer follows the card's edge but never moves it, grows sideways under the pointer, never below the island, and leaves while a panel is open; a notice does not wait for one to close. `shell.qml` starts `qml/EarbudIsland.qml`, which decides what to show (`mode`), how big the card is (`viewSizes`) and moves it there with a spring. The views only draw.
 
 ## The map
 
 | Where | What |
 |---|---|
 | `qml/EarbudIsland.qml` | What shows, the card and its motion, gestures, commands, the window |
-| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, earbuds, Google Calendar and what the user highlights in it (`MarksController`) |
+| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, notices, earbuds, Google Calendar and what the user highlights in it (`MarksController`) |
 | `qml/Compact*View.qml` | The pill's views, on top of `ModeView` |
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
@@ -15,8 +15,9 @@ One window, one card, many views. Two small pills float beside it, in a window o
 | `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `WorkspacePreview` | The windows of a workspace in small, one capture each, in the overview |
-| `SatelliteWindow`, `Satellite`, `TimerPill`, `NoticeBubble` | The pills that float beside the island: the timer and the notices |
-| `NotchSurface`, `BubbleSurface` | What the notch, and the small pills beside the island, are made of |
+| `TimerWindow`, `TimerPill` | The countdown, in a capsule beside the island |
+| `NoticeWindow`, `NoticeCard` | The notices, cards stacked at the top right corner |
+| `NotchSurface`, `BubbleSurface` | What the notch, and what floats apart from the island, are made of |
 | `Traveller`, `Travelling*`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
 | `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |

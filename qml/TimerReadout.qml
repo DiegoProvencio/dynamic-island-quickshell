@@ -1,7 +1,7 @@
 import QtQuick
 import "tokens.js" as Tokens
 
-// The countdown's ring and the time left, in the pill and the control centre.
+// The countdown's ring and the time left, in the control centre.
 // `size` is the ring's diameter; the text follows it. The ring empties as the
 // time passes, round an hourglass.
 Item {
@@ -13,11 +13,7 @@ Item {
     // ring says which.
     property bool offers: false
     readonly property real dim: shell.timerPaused && !offers ? 0.6 : 1
-    // How much of the time is seen: where it does not fit there is only the ring.
-    property real spoken: 1
-    // The ring after the time.
-    property bool mirrored: false
-    property int textSize: Math.round(Tokens.text.title * Math.min(1.2, size / 24))
+    readonly property int textSize: Math.round(Tokens.text.title * Math.min(1.2, size / 24))
 
     width: row.width
     height: size
@@ -35,7 +31,6 @@ Item {
         id: row
         anchors.verticalCenter: parent.verticalCenter
         spacing: Math.round(readout.size * 0.4)
-        layoutDirection: readout.mirrored ? Qt.RightToLeft : Qt.LeftToRight
 
         Item {
             id: mark
@@ -62,9 +57,8 @@ Item {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: readout.shell.formatTime(readout.shell.timerSeconds)
-            opacity: ink * readout.spoken
-            property real ink: readout.dim
-            Behavior on ink { NumberAnimation { duration: Tokens.time.base } }
+            opacity: readout.dim
+            Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
             color: readout.shell.toneFor(Tokens.tone.orange)
             font.family: readout.shell.uiFont
             font.pixelSize: readout.textSize

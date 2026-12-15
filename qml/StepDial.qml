@@ -13,8 +13,6 @@ Rectangle {
 
     required property var shell
     property var steps: Tokens.dial.steps
-    // Without a plate of its own: the numbers are cut by the pill it is in.
-    property bool plain: false
     // Says that they are minutes, where nothing else does.
     property bool unit: false
     // Which one is in front, counting whole turns.
@@ -28,7 +26,7 @@ Rectangle {
     radius: height / 2
     antialiasing: true
     color: Qt.rgba(shell.themeOnSurface.r, shell.themeOnSurface.g, shell.themeOnSurface.b,
-        plain ? 0 : mouse.pressed ? 0.22 : mouse.containsMouse ? 0.17 : 0.09)
+        mouse.pressed ? 0.22 : mouse.containsMouse ? 0.17 : 0.09)
     Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
 
     Accessible.role: Accessible.SpinBox

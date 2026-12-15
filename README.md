@@ -1,6 +1,6 @@
 # Dynamic Island for Hyprland
 
-Your music, your earbuds and your quick settings in one pill at the top of the screen, which grows when you need it, with your notices beside it. Built with [Quickshell](https://quickshell.org).
+Your music, your earbuds and your quick settings in one pill at the top of the screen, which grows when you need it, with its notices as cards in the top right corner. Built with [Quickshell](https://quickshell.org).
 
 **English** · [Español](README.es.md)
 
@@ -10,7 +10,7 @@ Your music, your earbuds and your quick settings in one pill at the top of the s
 
 - **Music.** Cover, title and synced lyrics in the pill; controls, spectrum and the whole lyrics when you open it. Any MPRIS player works.
 - **Earbuds.** A card as they connect, the charge of each one, and a katana that cuts the island in two when they leave.
-- **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer. The active countdown is a ring beside the island that empties as the time goes: point at it to see the time, click to pause it, or scroll to choose how many minutes to add.
+- **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer. The countdown runs in a capsule beside the island that empties as the time goes: click it to pause, or point at it to add minutes or cancel it.
 - **Calendar.** A month at a glance, with pages that turn. Connect [Google Calendar](docs/google-calendar.md) to see your agenda beside it, and choose the calendars and days that stand out.
 - **On-screen display.** Volume, brightness, charger and workspace, without a second program.
 - **Workspaces.** It can live in the middle of your bar and show them, and open into an overview with each screen in small.

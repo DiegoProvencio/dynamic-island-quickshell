@@ -188,6 +188,7 @@ Scope {
     readonly property bool timerActive: countdown.timerActive
     readonly property bool timerPaused: countdown.timerPaused
     readonly property real timerFraction: countdown.timerFraction
+    readonly property string timerEnd: formatClock(countdown.ends)
     // Width of the card that was cut, while the new one grows (see playRevival).
     property real revivalWidth: 0
 
@@ -247,6 +248,8 @@ Scope {
     // `shell.agenda`.
     readonly property CalendarController agenda: googleCalendar
     readonly property MarksController marks: calendarMarks
+    readonly property NoticesController notices: noticeState
+    NoticesController { id: noticeState }
     MarksController {
         id: calendarMarks
         colors: Logic.markColors(googleCalendar.calendars, [Tokens.tone.blue, Tokens.tone.green, Tokens.tone.orange, Tokens.tone.indigo])
@@ -296,13 +299,13 @@ Scope {
     readonly property real seedWidth: notch ? 90 : 46
     readonly property real seedHeight: notch ? compactHeight : 46
     readonly property real seedRadius: notch ? compactRadius : 23
-    // The pills that float at both sides (see SatelliteWindow): as tall as the
+    // The countdown that floats at the left (see TimerWindow): as tall as the
     // island; beside the notch, clear of the edge and level with its bottom. The
     // gap counts from the curves of the notch, half gone by there.
-    readonly property real satelliteApart: notch ? Math.round(Tokens.satellite.apart * qtScale) / qtScale : 0
-    readonly property real satelliteHeight: compactHeight - satelliteApart
-    readonly property real satelliteY: pillY + satelliteApart
-    readonly property real satelliteGap: Tokens.satellite.gap + card.ear * 0.4
+    readonly property real timerApart: notch ? Math.round(Tokens.timer.apart * qtScale) / qtScale : 0
+    readonly property real timerHeight: compactHeight - timerApart
+    readonly property real timerY: pillY + timerApart
+    readonly property real timerGap: Tokens.timer.beside + card.ear * 0.4
 
     // The collapsed island: 34 px tall times `barScale` (config), and `wb` the
     // unit of its workspaces. The same for everyone, whatever the scale: the
@@ -440,7 +443,7 @@ Scope {
             + " { non_consuming = true }) end")
     }
     function clickOutside() {
-        if (expanded && !hovered && !systemPanel && !satellites.hovered)
+        if (expanded && !hovered && !systemPanel && !notices.held)
             closePanel()
     }
 
@@ -448,7 +451,7 @@ Scope {
         id: autoFoldTimer
         interval: root.pointerVisited ? root.config.foldDelayMs : root.config.foldUntouchedMs
         running: root.config.autoFold !== false && root.expanded && root.shown
-            && !root.hovered && !satellites.hovered && !root.disconnecting && !root.panelBusy
+            && !root.hovered && !root.notices.held && !root.disconnecting && !root.panelBusy
         onTriggered: root.closePanel()
     }
     // A panel is waiting for text (a Wi-Fi password): it must not fold.
@@ -482,23 +485,6 @@ Scope {
     // From the day weeks begin on; the table's begin on Monday.
     readonly property var weekdayInitials: I18n.weekdays[language].map((name, index, names) =>
         names[(index + weekStart + 6) % 7])
-
-    // ── Notices (timer finished, low battery, events, IPC messages) ────────
-    // They show beside the island, whatever it is doing (see SatelliteWindow).
-    property string noticeTitle: ""
-    property string noticeIcon: "bell"
-    property string noticeText: ""
-    property string noticeDetail: ""
-    property color noticeColor: "#ffffff"
-    // What its button offers: "snooze" (five more minutes), "join" (the video
-    // call of `noticeEvent`) or nothing.
-    property string noticeAction: ""
-    // The event of the calendar it is about, if any.
-    property var noticeEvent: null
-    // Counts the notices, so the view notices one taking over from another.
-    property int noticeSerial: 0
-    // Those that arrived meanwhile, shown one after the other.
-    property var noticeQueue: []
 
     // ── Timer ───────────────────────────────────────────────────────────────
     // The countdown is the TimerController's (see Controllers above).
@@ -1103,53 +1089,19 @@ Scope {
     function showNotice(icon, title, detail, tone, action, event) {
         if (disconnecting || title === "")
             return false
-        // The same one again only brings it up to date. Two events may share
-        // their title.
-        const about = event?.id ?? ""
-        if (noticeTitle !== "" && (noticeTitle !== title || (noticeEvent?.id ?? "") !== about)) {
-            noticeQueue = noticeQueue.filter(next => next[1] !== title || (next[5]?.id ?? "") !== about)
-                .concat([[icon, title, detail, tone, action, event]]).slice(-4)
-            return true
-        }
-        noticeSerial += 1
-        noticeAction = action ?? ""
-        noticeEvent = event ?? null
-        noticeTimer.interval = Logic.noticeDuration(title + detail, noticeAction !== "")
-        noticeIcon = icon
-        noticeText = title
-        noticeDetail = detail
-        noticeColor = tone
-        noticeTitle = title
-        noticeTimer.restart()
+        notices.show(icon, title, detail, tone, action, event)
         return true
     }
-
-    function dismissNotice() {
-        noticeTimer.stop()
-        noticeTitle = ""
-        if (noticeQueue.length > 0) {
-            const [next, ...later] = noticeQueue
-            noticeQueue = later
-            showNotice(...next)
-        }
-    }
-    // The pointer is on it: it stays.
-    function holdNotice(held) {
-        if (held)
-            noticeTimer.stop()
-        else if (noticeTitle !== "")
-            noticeTimer.restart()
-    }
     // A click on it, outside its button.
-    function pressNotice(follow) {
+    function pressNotice(follow, notice) {
         if (strayClick())
             return
         strayClickAt = Date.now()
-        if (follow && noticeEvent) {
-            calendarEvent = noticeEvent
+        if (follow && notice.event) {
+            calendarEvent = notice.event
             openPanel("calendar")
         }
-        dismissNotice()
+        notices.dismiss(notice.id)
     }
 
     // ── Timer ──────────────────────────────────────────────────────────────
@@ -1173,13 +1125,15 @@ Scope {
     // finds another view under the pointer: it is not for it.
     property double strayClickAt: 0
     function strayClick() { return Date.now() - strayClickAt < 400 }
-    function runNoticeAction() {
+    function runNoticeAction(notice) {
+        if (strayClick())
+            return
         strayClickAt = Date.now()
-        if (noticeAction === "snooze")
+        if (notice.action === "snooze")
             startTimer(300)
-        else if (noticeAction === "join")
-            Qt.openUrlExternally(Logic.calendarLink(noticeEvent?.meet))
-        dismissNotice()
+        else if (notice.action === "join")
+            Qt.openUrlExternally(Logic.calendarLink(notice.event?.meet))
+        notices.dismiss(notice.id)
     }
 
     function cancelTimer() {
@@ -1415,8 +1369,8 @@ Scope {
             }
             return
         }
-        if (noticeTitle !== "") {
-            dismissNotice()
+        if (notices.shown.length > 0) {
+            notices.dismiss(notices.shown[0].id)
             return
         }
         pinnedOpen = false
@@ -1432,9 +1386,7 @@ Scope {
         manualRequested = false
         connectionNotice = false
         hideTimer.stop()
-        noticeTimer.stop()
-        noticeTitle = ""
-        noticeQueue = []
+        notices.clear()
         // In bar mode the island is the workspace indicator: hiding folds it
         // back to that pill. Otherwise an explicit hide also dismisses the
         // idle clock until the next event.
@@ -1984,10 +1936,6 @@ Scope {
         id: timerSoundProcess
         command: [Quickshell.shellDir + "/scripts/play-sound.sh"]
     }
-    Timer {
-        id: noticeTimer
-        onTriggered: root.dismissNotice()
-    }
 
     Process {
         id: cavaProcess
@@ -2388,7 +2336,7 @@ Scope {
         // earbud panels do without it: they never take focus and fold once
         // the pointer has been away for a moment (autoFoldTimer).
         HyprlandFocusGrab {
-            windows: satellites.visible ? [island, satellites] : [island]
+            windows: [island].concat(timerWindow.visible ? [timerWindow] : [], noticeWindow.visible ? [noticeWindow] : [])
             active: root.systemPanel && root.shown
             onCleared: if (root.systemPanel) root.closePanel()
         }
@@ -2738,10 +2686,15 @@ Scope {
         }
     }
 
-    SatelliteWindow {
-        id: satellites
+    TimerWindow {
+        id: timerWindow
         shell: root
         host: island
         islandCard: card
+    }
+    NoticeWindow {
+        id: noticeWindow
+        shell: root
+        host: island
     }
 }
