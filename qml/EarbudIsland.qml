@@ -1097,6 +1097,8 @@ Scope {
         if (strayClick())
             return
         strayClickAt = Date.now()
+        if (notice.icon === "timer")
+            hushTimer()
         if (follow && notice.event) {
             calendarEvent = notice.event
             openPanel("calendar")
@@ -1105,7 +1107,10 @@ Scope {
     }
 
     // ── Timer ──────────────────────────────────────────────────────────────
+    // What the user does about a timer that ended also ends its sound.
+    function hushTimer() { timerSoundProcess.running = false }
     function startTimer(seconds) {
+        hushTimer()
         if (!countdown.start(seconds))
             return
         idleSuppressed = false
@@ -1370,6 +1375,7 @@ Scope {
             return
         }
         if (notices.shown.length > 0) {
+            hushTimer()
             notices.dismiss(notices.shown[0].id)
             return
         }
@@ -1386,6 +1392,7 @@ Scope {
         manualRequested = false
         connectionNotice = false
         hideTimer.stop()
+        hushTimer()
         notices.clear()
         // In bar mode the island is the workspace indicator: hiding folds it
         // back to that pill. Otherwise an explicit hide also dismisses the

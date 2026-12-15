@@ -50,7 +50,7 @@ exec-once = qs -c island-shell
 ```sh
 sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg python \
   bluez bluez-utils pipewire wireplumber cava imagemagick curl networkmanager upower \
-  power-profiles-daemon brightnessctl hyprsunset swaync inter-font noto-fonts-cjk sound-theme-freedesktop
+  power-profiles-daemon brightnessctl hyprsunset swaync inter-font noto-fonts-cjk
 ```
 
 Los colores de la portada usan además [Matugen](https://github.com/InioX/matugen) (`matugen-bin` en el AUR).

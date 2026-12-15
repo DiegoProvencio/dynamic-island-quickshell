@@ -1,8 +1,8 @@
-.PHONY: check lint test doctor shaders install uninstall
+.PHONY: check lint test doctor shaders sounds install uninstall
 
 check: lint
 	bash -n install.sh scripts/*.sh tests/*.sh
-	python3 -I -c "import ast; [ast.parse(open(f).read()) for f in ('scripts/lyrics.py', 'scripts/earbuds.py', 'scripts/gcal.py')]"
+	python3 -I -c "import ast; [ast.parse(open(f).read()) for f in ('scripts/lyrics.py', 'scripts/earbuds.py', 'scripts/gcal.py', 'assets/sounds/timer.py')]"
 	git diff --check
 
 lint:
@@ -32,6 +32,10 @@ shaders:
 		"var version = \"$$(sha256sum sources.sha256 | cut -c1-8)\"" '' \
 		'function url(folder, name) { return "file://" + folder + "/assets/shaders/" + name + ".qsb?v=" + version }' \
 		> ../../qml/shaders.js
+
+# The sound is committed too: only changing it needs ffmpeg.
+sounds:
+	python3 -I assets/sounds/timer.py
 
 doctor:
 	tests/doctor.sh

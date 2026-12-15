@@ -26,7 +26,7 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 | `batteryWarnings` | `true` | `true`, `false` | Notices at 20 % and 10 %, of the laptop and of the earbuds |
 | `earbudDetails` | `true` | `true`, `false` | Ask the earbuds for the charge of each one ([which brands](earbuds.md)) |
 | `privacy` | `true` | `true`, `false` | Dots while the microphone or the screen is being used |
-| `timerSound` | `true` | `true`, `false` | Sound when the timer ends |
+| `timerSound` | `true` | `true`, `false` | A soft sound when the timer reaches its end; never when you cancel it |
 | `eventNotices` | `"reminders"` | `"reminders"`, `"all"`, `"never"` | Which events of Google Calendar to tell of: those with a notification, when it is due; all of them; or none |
 | `eventNotice` | `10` | 0 to 60 | With `"all"`, the minutes before each event; 0 for never |
 | `overviewPreviews` | `true` | `true`, `false` | The windows of each workspace in small in the overview |
