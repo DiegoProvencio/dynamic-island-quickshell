@@ -25,12 +25,9 @@ var pill = { art: 11, text: 18, gap: 9, cover: 24, dots: 10 }
 
 // Header of the control centre: two tiles as wide as those below, seen only
 // under the pointer. From the edge of a tile to its text, and the middle of the
-// time and of the date from the top.
-var header = { height: 56, inset: 12, title: 20, note: 43 }
-
-// Tiles of the control centre, the quick toggles, and the cover in the tile of
-// what sounds and the room of its title.
-var control = { tile: 60, toggle: 58, title: 234, cover: { x: 10, size: 40, corner: 11 } }
+// time and of the date from the top. The cover has its middle over the round
+// buttons of the tiles.
+var header = { height: 56, inset: 12, title: 20, note: 43, cover: { x: 10, size: 40, corner: 12 } }
 
 // A notice: its card, the gap to the next one, how far it stays from the corner
 // of the screen, its margin at both sides, the square of its icon and the room

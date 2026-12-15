@@ -96,27 +96,17 @@ Item {
 
         ThinSlider {
             id: seek
-            // Between what has gone and what is left. Both take the room of the
-            // whole track, so that it does not move as they count.
-            readonly property real side: Math.ceil(times.advanceWidth) + 10
-            x: side
-            y: 46
-            width: parent.width - 2 * side
+            y: 44
+            width: parent.width
             enabled: player.shell.trackLength > 0 && player.shell.canSeek
             label: player.shell.tr("Position")
             value: player.progress
             color: player.shell.tideTheme ? player.shell.themeOnSurface : player.shell.trackPrimary
             onReleased: (fraction) => player.shell.seekToFraction(fraction)
         }
-        TextMetrics {
-            id: times
-            font: gone.font
-            text: "\u2212" + player.shell.formatTime(player.shell.trackLength)
-        }
         NoteText {
-            id: gone
             shell: player.shell
-            anchors.verticalCenter: seek.verticalCenter
+            y: 59
             font.pixelSize: Tokens.text.caption
             // Brighter while the bar is dragged, to read what it is choosing.
             color: seek.held ? player.shell.themeOnSurface : player.shell.themeOnSurfaceVariant
@@ -125,7 +115,7 @@ Item {
         }
         NoteText {
             shell: player.shell
-            anchors.verticalCenter: seek.verticalCenter
+            y: 59
             anchors.right: parent.right
             font.pixelSize: Tokens.text.caption
             visible: player.shell.trackLength > 0
@@ -212,7 +202,7 @@ Item {
 
             IslandIcon {
                 id: stripIcon
-                x: lyricStrip.usable ? 11 : -3
+                x: lyricStrip.usable ? 11 : 2
                 anchors.verticalCenter: parent.verticalCenter
                 name: lyricStrip.usable ? "lyrics" : "music"
                 size: 16
@@ -269,9 +259,7 @@ Item {
         }
         IslandButton {
             id: center
-            // Its glyph, not its plate, ends where the column does.
             anchors.right: parent.right
-            anchors.rightMargin: -6
             anchors.verticalCenter: parent.verticalCenter
             width: 30; height: 30
             icon: "sliders"; iconSize: 18

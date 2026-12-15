@@ -85,11 +85,11 @@ Item {
             height: 36
             visible: index < sheet.layout.rows * 7
 
-            // A square, under everything; around today, that is a disc, a halo.
-            // The day picked is a ring, and it can be all three.
+            // A square, under everything: today is a disc and the day picked a
+            // ring, and it can be all three.
             Rectangle {
                 anchors.centerIn: parent
-                width: cell.today ? 35 : 32; height: cell.today ? 35 : 28; radius: cell.today ? 17.5 : 9
+                width: 32; height: 30; radius: 9
                 antialiasing: true
                 visible: cell.special
                 color: cell.tone !== "" ? sheet.shell.calendarTint(cell.tone) : sheet.tints[cell.named] ?? sheet.shell.themeOnSurface
@@ -127,7 +127,7 @@ Item {
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 // Clear of the disc and the ring, 30 px of the cell's 36.
-                y: parent.height - (cell.today ? 2 : 3)
+                y: parent.height - 2
                 spacing: 2
                 Repeater {
                     model: cell.marks.length

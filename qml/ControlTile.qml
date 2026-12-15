@@ -17,7 +17,7 @@ Rectangle {
     signal toggled()
     signal opened()
 
-    implicitHeight: Tokens.control.tile
+    implicitHeight: 60
     radius: Tokens.radius.tile
     antialiasing: true
     color: Qt.rgba(ink.r, ink.g, ink.b, body.pressed ? 0.16 : body.containsMouse ? 0.12 : 0.08)
@@ -79,7 +79,7 @@ Rectangle {
         anchors.left: chip.right
         anchors.leftMargin: 10
         anchors.right: arrow.visible ? arrow.left : parent.right
-        anchors.rightMargin: arrow.visible ? 0 : 12
+        anchors.rightMargin: arrow.visible ? 2 : 12
         anchors.verticalCenter: parent.verticalCenter
         spacing: 1
 
@@ -108,7 +108,7 @@ Rectangle {
         id: arrow
         visible: tile.expandable
         anchors.right: parent.right
-        anchors.rightMargin: 6
+        anchors.rightMargin: 9
         anchors.verticalCenter: parent.verticalCenter
         name: "chevronRight"
         size: 15

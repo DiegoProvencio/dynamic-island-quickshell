@@ -53,6 +53,8 @@ Item {
             // Room for a note with its arrow. One that is too long is said in
             // fewer words: it must not reach what is next to it.
             readonly property real dateRoom: column - 2 * Tokens.header.inset - 15
+            readonly property real chargeRoom: cover.visible
+                ? column - Tokens.header.inset - 15 - cover.offset - cover.width - Tokens.header.inset - 4 : dateRoom
             readonly property string longDate: center.shell.formatDate(center.shell.now, center.shell.tr("dddd, d MMMM"))
             TextMetrics { id: dateSize; font: dateText.font; text: header.longDate }
             TextMetrics { id: chargeSize; font: dateText.font; text: center.system.batteryDetail }
@@ -136,7 +138,7 @@ Item {
                     spacing: 3
                     NoteText {
                         shell: center.shell
-                        text: chargeSize.advanceWidth <= header.dateRoom || center.system.batteryTime === ""
+                        text: chargeSize.advanceWidth <= header.chargeRoom || center.system.batteryTime === ""
                             ? center.system.batteryDetail : center.system.batteryTime
                     }
                     IslandIcon {
@@ -147,6 +149,17 @@ Item {
                     }
                 }
             }
+        }
+
+        // What sounds, beside the charge and in line with the round button of
+        // the tile below. It opens the player.
+        CoverButton {
+            id: cover
+            readonly property real offset: Tokens.header.cover.x
+            shell: center.shell
+            visible: center.shell.mediaAvailable
+            x: center.system.hasBattery ? header.x + header.width - header.column + offset : header.x + header.width - width
+            y: header.y + (header.height - height) / 2
         }
 
         Column {
@@ -189,23 +202,20 @@ Item {
                 id: toggles
                 transform: Rise { shell: center.shell; step: 2 }
                 width: parent.width
-                // Five names need all the room there is.
-                spacing: count > 4 ? 6 : 10
                 // Those that this system cannot do leave their room to the rest.
-                readonly property int count: Math.max(1, children.filter(toggle => toggle.available).length)
-                readonly property real cell: (width - (count - 1) * spacing) / count
+                readonly property real cell: width / Math.max(1, children.filter(toggle => toggle.available).length)
 
-                ToggleTile {
+                RoundToggle {
                     shell: center.shell
                     width: toggles.cell
                     icon: "moon"
-                    caption: center.shell.tr("Focus")
+                    caption: center.shell.tr("Do not disturb")
                     active: center.system.dndState === "on"
                     available: center.system.dndState !== "na"
                     accent: center.shell.toneFor(Tokens.tone.indigo)
                     onClicked: center.system.setToggle("dnd", !active)
                 }
-                ToggleTile {
+                RoundToggle {
                     shell: center.shell
                     width: toggles.cell
                     icon: "sunset"
@@ -215,7 +225,7 @@ Item {
                     accent: center.shell.toneFor(Tokens.tone.orange)
                     onClicked: center.system.setToggle("night", !active)
                 }
-                ToggleTile {
+                RoundToggle {
                     shell: center.shell
                     width: toggles.cell
                     icon: "coffee"
@@ -224,7 +234,7 @@ Item {
                     accent: center.shell.toneFor(Tokens.tone.brown)
                     onClicked: center.system.caffeine = !center.system.caffeine
                 }
-                ToggleTile {
+                RoundToggle {
                     shell: center.shell
                     width: toggles.cell
                     // In use, it says who is listening; a click mutes it.
@@ -236,7 +246,7 @@ Item {
                     accent: center.shell.toneFor(center.system.micMuted ? Tokens.tone.red : Tokens.tone.orange)
                     onClicked: center.system.toggleMic()
                 }
-                ToggleTile {
+                RoundToggle {
                     shell: center.shell
                     width: toggles.cell
                     icon: center.system.powerSaver ? "leaf" : center.system.performance ? "bolt" : "gauge"
@@ -245,13 +255,6 @@ Item {
                     accent: center.shell.toneFor(center.system.powerSaver ? Tokens.tone.green : Tokens.tone.blue)
                     onClicked: center.system.cyclePowerProfile()
                 }
-            }
-
-            MediaTile {
-                transform: Rise { shell: center.shell; step: 3 }
-                shell: center.shell
-                width: parent.width
-                visible: center.shell.mediaAvailable
             }
 
             // ── Levels ──────────────────────────────────────────────────────

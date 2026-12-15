@@ -16,7 +16,7 @@ Item {
     property string emptyText: ""
     property string emptyIcon: ""
     property real contentHeight: 0
-    readonly property real wanted: body.y + (emptyText !== "" ? nothing.height : contentHeight) + Tokens.space.panel
+    readonly property real wanted: emptyText !== "" ? 176 : body.y + contentHeight + Tokens.space.panel
     onWantedChanged: if (!settling.running) report()
     // The card takes the page's height once the main one has gone: before, it
     // would be seen cut through its rows.
@@ -34,26 +34,20 @@ Item {
 
     signal toggled()
 
-    // In the two columns of the rows below: their icons and their names.
-    Rectangle {
-        anchors.fill: back
-        radius: width / 2
-        antialiasing: true
-        color: Qt.rgba(page.shell.themeOnSurface.r, page.shell.themeOnSurface.g, page.shell.themeOnSurface.b, 0.09)
-    }
     IslandButton {
         id: back
-        x: Tokens.space.panel + 30 - width / 2
+        x: Tokens.space.panel - 8
         y: 16
         icon: "chevronLeft"
-        iconSize: 17
+        iconSize: 19
         label: page.shell.tr("Back to the control centre")
         foreground: page.shell.themeOnSurface
         onClicked: page.shell.controlPage = ""
     }
     Text {
         textFormat: Text.PlainText
-        x: Tokens.space.panel + 60
+        anchors.left: back.right
+        anchors.leftMargin: 4
         anchors.verticalCenter: back.verticalCenter
         text: page.title
         color: page.shell.themeOnSurface
@@ -70,7 +64,7 @@ Item {
         shell: page.shell
         visible: page.switchable
         anchors.right: parent.right
-        anchors.rightMargin: Tokens.space.panel + 11
+        anchors.rightMargin: Tokens.space.panel
         anchors.verticalCenter: back.verticalCenter
         label: page.title
         checked: page.checked
@@ -85,16 +79,27 @@ Item {
         width: parent.width - 2 * x
         visible: page.emptyText === ""
     }
-    OptionRow {
-        id: nothing
-        x: body.x
-        y: body.y
-        width: body.width
-        shell: page.shell
+    Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 74
+        spacing: 10
         visible: page.emptyText !== ""
-        prominent: true
-        inert: true
-        icon: page.emptyIcon
-        title: page.emptyText
+        IslandIcon {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: page.emptyIcon !== ""
+            name: page.emptyIcon
+            size: 28
+            color: page.shell.themeOnSurfaceVariant
+            opacity: 0.7
+        }
+        Text {
+            textFormat: Text.PlainText
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: page.emptyText
+            color: page.shell.themeOnSurfaceVariant
+            font.family: page.shell.uiFont
+            font.pixelSize: Tokens.text.body
+            font.weight: Font.Medium
+        }
     }
 }
