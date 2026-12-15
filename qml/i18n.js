@@ -181,7 +181,7 @@ var es = {
     "Workspace %1: %2": "Espacio %1: %2",
     "%1 devices": "%1 dispositivos",
     "Fully charged": "Cargada",
-    "Plugged in": "Conectada",
+    "Plugged in": "Enchufada",
     "Full in %1": "Llena en %1",
     "%1 left": "Quedan %1",
     "An app": "Una aplicación",

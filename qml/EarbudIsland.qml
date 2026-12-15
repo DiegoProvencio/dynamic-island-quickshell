@@ -468,7 +468,8 @@ Scope {
     // "power". Set when it opens, so a page does not slide back as it closes.
     property string controlPage: ""
     // As tall as its main page, and as what the page on screen holds.
-    readonly property real controlHeight: backlightDevice !== "" ? 400 : 346
+    readonly property real controlHeight: (backlightDevice !== "" ? 396 : 342)
+        + (mediaAvailable ? Tokens.control.tile + Tokens.space.row : 0)
     // 0 until the page open says its own: the panel waits as it is instead of
     // starting towards the height of the last one.
     property real controlPageHeight: 0
@@ -930,7 +931,7 @@ Scope {
                 overviewRows * (overviewTile.height + Tokens.overview.gap) - Tokens.overview.gap + 2 * Tokens.overview.margin),
             player: panel(480, 190),
             // Just the header and a note when there are no lyrics to read.
-            lyrics: panel(460, lyricsRoom ? 340 : 120),
+            lyrics: panel(480, lyricsRoom ? 340 : 120),
             details: panel(420, earbuds.noiseSupported ? 308 : 250)
         }
         for (const name in sizes)
@@ -945,6 +946,8 @@ Scope {
 
     // Where the elements shared by two views rest in each (see Traveller):
     // `x` from the centre line to their left edge, `y` their vertical centre.
+    // The middle of the tile of what sounds, in the control centre.
+    readonly property real mediaTileY: Tokens.space.panel + Tokens.header.height + 3 * Tokens.space.row + Tokens.control.tile * 1.5 + Tokens.control.toggle
     // In the player the cover steps back while the music is paused.
     readonly property real playerCoverScale: displayPlaying ? 1 : 0.88
     function slotFor(kind, view) {
@@ -955,10 +958,9 @@ Scope {
                 player: { x: Tokens.space.panel + 56 * (1 - playerCoverScale), y: Tokens.space.panel + 56,
                     size: 112 * playerCoverScale, corner: 18 * playerCoverScale },
                 lyrics: { x: Tokens.space.panel, y: Tokens.space.panel + 20, size: 40, corner: 12 },
-                // Over the second column of the control centre.
-                control: controlPage === "" && mediaAvailable ? {
-                    x: systemState.hasBattery ? width / 2 + 5 + Tokens.header.cover.x : width - Tokens.space.panel - Tokens.header.cover.size,
-                    y: Tokens.space.panel + Tokens.header.height / 2, size: Tokens.header.cover.size, corner: Tokens.header.cover.corner } : null
+                // In its tile, under the two rows of them.
+                control: controlPage === "" && mediaAvailable ? { x: Tokens.space.panel + Tokens.control.cover.x, y: mediaTileY,
+                    size: Tokens.control.cover.size, corner: Tokens.control.cover.corner } : null
             },
             clock: {
                 clock: { x: clockPillX, y: compactHeight / 2, size: Tokens.text.title },
@@ -967,13 +969,16 @@ Scope {
             title: {
                 music: showingLyricLine ? null : { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom },
                 player: { x: 150, y: 30, size: Tokens.text.title, width: width - 150 - 110 },
+                control: controlPage === "" && mediaAvailable ? {
+                    x: Tokens.space.panel + Tokens.control.cover.x + Tokens.control.cover.size + 10,
+                    y: mediaTileY - (trackArtist !== "" ? Tokens.text.caption * 0.65 : 0), size: Tokens.text.body, width: Tokens.control.title } : null,
                 lyrics: { x: Tokens.space.panel + 52, y: Tokens.space.panel + 20 - Tokens.text.caption * 0.6, size: Tokens.text.body, width: width - Tokens.space.panel - 146 }
             },
             lyric: {
                 music: showingLyricLine ? { x: musicTextX, y: compactHeight / 2, size: Tokens.text.body, width: musicTextRoom } : null,
                 // PlayerView's strip text: 40 (margins) + 144 (volume) +
-                // 35 (icon) + 14 (right margin) = 233.
-                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 233 },
+                // 35 (icon) + 14 (right margin) - 6 (see there) = 227.
+                player: { x: 55, y: 159, size: Tokens.text.label, width: width - 227 },
                 // Where LyricsView has the line, if it takes one row.
                 lyrics: lyricSpot > 0 ? { x: 24, y: lyricSpot, size: Tokens.text.heading, width: width - 48 } : null
             },

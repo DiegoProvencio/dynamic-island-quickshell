@@ -1,8 +1,9 @@
 import QtQuick
 import "tokens.js" as Tokens
 
-// Small round toggle with a caption below it.
-Item {
+// Quick toggle: its icon over its name, on a tile that takes a wash of its
+// colour while it is on.
+Rectangle {
     id: toggle
 
     required property var shell
@@ -16,42 +17,41 @@ Item {
 
     signal clicked()
 
-    implicitWidth: 64
-    implicitHeight: 62
+    implicitHeight: Tokens.control.toggle
     visible: available
+    radius: Tokens.radius.tile
+    antialiasing: true
+    color: Qt.rgba(ink.r, ink.g, ink.b, mouse.pressed ? 0.16 : mouse.containsMouse ? 0.12 : 0.08)
+    scale: mouse.pressed ? 0.95 : 1
+    Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
+    Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
 
     Accessible.role: Accessible.CheckBox
     Accessible.name: caption
     Accessible.checked: active
     Accessible.onPressAction: toggle.clicked()
 
-    Rectangle {
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: 44; height: 44; radius: 22
-        antialiasing: true
-        color: Qt.rgba(toggle.ink.r, toggle.ink.g, toggle.ink.b, mouse.pressed ? 0.2 : mouse.containsMouse ? 0.16 : 0.09)
-        scale: mouse.pressed ? 0.9 : 1
-        Behavior on color { ColorAnimation { duration: Tokens.time.quick } }
-        Behavior on scale { NumberAnimation { duration: Tokens.time.quick; easing.type: Easing.OutCubic } }
-
-        FillDisc {
-            id: disc
-            on: toggle.active
-            tone: Qt.lighter(toggle.accent, mouse.containsMouse ? 1.1 : 1)
-        }
-        IslandIcon {
-            anchors.centerIn: parent
-            scale: 1 + 0.12 * disc.jump
-            name: toggle.icon
-            size: 20
-            color: toggle.active ? (toggle.shell.tideTheme ? "white" : toggle.shell.themeSurfaceLow) : toggle.ink
-        }
+    FillDisc {
+        id: wash
+        radius: toggle.radius
+        on: toggle.active
+        tone: Qt.rgba(toggle.accent.r, toggle.accent.g, toggle.accent.b, mouse.containsMouse ? 0.4 : 0.32)
     }
-
+    IslandIcon {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 10
+        scale: 1 + 0.12 * wash.jump
+        name: toggle.icon
+        size: 20
+        color: toggle.active ? Qt.lighter(toggle.accent, 1.25) : toggle.ink
+        Behavior on color { ColorAnimation { duration: Tokens.time.base } }
+    }
     Text {
         textFormat: Text.PlainText
         anchors.bottom: parent.bottom
-        width: parent.width
+        anchors.bottomMargin: 9
+        x: 4
+        width: parent.width - 8
         horizontalAlignment: Text.AlignHCenter
         text: toggle.caption
         color: toggle.active ? toggle.ink : toggle.shell.themeOnSurfaceVariant

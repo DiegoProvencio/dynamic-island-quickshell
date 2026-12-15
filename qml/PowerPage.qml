@@ -27,54 +27,45 @@ ControlPage {
         pace: page.system.powerSaver ? 0 : page.system.performance ? 2 : 1
         limit: page.rule.supported && page.rule.enabled ? page.rule.end : 0
 
-        Row {
+        // All on the left: the mark of the limit stays clear of it.
+        Column {
             x: 18
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-            RollingText {
-                text: page.shell.tr("%1%", Math.round(page.system.batteryLevel))
-                color: page.ink
-                font.family: page.shell.uiFont
-                font.pixelSize: Tokens.text.display
-                font.weight: Font.DemiBold
-                font.features: { "tnum": 1 }
-            }
-            IslandIcon {
-                visible: page.system.charging
-                anchors.verticalCenter: parent.verticalCenter
-                name: "bolt"
-                size: 20
-                color: page.ink
-            }
-        }
-        Column {
-            anchors.right: parent.right
-            anchors.rightMargin: 18 + battery.cap
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-            Text {
-                textFormat: Text.PlainText
-                anchors.right: parent.right
-                text: battery.limit > 0 && page.system.charging && !page.system.filling
-                    && Math.abs(page.system.batteryLevel - battery.limit) < 2
-                    ? page.shell.tr("Charged to its limit") : page.system.batteryDetail
-                color: page.ink
-                font.family: page.shell.uiFont
-                font.pixelSize: Tokens.text.body
-                font.weight: Font.DemiBold
+            spacing: 0
+            Row {
+                spacing: 6
+                RollingText {
+                    text: page.shell.tr("%1%", Math.round(page.system.batteryLevel))
+                    color: page.ink
+                    font.family: page.shell.uiFont
+                    font.pixelSize: Tokens.text.display
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                }
+                IslandIcon {
+                    visible: page.system.charging
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "bolt"
+                    size: 20
+                    color: page.ink
+                }
             }
             Text {
                 textFormat: Text.PlainText
-                anchors.right: parent.right
-                visible: text !== ""
+                width: battery.width - 36 - battery.cap
                 // The limit only stops a charge: what is above it stays there
                 // for as long as the cable is in.
-                text: battery.limit > 0 && page.system.charging && page.system.batteryLevel > battery.limit + 1
-                    ? page.shell.tr("It will go down once unplugged") : page.system.batteryNote
+                text: [battery.limit > 0 && page.system.charging && !page.system.filling
+                        && Math.abs(page.system.batteryLevel - battery.limit) < 2
+                        ? page.shell.tr("Charged to its limit") : page.system.batteryDetail,
+                    battery.limit > 0 && page.system.charging && page.system.batteryLevel > battery.limit + 1
+                        ? page.shell.tr("It will go down once unplugged") : page.system.batteryNote]
+                    .filter(part => part !== "").join(" · ")
                 color: page.ink
-                opacity: 0.75
+                opacity: 0.85
+                elide: Text.ElideRight
                 font.family: page.shell.uiFont
-                font.pixelSize: Tokens.text.caption
+                font.pixelSize: Tokens.text.label
                 font.weight: Font.Medium
                 font.features: { "tnum": 1 }
             }
