@@ -123,7 +123,7 @@ Item {
             pressed: area.offers && area.pressed
         }
 
-        IslandIcon {
+        SwapIcon {
             id: mark
             // Its middle, at rest and open.
             x: pill.between(Tokens.timer.mark, Tokens.timer.openMark) - width / 2

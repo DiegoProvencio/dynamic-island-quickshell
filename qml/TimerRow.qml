@@ -28,7 +28,7 @@ Item {
             lit: press.containsMouse
             pressed: press.pressed
         }
-        IslandIcon {
+        SwapIcon {
             id: mark
             x: (parent.height - width) / 2
             anchors.verticalCenter: parent.verticalCenter

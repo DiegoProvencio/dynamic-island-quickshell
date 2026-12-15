@@ -33,24 +33,22 @@ Item {
             anchors.right: buttons.left
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            Text {
-                textFormat: Text.PlainText
+            SwapText {
                 width: parent.width
-                text: lyrics.shell.trackTitle
-                opacity: lyrics.shell.titleFlying ? 0 : 1
+                value: lyrics.shell.trackTitle
+                dim: lyrics.shell.titleFlying ? 0 : 1
                 color: lyrics.shell.themeOnSurface
                 font.family: lyrics.shell.uiFont
                 font.pixelSize: Tokens.text.body
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
-            Text {
-                textFormat: Text.PlainText
+            SwapText {
                 width: parent.width
-                text: lyrics.shell.trackArtist
+                value: lyrics.shell.trackArtist
                 // The cover passes over it on its way in.
-                opacity: lyrics.shell.coverFlying ? 0 : 1
-                Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
+                dim: lyrics.shell.coverFlying ? 0 : 1
+                Behavior on dim { NumberAnimation { duration: Tokens.time.quick } }
                 color: lyrics.shell.themeOnSurfaceVariant
                 font.family: lyrics.shell.uiFont
                 font.pixelSize: Tokens.text.caption
@@ -85,7 +83,9 @@ Item {
     Item {
         id: note
         anchors { left: parent.left; right: parent.right; top: cover.bottom; bottom: parent.bottom }
-        visible: !lyrics.shell.lyricsSynced
+        opacity: lyrics.shell.lyricsSynced ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Tokens.time.base } }
         readonly property bool stacked: height >= 90
         readonly property real gap: stacked ? 6 : 8
         readonly property real span: stacked ? noteIcon.height + gap + noteText.height : noteIcon.width + gap + noteText.width
@@ -127,6 +127,9 @@ Item {
         id: list
         anchors { left: parent.left; right: parent.right; top: headerBar.bottom; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; topMargin: 14; bottomMargin: 10 }
         visible: lyrics.shell.lyricsSynced
+        // Those of another song come in as it does.
+        onVisibleChanged: if (visible) arrive.restart()
+        NumberAnimation { id: arrive; target: list; property: "opacity"; from: 0; to: 1; duration: Tokens.time.page; easing.type: Easing.OutCubic }
         model: lyrics.shell.lyricLines
         currentIndex: lyrics.shell.lyricIndex
         clip: true

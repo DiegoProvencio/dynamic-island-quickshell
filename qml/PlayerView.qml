@@ -88,10 +88,13 @@ Item {
             maxHeight: height
             minimumHeight: 3
             amplitudeScale: height / 100
-            readonly property bool dim: player.shell.tideTheme && !player.shell.displayPlaying
-            primary: dim ? player.shell.tideVioletPaused : player.shell.accentPrimary
-            secondary: dim ? player.shell.tideVioletPaused : player.shell.accentSecondary
-            tertiary: dim ? player.shell.tideVioletPaused : player.shell.accentTertiary
+            // Paused they lose their colour as they go down.
+            property real calm: player.shell.tideTheme && !player.shell.displayPlaying ? 1 : 0
+            Behavior on calm { NumberAnimation { duration: Tokens.time.fill; easing.type: Easing.OutQuad } }
+            function tinted(accent) { return player.shell.blendTint(accent, player.shell.tideVioletPaused, calm) }
+            primary: tinted(player.shell.accentPrimary)
+            secondary: tinted(player.shell.accentSecondary)
+            tertiary: tinted(player.shell.accentTertiary)
         }
 
         ThinSlider {

@@ -15,6 +15,8 @@ ClippingRectangle {
     property bool empty: false
     // The pointer is on its tile.
     property bool lit: false
+    property point pointer: Qt.point(-1, -1)
+    readonly property var toplevel: preview.toplevel
     readonly property bool papered: shell.wallpaper !== ""
 
     antialiasing: true
@@ -38,6 +40,8 @@ ClippingRectangle {
         Behavior on opacity { NumberAnimation { duration: Tokens.time.quick } }
     }
     WorkspacePreview {
+        id: preview
+        pointer: screen.lit ? Qt.point(screen.pointer.x - x, screen.pointer.y - y) : Qt.point(-1, -1)
         anchors.centerIn: parent
         width: Math.min(parent.width, parent.height * screen.shell.screenRatio)
         height: width / screen.shell.screenRatio

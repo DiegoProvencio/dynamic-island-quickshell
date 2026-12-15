@@ -37,9 +37,26 @@ Item {
     // The strip slides in and out; while it folds away it keeps what it said.
     property var heldNotice: null
     onNoticeChanged: if (notice !== null) heldNotice = notice
-    Component.onCompleted: heldNotice = notice
+    Component.onCompleted: {
+        heldNotice = notice
+        shownDay = day
+    }
     property real noticeShown: loaded && notice !== null ? 1 : 0
     Behavior on noticeShown { NumberAnimation { duration: Tokens.time.base; easing.type: Easing.OutCubic } }
+    // Another day leaves and comes in, as the ring goes to it in the month.
+    property string shownDay: ""
+    onDayChanged: {
+        if (shownDay === "")
+            shownDay = day
+        else
+            turn.restart()
+    }
+    SequentialAnimation {
+        id: turn
+        NumberAnimation { target: days; property: "opacity"; to: 0; duration: Tokens.time.out }
+        ScriptAction { script: pane.shownDay = pane.day }
+        NumberAnimation { target: days; property: "opacity"; to: 1; duration: Tokens.time.enter; easing.type: Easing.OutCubic }
+    }
     readonly property bool syncing: agenda.task === "sync"
     // The line under the title, for what needs nobody.
     readonly property string caption: {
@@ -166,13 +183,14 @@ Item {
                 onClicked: pane.act(pane.notice.action)
             }
             AgendaList {
+                id: days
                 anchors.top: parent.top
                 anchors.topMargin: pane.noticeShown * (strip.height + 8)
                 anchors.bottom: parent.bottom
                 width: parent.width
                 visible: pane.loaded
                 shell: pane.shell
-                day: pane.day
+                day: pane.shownDay
                 tints: pane.tints
                 onOpened: entry => {
                     pane.event = entry.event

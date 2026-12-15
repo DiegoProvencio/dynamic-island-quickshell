@@ -14,7 +14,7 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | `PageSlide` | How those pages, and the ones of the agenda, come in and leave |
 | `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
-| `WorkspaceScreen`, `WorkspacePreview` | A workspace in small, in the overview: the wallpaper (`scripts/wallpaper.sh` finds it) and on it its windows, one capture each as it opens. Following them live kept the island drawing. `TravellingTile` carries the very same item while the tiles fly |
+| `WorkspaceScreen`, `WorkspacePreview` | A workspace in small, in the overview: the wallpaper (`scripts/wallpaper.sh` finds it) and on it its windows, one capture each as it opens. Following them live kept the island drawing. `TravellingTile` carries the very same item while the tiles fly. A click on a window goes to it |
 | `TimerWindow`, `TimerPill`, `TimerRow` | The countdown, in a capsule beside the island and in the control centre; both empty with `TimerDrain` |
 | `NoticeWindow`, `NoticeCard` | The notices, cards stacked at the top right corner |
 | `NotchSurface`, `BubbleSurface` | What the notch, and what floats apart from the island, are made of |

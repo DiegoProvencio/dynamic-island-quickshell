@@ -87,6 +87,7 @@ Item {
                         Component.onDestruction: overview.shell.placeFace(tile.index, null)
 
                         Loader {
+                            id: screen
                             x: overview.look.inset ?? 0
                             y: x
                             width: parent.width - 2 * x
@@ -98,6 +99,7 @@ Item {
                                 current: tile.current
                                 empty: tile.empty
                                 lit: mouse.containsMouse
+                                pointer: Qt.point(mouse.mouseX - screen.x, mouse.mouseY - screen.y)
                                 radius: Tokens.radius.tile - overview.look.inset
                             }
                         }
@@ -186,6 +188,7 @@ Item {
                     font.weight: Font.Bold
                 }
 
+                // A click on one of its windows goes to it.
                 MouseArea {
                     id: mouse
                     anchors.fill: parent
@@ -195,7 +198,7 @@ Item {
                         leavingTimer.restart()
                     }
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: overview.shell.overviewPick(tile.workspace)
+                    onClicked: overview.shell.overviewPick(tile.workspace, (screen.item as WorkspaceScreen)?.toplevel ?? null)
                 }
             }
         }

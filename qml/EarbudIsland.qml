@@ -2211,11 +2211,13 @@ Scope {
     readonly property int workspaceSlots: workspaceIds.length
     // A tile goes to its workspace; the one under an open special workspace
     // closes the special one, like the compact pill.
-    function overviewPick(id) {
-        if (specialOpen && id === workspaceId)
+    function overviewPick(id, toplevel) {
+        if (specialOpen && id === workspaceId) {
             toggleSpecial("")
-        else
+        } else {
             focusWorkspace(id)
+            toplevel?.wayland?.activate()
+        }
         closePanel()
     }
 
