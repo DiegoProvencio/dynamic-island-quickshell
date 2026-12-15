@@ -110,7 +110,8 @@ Scope {
     }
 
     readonly property PwNodeAudio sinkAudio: sink ? sink.audio : null
-    readonly property real volume: sinkAudio ? sinkAudio.volume : 0
+    // The one on its way, if any: what is shown does not wait for it.
+    readonly property real volume: wantedVolume >= 0 ? wantedVolume : sinkAudio ? sinkAudio.volume : 0
     readonly property bool volumeMuted: sinkAudio !== null && sinkAudio.muted
     readonly property string volumeIcon: volumeMuted || volume <= 0.001 ? "volumeMute" : volume < 0.5 ? "volumeLow" : "volumeHigh"
     function toggleMute() {
@@ -118,22 +119,38 @@ Scope {
             sinkAudio.muted = !sinkAudio.muted
     }
     function setVolume(level) {
-        if (!sinkAudio)
-            return
-        sinkAudio.muted = false
         // Above 100 % (set elsewhere), a full slider keeps the level.
-        if (level >= 1 && sinkAudio.volume > 1)
-            return
-        sinkAudio.volume = Math.max(0, Math.min(1, level))
+        askVolume(level >= 1 && volume > 1 ? volume : Math.max(0, Math.min(1, level)))
     }
     function changeVolume(delta) {
+        // Up steps stop at 100 % but never lower a level that is already above it.
+        askVolume(delta > 0 ? Math.max(volume, Math.min(1, volume + delta)) : Math.max(0, volume + delta))
+    }
+    // Headphones keep the volume themselves and obey one order at a time: as
+    // many as a drag makes would queue up, and go on after it. Only the last
+    // one is sent, at the pace they can take.
+    property real wantedVolume: -1
+    onSinkAudioChanged: wantedVolume = -1
+    function askVolume(level) {
         if (!sinkAudio)
             return
-        sinkAudio.muted = false
-        const current = sinkAudio.volume
-        // Up steps stop at 100 % but never lower a level that is already above it.
-        sinkAudio.volume = delta > 0 ? Math.max(current, Math.min(1, current + delta))
-            : Math.max(0, current + delta)
+        if (sinkAudio.muted)
+            sinkAudio.muted = false
+        wantedVolume = level
+        if (!volumePace.running)
+            sendVolume()
+    }
+    function sendVolume() {
+        if (wantedVolume < 0 || !sinkAudio)
+            return
+        sinkAudio.volume = wantedVolume
+        wantedVolume = -1
+        volumePace.restart()
+    }
+    Timer {
+        id: volumePace
+        interval: controller.sink?.name.startsWith("bluez") ? 80 : 16
+        onTriggered: controller.sendVolume()
     }
     PwObjectTracker { objects: [controller.source, ...controller.sinks] }
 
