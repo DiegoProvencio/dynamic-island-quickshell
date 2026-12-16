@@ -6,6 +6,7 @@ Your settings go in `~/.config/island-shell/config.json` (`$XDG_CONFIG_HOME` is 
 {
     "language": "es",
     "barMode": true,
+    "defaultView": "clock",
     "workspaceLabels": "kanji",
     "osd": { "workspace": false }
 }
@@ -39,6 +40,7 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 |---|---|---|---|
 | `barMode` | `true` | `true`, `false` | `true`: always there, in the middle of the bar, showing the workspaces. `false`: it hides until there is something to say |
 | `idleClock` | `false` | `true`, `false` | Without bar mode, rest as a small clock instead of hiding |
+| `defaultView` | `"auto"` | `"auto"`, `"clock"`, `"workspaces"` | The view it starts on and keeps, music playing or not, until you pick another. It is also where it rests without music (`workspaces` needs bar mode; else the clock). `auto`: music while it plays |
 | `monitor` | `""` | a name from `hyprctl monitors`, such as `"DP-1"` | The screen it lives on. Empty, or while that one is unplugged, the compositor chooses |
 | `barScale` | `1.15` | 0.8 to 1.6 | Size of the pill |
 | `workspaceLabels` | `"numbers"` | `"numbers"`, `"kanji"`, `"dots"`, or a list such as `["A", "B", "C"]` | How workspaces are named: up to 20 labels of 3 characters |

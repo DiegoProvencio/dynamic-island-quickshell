@@ -357,11 +357,13 @@ Scope {
     }
     // The collapsed view under any OSD: one picked with a
     // three-finger swipe while it is available, else the automatic one.
-    readonly property string baseView: viewChoice !== "" && compactViews.includes(viewChoice)
-        ? viewChoice : autoView
-    readonly property string autoView: musicEngaged ? "music"
-        : (manualRequested || pinnedOpen) && hasDevice ? "device"
-        : barMode && hasWorkspaces ? "workspaces" : "clock"
+    readonly property string baseView: Logic.collapsedView(compactViews, viewChoice, config.defaultView, autoView)
+    // Music waits until it is known which view to come back to, so it is never
+    // shown on the way to another one.
+    readonly property bool musicHeld: !viewLoaded || (viewChoice === "default" && !settings.fileRead)
+        || (viewWait.running && Logic.awaitingView(compactViews, viewChoice))
+    readonly property string autoView: Logic.automaticView(compactViews, config.defaultView,
+        musicHeld, manualRequested || pinnedOpen)
 
     // ── Collapsed views ─────────────────────────────────────────────────────
     // A three-finger horizontal swipe steps through the views available right
@@ -369,7 +371,26 @@ Scope {
     // earbuds' battery can stay on screen while music plays. "" follows the
     // automatic choice above; a picked view lasts until it is unavailable.
     // Changing track takes Super + three fingers, on the music view only.
-    property string viewChoice: ""
+    // "default" until one is picked: it follows `defaultView` (config.json).
+    property alias viewChoice: viewMemory.choice
+    property bool viewLoaded: false
+    // A reload brings back the view that was on screen, or the automatic choice.
+    PersistentProperties {
+        id: viewMemory
+        reloadableId: "islandView"
+        property string choice: "default"
+        onLoaded: {
+            viewWait.start()
+            root.viewLoaded = true
+        }
+    }
+    // After a reload the player, the earbuds and the workspaces take a moment:
+    // the view waits for them this long before it is forgotten.
+    Timer {
+        id: viewWait
+        interval: 5000
+        onTriggered: root.dropMissingView()
+    }
     readonly property var compactViews: {
         const views = []
         if (musicEngaged)
@@ -381,14 +402,18 @@ Scope {
             views.push("workspaces")
         return views
     }
-    onCompactViewsChanged: if (viewChoice !== "" && !compactViews.includes(viewChoice)) viewChoice = ""
+    onCompactViewsChanged: if (!viewWait.running) dropMissingView()
+    function dropMissingView() {
+        if (Logic.awaitingView(compactViews, viewChoice))
+            viewChoice = "default"
+    }
     function stepView(step) {
         const next = Logic.neighbourView(compactViews, baseView, step)
         if (next === "")
             return
         viewTravel = step > 0 ? 1 : -1
         viewTravelTimer.restart()
-        viewChoice = next === autoView ? "" : next
+        viewChoice = Logic.viewPicked(next, config.defaultView, autoView)
     }
     // Side the next view comes from after a swipe (1: right), 0 otherwise.
     property int viewTravel: 0

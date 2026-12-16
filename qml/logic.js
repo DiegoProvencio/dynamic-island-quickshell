@@ -303,6 +303,34 @@ function neighbourView(views, current, step) {
     return views[(index + step + views.length) % views.length]
 }
 
+// The collapsed view nobody picked: music, the earbuds when summoned, else
+// where the island rests. `views` are the ones available right now.
+function automaticView(views, defaultView, musicHeld, summoned) {
+    if (!musicHeld && views.includes("music"))
+        return "music"
+    if (summoned && views.includes("device"))
+        return "device"
+    return defaultView !== "clock" && views.includes("workspaces") ? "workspaces" : "clock"
+}
+
+// The collapsed view on screen. `choice` is a view, "" for the automatic one,
+// or "default" while nothing was picked.
+function collapsedView(views, choice, defaultView, automatic) {
+    const wanted = choice === "default" ? defaultView : choice
+    return views.includes(wanted) ? wanted : automatic
+}
+
+// What to remember of a view picked by a swipe: back on the default one nothing
+// is picked any more, and on the automatic one it goes on choosing.
+function viewPicked(view, defaultView, automatic) {
+    return view === defaultView ? "default" : view === automatic ? "" : view
+}
+
+// Whether a picked view is not there (yet, or any more).
+function awaitingView(views, choice) {
+    return ["music", "clock", "device", "workspaces"].includes(choice) && !views.includes(choice)
+}
+
 // ── Media ──────────────────────────────────────────────────────────────────
 
 // The MPRIS player to follow, from descriptors {id, playing, paused}. The

@@ -55,6 +55,12 @@ TestCase {
         compare(ConfigLogic.sanitize({ eventNotice: 0 }).eventNotices, "never")
     }
 
+    function test_default_view() {
+        compare(ConfigLogic.sanitize({}).defaultView, "auto")
+        compare(ConfigLogic.sanitize({ defaultView: "clock" }).defaultView, "clock")
+        compare(ConfigLogic.sanitize({ defaultView: "music" }).defaultView, "auto")
+    }
+
     function test_night_temperature_is_an_integer() {
         compare(ConfigLogic.sanitize({ nightTemperature: 4500.6 }).nightTemperature, 4501)
     }

@@ -15,6 +15,7 @@
     "foldDelayMs": 1500,
     "foldUntouchedMs": 3000,
     "idleClock": false,
+    "defaultView": "auto",
     "use24h": true,
     "firstDayOfWeek": "auto",
     "lyrics": true,

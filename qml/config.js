@@ -7,6 +7,7 @@
 var defaults = {
     language: "auto",
     idleClock: false,
+    defaultView: "auto",
     use24h: true,
     hoverEffects: true,
     lyrics: true,
@@ -50,6 +51,7 @@ var ranges = {
 }
 
 var shapes = ["pill", "notch"]
+var defaultViews = ["auto", "clock", "workspaces"]
 var themes = ["tide", "matugen"]
 var languages = ["auto", "en", "es"]
 var labelStyles = ["numbers", "kanji", "dots"]
@@ -95,6 +97,7 @@ function sanitize(raw) {
     }
     result.eventNotices = oneOf(["reminders", "all", "never"], source.eventNotices,
         source.eventNotice === 0 ? "never" : defaults.eventNotices)
+    result.defaultView = oneOf(defaultViews, source.defaultView, defaults.defaultView)
     result.shape = oneOf(shapes, source.shape, defaults.shape)
     result.theme = oneOf(themes, source.theme, defaults.theme)
     result.language = oneOf(languages, source.language, defaults.language)

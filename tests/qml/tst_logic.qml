@@ -246,6 +246,48 @@ TestCase {
 
     readonly property var limits: ({ glitch: 300, pause: 5000, gone: 1200 })
 
+    function test_fresh_start_view() {
+        const views = ["music", "clock", "workspaces"]
+        const shown = defaultView => Logic.collapsedView(views, "default", defaultView,
+            Logic.automaticView(views, defaultView, false, false))
+        compare(shown("auto"), "music")
+        compare(shown("clock"), "clock")
+        compare(shown("workspaces"), "workspaces")
+        compare(Logic.automaticView(["clock", "workspaces"], "clock", false, false), "clock")
+        compare(Logic.automaticView(["clock"], "workspaces", false, false), "clock")
+    }
+
+    function test_reload_waits_for_the_view() {
+        const early = ["clock", "workspaces"]
+        verify(Logic.awaitingView(early, "device"))
+        // Music that is already there is not shown on the way.
+        compare(Logic.automaticView(["music", "clock"], "auto", true, false), "clock")
+        compare(Logic.collapsedView(early, "device", "auto", "workspaces"), "workspaces")
+        compare(Logic.collapsedView(["clock", "device"], "device", "auto", "clock"), "device")
+        verify(!Logic.awaitingView(early, ""))
+        verify(!Logic.awaitingView(early, "default"))
+    }
+
+    function test_reload_on_automatic() {
+        const views = ["music", "clock"]
+        compare(Logic.collapsedView(views, "", "clock",
+            Logic.automaticView(views, "clock", false, false)), "music")
+    }
+
+    function test_view_picked() {
+        // Back on the clock by hand: the next song does not take it away.
+        compare(Logic.viewPicked("clock", "clock", "clock"), "default")
+        compare(Logic.viewPicked("music", "clock", "music"), "")
+        compare(Logic.viewPicked("workspaces", "clock", "clock"), "workspaces")
+        compare(Logic.viewPicked("clock", "auto", "music"), "clock")
+    }
+
+    function test_unknown_default_view() {
+        const views = ["music", "clock", "workspaces"]
+        compare(Logic.collapsedView(views, "default", "weather", "music"), "music")
+        compare(Logic.automaticView(["clock", "workspaces"], "weather", false, false), "workspaces")
+    }
+
     function test_pick_player() {
         const a = { id: "a", playing: false, paused: true }
         const b = { id: "b", playing: true, paused: false }
