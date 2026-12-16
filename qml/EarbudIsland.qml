@@ -2052,13 +2052,15 @@ Scope {
     }
     Timer {
         interval: 1000
-        running: media.raw === "playing" && root.shown
+        // Nothing else shows the position: it is read again as one of them comes.
+        running: media.raw === "playing" && root.lyricsOnScreen
         repeat: true
         onTriggered: media.samplePosition()
     }
     Timer {
         id: batteryTimer
-        interval: 30000
+        // Each one is a process: often only while the charge is being looked at.
+        interval: root.shown && root.mode === "device" ? 30000 : 120000
         running: root.deviceAddress.length > 0 && root.pushedBattery < 0
         repeat: true
         onTriggered: {
