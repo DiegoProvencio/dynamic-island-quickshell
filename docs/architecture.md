@@ -12,8 +12,8 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
 | `PageSlide` | How those pages, and the ones of the agenda, come in and leave |
-| `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes, whose icons (`ModeIcon`) move by gestures |
-| `ModeDisc` | What lives in the round button of the power mode: wind, calm water or fire (`wind.frag`, `calm.frag`, `fire.frag`) |
+| `BatteryTide`, `PowerModes`, `ModeBurst` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes, whose icons (`ModeIcon`) move by gestures. A mode that has just been chosen crosses its pill once (`ModeBurst`) with leaves, rings or sparks; as the page opens nothing moves |
+| `ModeDisc`, `ModeScene` | What fills the round button of the power mode: a plain colour and, only when a click there changes the mode, its scene for a moment: wind, calm water or fire (`wind.frag`, `calm.frag`, `fire.frag`) |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `WorkspaceScreen`, `WorkspacePreview` | A workspace in small, in the overview: the wallpaper (`scripts/wallpaper.sh` finds it) and on it its windows, one capture each as it opens. Following them live kept the island drawing. `TravellingTile` carries the very same item while the tiles fly. A click on a window goes to it |
 | `TimerWindow`, `TimerPill`, `TimerRow` | The countdown, in a capsule beside the island and in the control centre; both empty with `TimerDrain` |

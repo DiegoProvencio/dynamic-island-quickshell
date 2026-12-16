@@ -2,8 +2,8 @@ import QtQuick
 
 // The icon of a power mode, as IslandIcon draws it but in pieces, so that it
 // can move: the leaf sways on its stem, the needle looks for its place and the
-// bolt strikes. It does so as it is chosen, again now and then while it is, and
-// a little under the pointer. Between gestures nothing is drawn.
+// bolt strikes. It does so as it is chosen, again now and then while `awake`,
+// and a little under the pointer. Between gestures nothing is drawn.
 Item {
     id: icon
 
@@ -13,7 +13,7 @@ Item {
     property color color: "white"
     property bool chosen: false
     property bool hovered: false
-    // Somebody may be looking.
+    // Somebody has chosen a moment ago, and may be looking.
     property bool awake: false
 
     // Its pose: degrees, scale and units of the 24-grid; `flash` is how far its
@@ -32,9 +32,9 @@ Item {
     readonly property var moves: ({
         leaf: {
             wait: 2800,
-            pick: { curve: Easing.OutQuad, from: { grow: 0.92 }, steps: [
-                { ms: 273, turn: -14, grow: 1.06, lift: -0.6, flash: 0.35, glow: 0.75 },
-                { ms: 273, turn: 6, grow: 1.03, flash: 0.7, glow: 0.4 },
+            pick: { curve: Easing.OutQuad, from: { grow: 0.9 }, steps: [
+                { ms: 273, turn: -17.5, grow: 1.075, lift: -0.75, flash: 0.35, glow: 0.75 },
+                { ms: 273, turn: 7.5, grow: 1.04, flash: 0.7, glow: 0.4 },
                 { ms: 234, flash: 1 }] },
             again: { curve: Easing.InOutSine, from: {}, steps: [
                 { ms: 550, turn: -15, flash: 0.45, glow: 0.65 },
@@ -44,9 +44,9 @@ Item {
         },
         gauge: {
             wait: 3000,
-            pick: { curve: Easing.InOutSine, from: { turn: -38, glow: 0.4 }, steps: [
-                { ms: 300, turn: 10, flash: 0.5, glow: 0.3 },
-                { ms: 200, turn: -3, flash: 0.85, glow: 0.1 },
+            pick: { curve: Easing.InOutSine, from: { turn: -47, glow: 0.4 }, steps: [
+                { ms: 300, turn: 12.5, flash: 0.5, glow: 0.3 },
+                { ms: 200, turn: -4, flash: 0.85, glow: 0.1 },
                 { ms: 180, flash: 1 }] },
             again: { curve: Easing.InOutSine, from: {}, steps: [
                 { ms: 700, turn: 24 },
@@ -56,9 +56,9 @@ Item {
         },
         bolt: {
             wait: 2400,
-            pick: { curve: Easing.OutQuad, from: { turn: -6, grow: 0.84 }, steps: [
-                { ms: 150, turn: 4, grow: 1.14, flash: 0.5, glow: 0.9 },
-                { ms: 130, turn: -1, grow: 0.97, flash: 0.85, glow: 0.4 },
+            pick: { curve: Easing.OutQuad, from: { turn: -7.5, grow: 0.8 }, steps: [
+                { ms: 150, turn: 5, grow: 1.175, flash: 0.5, glow: 0.9 },
+                { ms: 130, turn: -1.5, grow: 0.96, flash: 0.85, glow: 0.4 },
                 { ms: 200, flash: 1 }] },
             again: { curve: Easing.InOutSine, from: {}, steps: [
                 { ms: 160, turn: 4, grow: 1.16, flash: 0.5, glow: 0.8 },
@@ -73,7 +73,6 @@ Item {
 
     function play(move) {
         stop()
-        soon = false
         turn = move.from.turn ?? 0
         grow = move.from.grow ?? 1
         lift = flash = 0
@@ -104,10 +103,16 @@ Item {
         else
             go(hovered ? moves[name].hover : { ms: 160 })
     }
-    // As it opens, the chosen one is simply there, and soon makes itself seen.
-    property bool soon: true
+    // As it opens, or comes back into sight, the chosen one is simply there.
     property bool settled: false
     Component.onCompleted: Qt.callLater(() => settled = true)
+    onVisibleChanged: {
+        if (visible)
+            return
+        stop()
+        turn = lift = flash = glow = 0
+        grow = 1
+    }
     onChosenChanged: follow()
     onHoveredChanged: if (!chosen) follow()
     readonly property bool lively: settled && awake && chosen && visible
@@ -120,10 +125,8 @@ Item {
 
     Timer {
         id: wait
-        interval: icon.soon ? 900 : icon.moves[icon.name].wait
-        onTriggered: {
-            icon.play(icon.moves[icon.name].again)
-        }
+        interval: icon.moves[icon.name].wait
+        onTriggered: icon.play(icon.moves[icon.name].again)
     }
     SequentialAnimation {
         id: gesture

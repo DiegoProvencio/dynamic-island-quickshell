@@ -79,10 +79,9 @@ ControlPage {
         anchors.right: limit.visible ? limit.left : parent.right
         anchors.rightMargin: limit.visible ? 8 : 0
         shell: page.shell
-        options: [{ key: "saver", icon: "leaf", label: page.shell.tr("Power saver"), accent: Tokens.power.saver },
-            { key: "balanced", icon: "gauge", label: page.shell.tr("Balanced"), accent: Tokens.power.balanced }]
-            .concat(page.system.hasPerformance ? [{ key: "performance", icon: "bolt", label: page.shell.tr("Performance"),
-                accent: Tokens.power.performance }] : [])
+        options: [{ key: "saver", icon: "leaf", label: page.shell.tr("Power saver") },
+            { key: "balanced", icon: "gauge", label: page.shell.tr("Balanced") }]
+            .concat(page.system.hasPerformance ? [{ key: "performance", icon: "bolt", label: page.shell.tr("Performance") }] : [])
         value: page.system.powerMode
         onPicked: key => page.system.setPowerProfile(key === "saver" ? PowerProfile.PowerSaver
             : key === "performance" ? PowerProfile.Performance : PowerProfile.Balanced)

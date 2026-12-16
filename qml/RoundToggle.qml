@@ -14,12 +14,17 @@ Item {
     // The program behind it is not installed or not running.
     property bool available: true
     property color accent: shell.toneFor(Tokens.tone.blue)
-    // The power mode whose living background fills it ("saver", "balanced" or
-    // "performance"), "" for the plain accent.
+    // The power mode whose colour fills it, and whose scene a click brings
+    // ("saver", "balanced" or "performance"), "" for the plain accent.
     property string scene: ""
     readonly property color ink: shell.themeOnSurface
 
     signal clicked()
+    // The disc first: it has to know that the change to come is of a click.
+    function press() {
+        (living.item as ModeDisc)?.play()
+        clicked()
+    }
 
     implicitWidth: 64
     implicitHeight: 62
@@ -29,7 +34,7 @@ Item {
     Accessible.role: scene === "" ? Accessible.CheckBox : Accessible.Button
     Accessible.name: caption
     Accessible.checked: active
-    Accessible.onPressAction: toggle.clicked()
+    Accessible.onPressAction: toggle.press()
 
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -85,6 +90,6 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: toggle.clicked()
+        onClicked: toggle.press()
     }
 }
