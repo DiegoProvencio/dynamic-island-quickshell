@@ -72,8 +72,8 @@ Item {
     }
     SequentialAnimation {
         id: jumping
-        NumberAnimation { target: disc; property: "jump"; to: 1; duration: Tokens.mode.come / 2; easing.type: Easing.OutSine }
-        NumberAnimation { target: disc; property: "jump"; to: 0; duration: Tokens.mode.come / 2; easing.type: Easing.InSine }
+        NumberAnimation { target: disc; property: "jump"; to: 1; duration: Tokens.time.quick / 2; easing.type: Easing.OutSine }
+        NumberAnimation { target: disc; property: "jump"; to: 0; duration: Tokens.time.quick / 2; easing.type: Easing.InSine }
     }
 
     // One that gives way to another leaves as fast as that comes.
