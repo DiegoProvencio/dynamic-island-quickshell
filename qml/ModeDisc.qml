@@ -1,9 +1,12 @@
 import QtQuick
+import Quickshell
+import "shaders.js" as Shaders
 import "tokens.js" as Tokens
 
 // What fills the button of the power mode: a plain colour, as in the others.
 // Only a click that changes the mode brings its scene (grass in the wind, calm
-// water or a fire), which comes forward over it, stays a moment and goes back.
+// water or a fire), which comes forward over it, stays a moment and goes back
+// in a thin mist.
 Item {
     id: disc
 
@@ -52,9 +55,19 @@ Item {
         jumping.stop()
         jump = 0
         front = ""
+        // After `front`, which starts it.
+        misting.stop()
         scenes.forEach(one => one.settle())
     }
 
+    // Only as a scene leaves for the plain colour. Over all of them, and under
+    // any that comes later, which goes on top.
+    onFrontChanged: {
+        if (front !== "")
+            return
+        mist.z = Math.max(...scenes.map(one => one.z))
+        misting.restart()
+    }
     Component.onCompleted: last = scene
     // Later: from one end to the other, the mode can go by the middle one.
     onSceneChanged: Qt.callLater(follow)
@@ -75,6 +88,14 @@ Item {
         NumberAnimation { target: disc; property: "jump"; to: 1; duration: Tokens.time.quick / 2; easing.type: Easing.OutSine }
         NumberAnimation { target: disc; property: "jump"; to: 0; duration: Tokens.time.quick / 2; easing.type: Easing.InSine }
     }
+    NumberAnimation {
+        id: misting
+        target: mist
+        property: "time"
+        from: 0
+        to: 1
+        duration: Tokens.mode.mist
+    }
 
     // One that gives way to another leaves as fast as that comes.
     function run(seconds) {
@@ -94,6 +115,7 @@ Item {
     }
 
     Rectangle {
+        id: plain
         anchors.fill: parent
         radius: width / 2
         antialiasing: true
@@ -122,5 +144,18 @@ Item {
         shader: "fire.frag"
         on: disc.front === mode
         hovered: disc.hovered
+    }
+    // After the scenes: with the same `z` as the highest, it is drawn over it.
+    ShaderEffect {
+        id: mist
+        // How thick it is comes from here too.
+        property real time: 0
+        property color tint: plain.color
+        // A pixel more all round, as the scenes.
+        anchors.fill: parent
+        anchors.margins: -1
+        property real over: width / (width + 2 * anchors.margins)
+        visible: misting.running
+        fragmentShader: Shaders.url(Quickshell.shellDir, "mist.frag")
     }
 }

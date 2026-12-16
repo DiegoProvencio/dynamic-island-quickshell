@@ -101,9 +101,10 @@ var power = { saver: tone.green, balanced: tone.calm, performance: tone.fire }
 var powerFill = { saver: "#309c48", balanced: "#3585c8", performance: "#e0531f" }
 
 // The scene of the power mode's button (see ModeDisc), in milliseconds: a turn
-// of all that moves in it, what its gust takes to die down, and how long it
-// takes to come, stays and takes to leave.
-var mode = { turn: 24000, gust: 600, come: 180, show: 900, leave: 180 }
+// of all that moves in it, what its gust takes to die down, how long it takes to
+// come, stays and takes to leave, and how long the mist that it leaves in lasts:
+// a little more, to clear over the plain colour.
+var mode = { turn: 24000, gust: 600, come: 180, show: 900, leave: 300, mist: 480 }
 
 // Small movements. `nudge` is how far a button that skips pushes its icon,
 // `slide` how far a title travels as it leaves and as it comes (up is negative)
