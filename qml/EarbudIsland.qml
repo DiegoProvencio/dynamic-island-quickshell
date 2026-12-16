@@ -2059,8 +2059,8 @@ Scope {
     }
     Timer {
         id: batteryTimer
-        // Each one is a process: often only while the charge is being looked at.
-        interval: root.shown && root.mode === "device" ? 30000 : 120000
+        // Each one is a process, and the charge goes down slowly.
+        interval: 60000
         running: root.deviceAddress.length > 0 && root.pushedBattery < 0
         repeat: true
         onTriggered: {
