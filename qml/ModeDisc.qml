@@ -3,7 +3,7 @@ import "tokens.js" as Tokens
 
 // What fills the button of the power mode: a plain colour, as in the others.
 // Only a click that changes the mode brings its scene (grass in the wind, calm
-// water or a fire), which fades in over it, stays a moment and fades away.
+// water or a fire), which comes forward over it, stays a moment and goes back.
 Item {
     id: disc
 

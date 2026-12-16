@@ -103,7 +103,7 @@ var powerFill = { saver: "#309c48", balanced: "#3585c8", performance: "#e0531f" 
 // The scene of the power mode's button (see ModeDisc), in milliseconds: a turn
 // of all that moves in it, what its gust takes to die down, and how long it
 // takes to come, stays and takes to leave.
-var mode = { turn: 24000, gust: 600, come: 60, show: 900, leave: 90 }
+var mode = { turn: 24000, gust: 600, come: 180, show: 900, leave: 180 }
 
 // Small movements. `nudge` is how far a button that skips pushes its icon,
 // `slide` how far a title travels as it leaves and as it comes (up is negative)

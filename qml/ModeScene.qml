@@ -46,7 +46,11 @@ ShaderEffect {
     anchors.fill: parent
     anchors.margins: -1
     property real over: width / (width + 2 * anchors.margins)
-    opacity: level * level * (3 - 2 * level)
+    // It comes forward from the middle, all at once, and leaves the very same way
+    // backwards.
+    readonly property real near: 1 - Math.pow(1 - level, 3)
+    scale: 0.25 + 0.75 * near
+    opacity: near
     visible: level > 0
     fragmentShader: Shaders.url(Quickshell.shellDir, shader)
 }
