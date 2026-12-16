@@ -80,7 +80,7 @@ ControlPage {
         anchors.rightMargin: limit.visible ? 8 : 0
         shell: page.shell
         options: [{ key: "saver", icon: "leaf", label: page.shell.tr("Power saver"), accent: Tokens.power.saver },
-            { key: "balanced", icon: "gauge", label: page.shell.tr("Balanced") }]
+            { key: "balanced", icon: "gauge", label: page.shell.tr("Balanced"), accent: Tokens.power.balanced }]
             .concat(page.system.hasPerformance ? [{ key: "performance", icon: "bolt", label: page.shell.tr("Performance"),
                 accent: Tokens.power.performance }] : [])
         value: page.system.powerMode

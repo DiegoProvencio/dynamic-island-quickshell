@@ -96,10 +96,10 @@ Item {
         running: tide.visible && tide.rough
         onTriggered: tide.run(frameTime)
     }
-    Connections {
-        target: tide.shell
-        enabled: tide.visible && !tide.rough && tide.speed > 0.01
-        function onSlowFrame(seconds) { tide.run(seconds) }
+    SlowClock {
+        shell: tide.shell
+        wanted: tide.visible && !tide.rough && tide.speed > 0.01
+        onTicked: seconds => tide.run(seconds)
     }
 
     // The mark of the limit, as that of the high tide: above and below, clear

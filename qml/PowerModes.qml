@@ -21,6 +21,15 @@ Rectangle {
     property bool settled: false
     Component.onCompleted: Qt.callLater(() => settled = true)
 
+    // Somebody has chosen, or pointed at one, a moment ago: the icons move only
+    // for who may be looking.
+    readonly property bool awake: watched.running
+    Timer {
+        id: watched
+        interval: Tokens.time.parked
+        running: true
+    }
+
     signal picked(string key)
 
     implicitHeight: 40
@@ -66,12 +75,14 @@ Rectangle {
                 anchors.centerIn: parent
                 scale: mouse.pressed ? 0.94 : 1
                 Behavior on scale { NumberAnimation { duration: Tokens.time.quick } }
-                // A shade of the ink, not a grey: there may be a fire behind.
-                IslandIcon {
+                ModeIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     name: option.entry.icon
                     size: 18
-                    color: option.chosen || mouse.containsMouse ? modes.ink : Qt.alpha(modes.ink, 0.68)
+                    color: option.chosen || mouse.containsMouse ? modes.shell.themeOnSurface : modes.shell.themeOnSurfaceVariant
+                    chosen: option.chosen
+                    hovered: mouse.containsMouse
+                    awake: modes.awake
                 }
                 Item {
                     anchors.verticalCenter: parent.verticalCenter
@@ -97,7 +108,11 @@ Rectangle {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: modes.picked(option.entry.key)
+                onPositionChanged: watched.restart()
+                onClicked: {
+                    watched.restart()
+                    modes.picked(option.entry.key)
+                }
             }
         }
     }

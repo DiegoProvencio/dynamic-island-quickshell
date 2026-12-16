@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "tokens.js" as Tokens
 
@@ -12,6 +14,9 @@ Item {
     // The program behind it is not installed or not running.
     property bool available: true
     property color accent: shell.toneFor(Tokens.tone.blue)
+    // The power mode whose living background fills it ("saver", "balanced" or
+    // "performance"), "" for the plain accent.
+    property string scene: ""
     readonly property color ink: shell.themeOnSurface
 
     signal clicked()
@@ -20,7 +25,8 @@ Item {
     implicitHeight: 62
     visible: available
 
-    Accessible.role: Accessible.CheckBox
+    // One with a scene goes from mode to mode: it is never off.
+    Accessible.role: scene === "" ? Accessible.CheckBox : Accessible.Button
     Accessible.name: caption
     Accessible.checked: active
     Accessible.onPressAction: toggle.clicked()
@@ -36,15 +42,27 @@ Item {
 
         FillDisc {
             id: disc
-            on: toggle.active
+            on: toggle.active && toggle.scene === ""
             tone: Qt.lighter(toggle.accent, mouse.containsMouse ? 1.1 : 1)
+        }
+        Loader {
+            id: living
+            anchors.fill: parent
+            active: toggle.scene !== ""
+            sourceComponent: ModeDisc {
+                shell: toggle.shell
+                scene: toggle.scene
+                hovered: mouse.containsMouse
+            }
         }
         IslandIcon {
             anchors.centerIn: parent
-            scale: 1 + 0.12 * disc.jump
+            scale: 1 + 0.12 * ((living.item as ModeDisc)?.jump ?? disc.jump)
             name: toggle.icon
             size: 20
-            color: toggle.active ? (toggle.shell.tideTheme ? "white" : toggle.shell.themeSurfaceLow) : toggle.ink
+            // A scene is dark behind it in every theme.
+            color: toggle.scene !== "" ? "white"
+                : toggle.active ? (toggle.shell.tideTheme ? "white" : toggle.shell.themeSurfaceLow) : toggle.ink
         }
     }
 

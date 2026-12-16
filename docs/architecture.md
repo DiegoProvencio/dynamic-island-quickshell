@@ -12,8 +12,8 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
 | `PageSlide` | How those pages, and the ones of the agenda, come in and leave |
-| `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes |
-| `PowerScene`, `PowerBackdrop` | What the card has behind with a power mode: a breeze over a meadow (`wind.frag`) or a fire (`fire.frag`) |
+| `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes, whose icons (`ModeIcon`) move by gestures |
+| `ModeDisc` | What lives in the round button of the power mode: wind, calm water or fire (`wind.frag`, `calm.frag`, `fire.frag`) |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `WorkspaceScreen`, `WorkspacePreview` | A workspace in small, in the overview: the wallpaper (`scripts/wallpaper.sh` finds it) and on it its windows, one capture each as it opens. Following them live kept the island drawing. `TravellingTile` carries the very same item while the tiles fly. A click on a window goes to it |
 | `TimerWindow`, `TimerPill`, `TimerRow` | The countdown, in a capsule beside the island and in the control centre; both empty with `TimerDrain` |
@@ -52,7 +52,7 @@ The first that applies wins:
 - What must survive a reload goes in `PersistentProperties` as plain values or JSON text: an array belongs to the engine that goes.
 - The JavaScript engine is Qt's, not a browser's: `flatMap`, for one, is missing.
 - Inside `onSomethingChanged`, bindings that depend on `something` may still hold the old value.
-- Nothing animates for ever. At rest the island draws zero frames; keep it so. What moves slowly on the power page follows one clock, `slowFrame`: two timers would draw everything twice.
+- Nothing animates for ever. At rest the island draws zero frames; keep it so. What moves slowly in the control centre follows one clock, with `SlowClock`: two timers would draw everything twice.
 - A highlight never goes inside the edge of the pill: a line there eats the margins of what it holds. Light it from outside, as `SpecialLight`.
 - Text that comes from outside is always `Text.PlainText`.
 - The window is 640 × 440 on purpose: every frame repaints all of it.

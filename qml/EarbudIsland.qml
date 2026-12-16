@@ -2262,13 +2262,15 @@ Scope {
         }
     }
 
-    // For what moves slowly on the power page: one clock, so that two of them do
-    // not draw the island twice.
+    // For what moves slowly in the control centre (the battery's water, the button
+    // of the power mode): one clock, so that two of them do not draw the island
+    // twice. They ask for it with SlowClock.
     signal slowFrame(real seconds)
+    property int slowFollowers: 0
     Timer {
         interval: 28
         repeat: true
-        running: root.mode === "control" && root.controlPage === "power" || powerScene.seen
+        running: root.slowFollowers > 0
         onTriggered: root.slowFrame(interval / 1000)
     }
 
@@ -2550,17 +2552,6 @@ Scope {
                     && (root.mode === "player" || root.mode === "lyrics" || root.mode === "music")
                 opacity: lit ? (root.mode === "music" ? 0.7 : 1) : 0
                 Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
-            }
-
-            // What the power mode puts behind the control centre.
-            PowerScene {
-                id: powerScene
-                anchors.fill: parent
-                shell: root
-                radius: card.radius
-                mode: systemState.powerMode
-                panel: root.mode === "control"
-                page: panel && root.controlPage === "power"
             }
 
             Item {
