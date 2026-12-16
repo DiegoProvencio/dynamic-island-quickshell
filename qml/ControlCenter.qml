@@ -252,7 +252,7 @@ Item {
                     icon: center.system.powerSaver ? "leaf" : center.system.performance ? "bolt" : "gauge"
                     caption: center.system.powerSaver ? center.shell.tr("Power saver") : center.system.performance ? center.shell.tr("Performance") : center.shell.tr("Balanced")
                     active: center.system.powerSaver || center.system.performance
-                    accent: center.shell.toneFor(center.system.powerSaver ? Tokens.tone.green : Tokens.tone.blue)
+                    accent: center.system.powerSaver ? Tokens.power.saver : Tokens.power.performance
                     onClicked: center.system.cyclePowerProfile()
                 }
             }

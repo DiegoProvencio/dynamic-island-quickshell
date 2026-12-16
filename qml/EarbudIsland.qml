@@ -2262,6 +2262,16 @@ Scope {
         }
     }
 
+    // For what moves slowly on the power page: one clock, so that two of them do
+    // not draw the island twice.
+    signal slowFrame(real seconds)
+    Timer {
+        interval: 28
+        repeat: true
+        running: root.mode === "control" && root.controlPage === "power" || powerScene.seen
+        onTriggered: root.slowFrame(interval / 1000)
+    }
+
     PanelWindow {
         id: island
         property alias disconnectEffect: katanaCut
@@ -2376,6 +2386,13 @@ Scope {
 
             SoftShadow { anchors.fill: parent; radius: card.radius }
         }
+        SpecialLight {
+            host: card
+            notch: root.notch
+            detach: root.detach
+            tint: root.specialAccent
+            lit: root.specialOpen && !root.expanded && !root.disconnecting
+        }
 
         Rectangle {
             id: card
@@ -2456,9 +2473,6 @@ Scope {
                 drop: card.y
                 fill: root.notchColor
                 base: root.interpolateColor(card.smoke, root.notchColor, root.attached)
-                // The line of an open special workspace.
-                stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
-                Behavior on stroke { ColorAnimation { duration: 320 } }
             }
             // Theme-tinted surface used while no media is available.
             TrackBackdrop {
@@ -2536,6 +2550,17 @@ Scope {
                     && (root.mode === "player" || root.mode === "lyrics" || root.mode === "music")
                 opacity: lit ? (root.mode === "music" ? 0.7 : 1) : 0
                 Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+            }
+
+            // What the power mode puts behind the control centre.
+            PowerScene {
+                id: powerScene
+                anchors.fill: parent
+                shell: root
+                radius: card.radius
+                mode: systemState.powerMode
+                panel: root.mode === "control"
+                page: panel && root.controlPage === "power"
             }
 
             Item {
@@ -2677,26 +2702,24 @@ Scope {
             }
 
             // The edge, drawn above everything so it stays crisp: lit glass, or
-            // a plain line when its colour has something to say. The notch has
+            // a plain line on the wallpaper's surface. The notch has
             // neither until it comes off: it is one with the edge of the screen.
             GlassRim {
                 anchors.fill: parent
                 radius: card.radius
-                visible: root.tideTheme && !cardOutline.visible && root.attached < 1
+                visible: root.tideTheme && root.attached < 1
                 opacity: 1 - root.attached
             }
             Rectangle {
                 id: cardOutline
-                visible: root.attached < 1 && (!root.tideTheme || !root.notch && root.specialOpen && !root.expanded)
+                visible: root.attached < 1 && !root.tideTheme
                 opacity: 1 - root.attached
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"
                 antialiasing: true
-                border.width: root.specialOpen && !root.expanded ? 1.5 : 1
-                border.color: root.specialOpen && !root.expanded ? root.specialAccent
-                    : root.tideTheme ? Qt.rgba(1, 1, 1, 0.15)
-                    : root.mediaAvailable
+                border.width: 1
+                border.color: root.mediaAvailable
                     ? Qt.rgba(root.trackPrimary.r, root.trackPrimary.g, root.trackPrimary.b, 0.22)
                     : Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.09)
                 Behavior on border.color { ColorAnimation { duration: 320 } }

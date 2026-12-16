@@ -11,6 +11,9 @@ var text = { caption: 11, label: 12, body: 13, notice: 14, title: 16, heading: 2
 // From the top edge to a panel that came off it (see EarbudIsland.detach).
 var afloat = 8
 
+// How far the light of a special workspace gets from the island.
+var halo = 14
+
 // Corner radii of tiles, of expanded cards and of the cover in a pill.
 var radius = { tile: 20, panel: 32, cover: 7 }
 
@@ -89,7 +92,10 @@ var spring = {
 }
 
 // The colours with a meaning, as in the Tide theme (see ThemeController.toneFor).
-var tone = { blue: "#0a84ff", green: "#34c759", orange: "#ff9f0a", red: "#ff453a", indigo: "#5e5ce6", brown: "#bf8f5f" }
+var tone = { blue: "#0a84ff", green: "#34c759", orange: "#ff9f0a", red: "#ff453a", indigo: "#5e5ce6", brown: "#bf8f5f", fire: "#ff5a1f" }
+// Those of the power modes, in every theme: as with the battery, a fire that is
+// not orange would not be one.
+var power = { saver: tone.green, performance: tone.fire }
 
 // Small movements. `nudge` is how far a button that skips pushes its icon,
 // `slide` how far a title travels as it leaves and as it comes (up is negative)

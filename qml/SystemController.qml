@@ -218,6 +218,7 @@ Scope {
     readonly property bool hasPerformance: PowerProfiles.hasPerformanceProfile
     readonly property bool powerSaver: powerProfile === PowerProfile.PowerSaver
     readonly property bool performance: powerProfile === PowerProfile.Performance
+    readonly property string powerMode: powerSaver ? "saver" : performance ? "performance" : "balanced"
     function setPowerProfile(profile) { PowerProfiles.profile = profile }
     function cyclePowerProfile() {
         const order = PowerProfiles.hasPerformanceProfile

@@ -13,6 +13,7 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
 | `PageSlide` | How those pages, and the ones of the agenda, come in and leave |
 | `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes |
+| `PowerScene`, `PowerBackdrop` | What the card has behind with a power mode: a breeze over a meadow (`wind.frag`) or a fire (`fire.frag`) |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `WorkspaceScreen`, `WorkspacePreview` | A workspace in small, in the overview: the wallpaper (`scripts/wallpaper.sh` finds it) and on it its windows, one capture each as it opens. Following them live kept the island drawing. `TravellingTile` carries the very same item while the tiles fly. A click on a window goes to it |
 | `TimerWindow`, `TimerPill`, `TimerRow` | The countdown, in a capsule beside the island and in the control centre; both empty with `TimerDrain` |
@@ -20,7 +21,7 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | `NotchSurface`, `BubbleSurface` | What the notch, and what floats apart from the island, are made of |
 | `Traveller`, `Travelling*`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
 | `RollingText`, `SwapText`, `FadingText`, `FillDisc` | Small changes: figures that roll, a text that gives way to another, a button that fills with its colour |
-| `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
+| `DisconnectEffect`, `Glint`, `GlassRim`, `SpecialLight` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
 | `qml/logic.js`, `qml/config.js`, `qml/i18n.js` | Pure functions, options and languages: no state, all tested |
 | `scripts/` | What QML cannot do: Bluetooth, the earbuds' protocol, lyrics, cover colours |
@@ -51,7 +52,8 @@ The first that applies wins:
 - What must survive a reload goes in `PersistentProperties` as plain values or JSON text: an array belongs to the engine that goes.
 - The JavaScript engine is Qt's, not a browser's: `flatMap`, for one, is missing.
 - Inside `onSomethingChanged`, bindings that depend on `something` may still hold the old value.
-- Nothing animates for ever. At rest the island draws zero frames; keep it so.
+- Nothing animates for ever. At rest the island draws zero frames; keep it so. What moves slowly on the power page follows one clock, `slowFrame`: two timers would draw everything twice.
+- A highlight never goes inside the edge of the pill: a line there eats the margins of what it holds. Light it from outside, as `SpecialLight`.
 - Text that comes from outside is always `Text.PlainText`.
 - The window is 640 × 440 on purpose: every frame repaints all of it.
 

@@ -37,7 +37,7 @@ Rectangle {
         radius: height / 2
         antialiasing: true
         visible: modes.current >= 0
-        color: tone ? Qt.alpha(tone, 0.42) : Qt.rgba(modes.ink.r, modes.ink.g, modes.ink.b, 0.17)
+        color: tone ? Qt.alpha(tone, 0.6) : Qt.rgba(modes.ink.r, modes.ink.g, modes.ink.b, 0.17)
         Behavior on x { enabled: modes.settled; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: Tokens.time.base } }
     }
@@ -66,11 +66,12 @@ Rectangle {
                 anchors.centerIn: parent
                 scale: mouse.pressed ? 0.94 : 1
                 Behavior on scale { NumberAnimation { duration: Tokens.time.quick } }
+                // A shade of the ink, not a grey: there may be a fire behind.
                 IslandIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     name: option.entry.icon
                     size: 18
-                    color: option.chosen || mouse.containsMouse ? modes.shell.themeOnSurface : modes.shell.themeOnSurfaceVariant
+                    color: option.chosen || mouse.containsMouse ? modes.ink : Qt.alpha(modes.ink, 0.68)
                 }
                 Item {
                     anchors.verticalCenter: parent.verticalCenter

@@ -96,11 +96,10 @@ Item {
         running: tide.visible && tide.rough
         onTriggered: tide.run(frameTime)
     }
-    Timer {
-        interval: 28
-        repeat: true
-        running: tide.visible && !tide.rough && tide.speed > 0.01
-        onTriggered: tide.run(interval / 1000)
+    Connections {
+        target: tide.shell
+        enabled: tide.visible && !tide.rough && tide.speed > 0.01
+        function onSlowFrame(seconds) { tide.run(seconds) }
     }
 
     // The mark of the limit, as that of the high tide: above and below, clear
