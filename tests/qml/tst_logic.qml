@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../../qml"
 import "../../qml/logic.js" as Logic
 import "../../qml/i18n.js" as I18n
 
@@ -1082,6 +1083,155 @@ TestCase {
         const calendar = calendarOf(events)
         compare(Object.keys(calendar.index).length, 365)
         compare(calendar.index["2026-01-01"].length, 11)
+    }
+
+    function test_is_browser_data() {
+        return [
+            { tag: "firefox", bus: "firefox.instance_1_42", entry: "", browser: true },
+            { tag: "firefox esr", bus: "firefox-esr.instance1", entry: "firefox-esr", browser: true },
+            { tag: "zen", bus: "unknown", entry: "app.zen_browser.zen", browser: true },
+            { tag: "chromium", bus: "chromium.instance123", entry: "", browser: true },
+            { tag: "chrome", bus: "x", entry: "google-chrome", browser: true },
+            { tag: "brave", bus: "brave.instance7", entry: "brave-browser", browser: true },
+            { tag: "edge", bus: "edge.instance7", entry: "", browser: true },
+            { tag: "msedge", bus: "x", entry: "msedge", browser: true },
+            { tag: "opera", bus: "opera.instance1", entry: "", browser: true },
+            { tag: "vivaldi", bus: "vivaldi-stable", entry: "", browser: true },
+            { tag: "librewolf", bus: "librewolf", entry: "", browser: true },
+            { tag: "floorp", bus: "floorp", entry: "", browser: true },
+            { tag: "waterfox", bus: "waterfox", entry: "", browser: true },
+            { tag: "thorium", bus: "thorium", entry: "", browser: true },
+            { tag: "helium", bus: "helium", entry: "", browser: true },
+            { tag: "plasma", bus: "plasma-browser-integration", entry: "", browser: true },
+            { tag: "capitals", bus: "Firefox", entry: "", browser: true },
+            { tag: "spotify", bus: "spotify", entry: "spotify", browser: false },
+            { tag: "mpv", bus: "mpv", entry: "mpv", browser: false },
+            { tag: "feishin", bus: "Feishin", entry: "org.jeffvli.feishin", browser: false },
+            { tag: "part of a word", bus: "zenith", entry: "knowledge.editor", browser: false },
+            { tag: "unknown", bus: undefined, entry: undefined, browser: false }
+        ]
+    }
+    function test_is_browser(data) {
+        compare(Logic.isBrowser(data.bus && "org.mpris.MediaPlayer2." + data.bus, data.entry), data.browser)
+    }
+
+    // CoverController, with the stand-ins in mocks/: nothing is run.
+    Component {
+        id: coverController
+        CoverController {
+            url: ""
+            fromBrowser: false
+            previousUrl: ""
+            nextUrl: ""
+        }
+    }
+    function coverScript(covers) { return covers.children[1] }
+    // The arguments of the script running, "" for none.
+    function bringing(covers) {
+        const script = coverScript(covers)
+        return script.running ? script.command.slice(3).join(" ") : ""
+    }
+    function bring(covers, path) {
+        coverScript(covers).end(path)
+        wait(0)
+    }
+    function showCover(covers, url) {
+        covers.url = url
+        wait(0)
+    }
+
+    function test_cover_addresses() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "file:///tmp/a.png")
+        compare(covers.art, "file:///tmp/a.png")
+        showCover(covers, "/tmp/a b#.png")
+        compare(covers.art, "file:///tmp/a%20b%23.png")
+        for (const url of ["data:image/png;base64,AAAA", "ftp://a/b.png", "image://icon/x", "qrc:/x.png", "a.png", ""]) {
+            showCover(covers, url)
+            compare(covers.art, "", url)
+        }
+        compare(coverScript(covers).starts, 0)
+    }
+
+    function test_cover_from_the_web() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "https://a/1")
+        compare(coverScript(covers).command.slice(0, 3).join(" "), "python3 -I /shell/scripts/cover.py")
+        compare(bringing(covers), "https://a/1")
+        compare(covers.art, "")
+        bring(covers, "/run/1")
+        compare(covers.art, "file:///run/1")
+        // The last one stays until the next one comes, or turns out not to.
+        covers.fromBrowser = true
+        showCover(covers, "https://a/2")
+        compare(bringing(covers), "--public https://a/2")
+        compare(covers.art, "file:///run/1")
+        bring(covers, "")
+        compare(covers.art, "")
+        // It is not asked for again, and a known one needs no script.
+        compare(bringing(covers), "")
+        showCover(covers, "https://a/1")
+        compare(covers.art, "file:///run/1")
+        compare(coverScript(covers).starts, 2)
+    }
+
+    function test_cover_that_takes_long() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "file:///tmp/a.png")
+        showCover(covers, "https://a/1")
+        compare(covers.art, "file:///tmp/a.png")
+        tryCompare(covers, "art", "", 3000)
+        bring(covers, "/run/1")
+        compare(covers.art, "file:///run/1")
+    }
+
+    function test_cover_queue() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "https://a/1")
+        covers.nextUrl = "https://a/2"
+        wait(0)
+        compare(bringing(covers), "https://a/1")
+        // A track skipped at once: its cover gives way, and comes later.
+        covers.previousUrl = "https://a/1"
+        covers.nextUrl = ""
+        showCover(covers, "https://a/3")
+        compare(bringing(covers), "https://a/3")
+        bring(covers, "/run/3")
+        compare(covers.art, "file:///run/3")
+        compare(bringing(covers), "https://a/1")
+        bring(covers, "/run/1")
+        compare(covers.art, "file:///run/3")
+        compare(covers.fileFor("https://a/1"), "file:///run/1")
+        // The second one was the next track's, which is no longer the next.
+        compare(bringing(covers), "")
+        covers.nextUrl = "https://a/4"
+        wait(0)
+        compare(bringing(covers), "--public https://a/4")
+        bring(covers, "/run/4")
+        showCover(covers, "https://a/4")
+        compare(covers.art, "file:///run/4")
+    }
+
+    function test_cover_back_and_forth() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "https://a/1")
+        covers.url = "https://a/2"
+        covers.url = "https://a/1"
+        wait(0)
+        compare(bringing(covers), "https://a/1")
+        bring(covers, "/run/1")
+        compare(covers.art, "file:///run/1")
+    }
+
+    function test_cover_memory() {
+        const covers = createTemporaryObject(coverController, this)
+        for (let count = 0; count < 30; count++) {
+            showCover(covers, "https://a/" + count)
+            bring(covers, "/run/" + count)
+        }
+        compare(Object.keys(covers.files).length, covers.remembered)
+        compare(covers.fileFor("https://a/9"), "")
+        compare(covers.fileFor("https://a/29"), "file:///run/29")
     }
 
     function test_scanDelay() {

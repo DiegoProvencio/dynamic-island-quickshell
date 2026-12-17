@@ -54,7 +54,7 @@ No necesitas ninguna barra. Si usas Waybar, deja vacío su `"modules-center"` pa
 
 ```sh
 sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg python \
-  bluez bluez-utils pipewire wireplumber cava imagemagick curl matugen networkmanager upower \
+  bluez bluez-utils pipewire wireplumber cava imagemagick matugen networkmanager upower \
   power-profiles-daemon brightnessctl hyprsunset libsecret inter-font noto-fonts-cjk
 ```
 

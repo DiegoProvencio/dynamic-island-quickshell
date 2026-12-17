@@ -19,13 +19,17 @@ Scope {
     property string deviceAddress: ""
     property string trackTitle: ""
     property string trackArtist: ""
+    // The address of the cover, which tells it from others. What is shown is
+    // `albumArt` (CoverController).
     property string albumArtUrl: ""
+    property bool albumArtFromBrowser: false
     property string coverColorUrl: ""
     // Matugen palettes already computed, by cover URL (recent tracks and the
     // predicted next one), so a swipe to them needs no palette run.
     property var paletteCache: ({})
     property var paletteCacheOrder: []
     property string paletteProcessUrl: ""
+    property bool paletteProcessFromBrowser: false
     // Covers of the previous track and of the one spotifast will play next,
     // kept decoded for an instant swipe.
     property string lastArtUrl: ""
@@ -77,10 +81,10 @@ Scope {
         : config.firstDayOfWeek === "monday" ? 1 : Qt.locale().firstDayOfWeek % 7
 
     // ── Controllers ─────────────────────────────────────────────────────────
-    // The non-visual logic lives in eight controllers, each owning one area
+    // The non-visual logic lives in nine controllers, each owning one area
     // (the header of each file says what): colours, workspaces, what the OSD
     // reacts to, the countdown, the media player, the system's switches, the
-    // earbuds' own report and Google Calendar.
+    // earbuds' own report, the covers and Google Calendar.
     // This file keeps the state machine (which
     // view shows), the card's geometry and animations, the IPC and the window.
     // After each controller, its state and actions are forwarded under their
@@ -217,6 +221,15 @@ Scope {
     readonly property string loopMode: media.loopMode
     function toggleShuffle() { media.toggleShuffle() }
     function cycleLoop() { media.cycleLoop() }
+
+    CoverController {
+        id: covers
+        url: root.albumArtUrl
+        fromBrowser: root.albumArtFromBrowser
+        previousUrl: root.previousArtUrl
+        nextUrl: root.nextArtUrl
+    }
+    readonly property string albumArt: covers.art
 
     // Wi-Fi, Bluetooth, sound, battery and quick toggles. The control centre
     // and the player read it directly, as `shell.system`.
@@ -1271,6 +1284,7 @@ Scope {
         trackArtist = track.artist
         trackLength = track.length
         trackUrl = track.url
+        albumArtFromBrowser = track.fromBrowser   // before the address, which starts it all
         albumArtUrl = track.artUrl
         media.samplePosition()
         // The content enters now if the cover's palette is known, or with it.
@@ -1500,6 +1514,7 @@ Scope {
         trackPaletteGeneration += 1
         coverColorUrl = albumArtUrl
         paletteProcessUrl = albumArtUrl
+        paletteProcessFromBrowser = albumArtFromBrowser
         trackPaletteProcess.running = true
     }
 
@@ -1921,7 +1936,8 @@ Scope {
     Process {
         id: trackPaletteProcess
         environment: theme.scriptEnvironment
-        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", root.paletteProcessUrl]
+        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh",
+            ...(root.paletteProcessFromBrowser ? ["--public"] : []), root.paletteProcessUrl]
         stdout: StdioCollector { id: trackPaletteOutput }
         onExited: exitCode => {
             const url = root.paletteProcessUrl
@@ -1942,7 +1958,7 @@ Scope {
         id: nextPaletteProcess
         environment: theme.scriptEnvironment
         property string url: ""
-        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", url]
+        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", "--public", url]
         stdout: StdioCollector { id: nextPaletteOutput }
         onExited: exitCode => {
             if (exitCode === 0)
@@ -2687,7 +2703,7 @@ Scope {
                             model: 3
                             Image {
                                 required property int index
-                                source: [root.albumArtUrl, root.previousArtUrl, root.nextArtUrl][index]
+                                source: [root.albumArt, covers.fileFor(root.previousArtUrl), covers.fileFor(root.nextArtUrl)][index]
                                 sourceSize: Qt.size(256, 256)
                                 asynchronous: true
                                 visible: false

@@ -7,7 +7,7 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | Where | What |
 |---|---|
 | `qml/EarbudIsland.qml` | What shows, the card and its motion, gestures, commands, the window |
-| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, notices, earbuds, Google Calendar and what the user highlights in it (`MarksController`) |
+| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, notices, earbuds, covers, Google Calendar and what the user highlights in it (`MarksController`) |
 | `qml/Compact*View.qml` | The pill's views, on top of `ModeView` |
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
@@ -24,7 +24,7 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | `DisconnectEffect`, `Glint`, `GlassRim`, `SpecialLight` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
 | `qml/logic.js`, `qml/config.js`, `qml/i18n.js` | Pure functions, options and languages: no state, all tested |
-| `scripts/` | What QML cannot do: Bluetooth, the earbuds' protocol, lyrics, cover colours |
+| `scripts/` | What QML cannot do: Bluetooth, the earbuds' protocol, lyrics, covers and their colours |
 | `assets/sounds` | The sound of a finished timer and the script that makes it (`make sounds`) |
 | `tests/` | No hardware, no network, no sound |
 
@@ -55,6 +55,7 @@ The first that applies wins:
 - Nothing animates for ever. At rest the island draws zero frames; keep it so. What moves slowly in the control centre follows one clock, with `SlowClock`: two timers would draw everything twice.
 - A highlight never goes inside the edge of the pill: a line there eats the margins of what it holds. Light it from outside, as `SpecialLight`.
 - Text that comes from outside is always `Text.PlainText`.
+- An address that comes from outside never goes to an `Image`: a web page chooses its cover. `scripts/cover.py` brings it, with limits on where from, how long, how much and what, and `CoverController` gives the views its copy (`shell.albumArt`). `albumArtUrl` only tells one cover from another.
 - The window is 640 × 440 on purpose: every frame repaints all of it.
 
 ## Shaders

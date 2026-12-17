@@ -392,6 +392,15 @@ function pickPlayer(players, currentId, holding) {
     return paused ? paused.id : ""
 }
 
+// Whether a player is a browser: then any page it has open chose its cover.
+// By its D-Bus name ("org.mpris.MediaPlayer2.firefox.instance_1_42") or its
+// desktop file ("app.zen_browser.zen"). The short names are also words, and
+// count only when whole.
+function isBrowser(dbusName, desktopEntry) {
+    const names = String(dbusName || "").replace(/^org\.mpris\.MediaPlayer2\./i, "") + " " + String(desktopEntry || "")
+    return /(?:^|[^a-z])(?:firefox|librewolf|floorp|waterfox|seamonkey|palemoon|icecat|chrom(?:e|ium)|brave|vivaldi|opera|msedge|thorium|qutebrowser|falkon|epiphany|konqueror|(?:browser|zen|edge|helium|mullvad|tor)(?![a-z]))/i.test(names)
+}
+
 // What the island should make of the followed player:
 //   "playing"  show the music as playing
 //   "paused"   keep the music on screen, shown as paused

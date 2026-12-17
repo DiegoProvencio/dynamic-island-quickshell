@@ -111,7 +111,7 @@ Scope {
         onTriggered: controller.trackUpdated()
     }
 
-    // { title, artist, artUrl, length (s), url }, or null without a player.
+    // { title, artist, artUrl, fromBrowser, length (s), url }, or null without a player.
     function track() {
         if (trackKey === "")
             return null
@@ -119,6 +119,7 @@ Scope {
             title: player.trackTitle || "",
             artist: player.trackArtist || "",
             artUrl: player.trackArtUrl || "",
+            fromBrowser: Logic.isBrowser(player.dbusName, player.desktopEntry),
             length: player.lengthSupported ? Math.max(0, Number(player.length) || 0) : 0,
             url: String((player.metadata || {})["xesam:url"] || "")
         }
