@@ -66,13 +66,15 @@ Scope {
 
     // The one on screen does not wait for the others.
     function ask(address, browser, first) {
-        if (!missing(address) || job && job.url === address && !job.dropped)
+        // One already on its way will do, unless it may go where this one cannot.
+        if (!missing(address) || job && job.url === address && !job.dropped && (job.fromBrowser || !browser))
             return
         const others = queue.filter(entry => entry.url !== address)
         const entry = { url: address, fromBrowser: browser, dropped: false }
         if (first && job && !job.dropped) {
             job.dropped = true
-            others.push({ url: job.url, fromBrowser: job.fromBrowser, dropped: false })
+            if (job.url !== address)
+                others.push({ url: job.url, fromBrowser: job.fromBrowser, dropped: false })
             script.running = false
         }
         queue = first ? [entry, ...others] : [...others, entry]

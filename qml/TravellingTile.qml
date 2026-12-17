@@ -34,7 +34,8 @@ Traveller {
         smooth: true
     }
     Text {
-        x: tile.inkX - width / 2
+        // In the tile a name of three letters starts inside its edge.
+        x: Math.max(tile.inkX - width / 2, 10 * tile.grown - 40 * (1 - tile.grown))
         y: tile.inkY - height / 2
         textFormat: Text.PlainText
         text: tile.shell.workspaceLabel(tile.workspace)
