@@ -29,14 +29,34 @@ Scope {
     }
     function save(next) {
         chosen = next
-        file.setText(JSON.stringify(next, null, 2) + "\n")
+        write()
+    }
+
+    readonly property string folder: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/island-shell"
+    // A calendar's name is often an address: the folder is closed to the other
+    // users first, and what is marked meanwhile waits to be written.
+    property bool folderReady: false
+    property bool unsaved: false
+    function write() {
+        unsaved = !folderReady
+        if (folderReady)
+            file.setText(JSON.stringify(chosen, null, 2) + "\n")
     }
 
     FileView {
         id: file
-        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/island-shell/marks.json"
+        path: marks.folder + "/marks.json"
         blockLoading: true
         printErrors: false
         onLoaded: marks.chosen = Logic.parseMarks(text())
+    }
+    Process {
+        running: true
+        command: ["sh", "-c", "umask 077; mkdir -p -- \"$1\" && chmod 700 -- \"$1\"", "sh", marks.folder]
+        onExited: {
+            marks.folderReady = true
+            if (marks.unsaved)
+                marks.write()
+        }
     }
 }

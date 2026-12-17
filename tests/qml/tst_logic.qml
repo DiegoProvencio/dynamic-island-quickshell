@@ -64,6 +64,26 @@ TestCase {
         compare(Logic.workspaceLabel(3, "dots"), "•")
         compare(Logic.workspaceLabel(1, ["web"]), "web")
         compare(Logic.workspaceLabel(2, ["web"]), "2")
+        // Without a number, its name: never "-1337".
+        compare(Logic.workspaceLabel(-1337, "numbers", "music"), "mus")
+        compare(Logic.workspaceLabel(-1337, ["web"], "🎵 x"), "🎵 x")
+        compare(Logic.workspaceLabel(-1337, "dots", "music"), "•")
+        compare(Logic.workspaceLabel(-1337, "kanji", undefined), "•")
+    }
+
+    function test_named_workspace() {
+        compare(Logic.isNamedWorkspace({ id: -1337, name: "music" }), true)
+        for (const other of [null, undefined, { id: 3, name: "3" }, { id: -98, name: "special:magic" }, { id: -99, name: "special" }, { id: -98 }])
+            compare(Logic.isNamedWorkspace(other), false)
+        // The one in use is in the row, after the numbers.
+        same(Logic.workspaceIdsFor([1, -1337, 7], -1337, true), [1, 2, 3, 4, 5, 7, -1337])
+        same(Logic.workspaceIdsFor([1, -1337, 7], 7, false), [1, 2, 3, 4, 5, 7])
+        const many = Logic.workspaceIdsFor([6, 7, 8, 9, 10, 11, 12, 13], -1337, true)
+        compare(many.length, 12)
+        compare(many[11], -1337)
+        const client = { workspace: { id: -1337, name: "music" }, "class": "kitty", address: "0xa", monitor: 0, at: [0, 0], size: [9, 9] }
+        compare(Logic.groupWorkspaceApps(JSON.stringify([client]))[-1337][0].name, "Kitty")
+        compare(Logic.workspaceWindows(JSON.stringify([client]), [{ id: 0, x: 0, y: 0, width: 9, height: 9, scale: 1, transform: 0 }])[-1337].length, 1)
     }
 
     function test_pick_font() {
@@ -197,6 +217,72 @@ TestCase {
         for (const bad of ["", "{", "{}", "null", '{"a":{}}',
                 '{"a":{"levels":{"2":[{"namespace":"waybar","y":0,"h":0}]}}}'])
             compare(Logic.barCenterFromLayers(bad, "a"), null)
+        for (const bad of ["[]", "[null]", "[[],null]", "[null,{}]"])
+            compare(Logic.barCenterFromLayers(bad, "a"), null)
+    }
+
+    function test_bar_of_a_monitor() {
+        const bar = (y, more) => ({ levels: { "2": [Object.assign({ namespace: "waybar", y: y, w: 1920, h: 30 }, more)] } })
+        const read = (monitors, layers, own) => Logic.barCenterFromLayers(JSON.stringify([monitors, layers]), own)
+        // One above the other, also with the island's above the corner.
+        const stacked = [{ name: "top", y: -1080 }, { name: "low", y: 0 }]
+        const bars = { top: bar(-1080), low: bar(6) }
+        compare(read(stacked, bars, "top"), 15)
+        compare(read(stacked, bars, "low"), 21)
+        compare(read([{ name: "top", y: 0 }, { name: "low", y: 1440 }], { top: bar(0), low: bar(1446, { namespace: "ags" }) }, "low"), 21)
+        // A bar at the bottom is not the one at the top, wherever its monitor is.
+        compare(read(stacked, { top: bar(-30), low: bar(1050) }, "top"), null)
+        compare(read(stacked, { top: bar(-30), low: bar(1050) }, "low"), null)
+        // That of another monitor only counts while this one is not there.
+        compare(read(stacked, { top: bar(-1080), low: { levels: {} } }, "low"), null)
+        compare(read(stacked, { top: bar(-1076) }, "low"), 19)
+        // Where this one is cannot be told: no bar rather than one out of sight.
+        compare(read([], { top: bar(-1080) }, "top"), null)
+    }
+
+    // In "sh" a word between quotes is itself, and '\'' a quote between two.
+    function test_shell_quote() {
+        compare(Logic.shellQuote("/home/me/island-shell"), "'/home/me/island-shell'")
+        compare(Logic.shellQuote("/a b/$(id)`id`"), "'/a b/$(id)`id`'")
+        compare(Logic.shellQuote("it's"), "'it'\\''s'")
+    }
+
+    function test_lua_string() {
+        compare(Logic.luaString("qs -p '/a b/$(id)'"), "\"qs -p '/a b/$(id)'\"")
+        compare(Logic.luaString("a\"b\\c\nd"), '"a\\"b\\\\c\\nd"')
+        compare(Logic.luaString("\u001b"), '"\\u{001b}"')
+        // A backslash of the path before a "u" is not an escape.
+        compare(Logic.luaString("\\u0041"), '"\\\\u0041"')
+        compare(Logic.luaString(Logic.shellQuote("it's")), "\"'it'\\\\''s'\"")
+    }
+
+    function test_on_bus() {
+        const names = ["net.hadess.PowerProfiles", "org.freedesktop.UPower.PowerProfiles"]
+        compare(Logic.onBus('as 2 "org.freedesktop.DBus" "net.hadess.PowerProfiles"\nas 0\n', names), true)
+        compare(Logic.onBus('as 1 "org.freedesktop.DBus"\nas 1 "org.freedesktop.UPower.PowerProfiles"\n', names), true)
+        compare(Logic.onBus('   array [\n      string "net.hadess.PowerProfiles"\n   ]\n', names), true)
+        compare(Logic.onBus('as 2 "org.freedesktop.UPower" "net.hadess.PowerProfilesX"\nas 0\n', names), false)
+        // The bus was not asked: as if it were there.
+        for (const none of ["", "\n", undefined])
+            compare(Logic.onBus(none, names), true)
+    }
+
+    function test_wifi_state() {
+        compare(Logic.wifiState(true, true, false, true), "on")
+        compare(Logic.wifiState(true, true, false, false), "off")
+        compare(Logic.wifiState(true, true, true, true), "blocked")
+        compare(Logic.wifiState(true, false, false, true), "missing")
+        // Quickshell says "blocked" when there is no one to ask.
+        compare(Logic.wifiState(false, false, true, false), "unmanaged")
+    }
+
+    function test_twelve_hours() {
+        for (const format of ["h:mm AP", "h:mm ap", "h:mm Ap", "APh:mm", "h:mm a"])
+            compare(Logic.twelveHours("auto", format), true, format)
+        for (const format of ["HH:mm", "H:mm", "HH 'h' mm", "HH:mm 'Uhr a'", "", undefined])
+            compare(Logic.twelveHours("auto", format), false, format)
+        compare(Logic.twelveHours(true, "h:mm AP"), false)
+        compare(Logic.twelveHours(false, "HH:mm"), true)
     }
 
     function test_special_name() {
@@ -414,6 +500,19 @@ TestCase {
         compare(Logic.countCaptures(0, "0,0"), 0)
         compare(Logic.countCaptures(1, ""), 1)
         compare(Logic.countCaptures(1, undefined), 1)
+    }
+
+    function test_sort_captures() {
+        const replay = events => events.reduce((count, [data, previewing]) => Logic.sortCaptures(count, data, previewing), { others: 0, own: 0 })
+        // The overview's own start and stop, the stop once it has closed.
+        same(replay([["1,1", true]]), { others: 0, own: 1 })
+        same(replay([["1,1", true], ["0,1", false]]), { others: 0, own: 0 })
+        // Somebody else's goes on through it, and ends by itself.
+        same(replay([["1,1", false], ["1,1", true], ["0,1", false]]), { others: 1, own: 0 })
+        same(replay([["1,1", false], ["1,1", true], ["0,1", false], ["0,1", false]]), { others: 0, own: 0 })
+        // A whole monitor is never the overview's.
+        same(replay([["1,0", true]]), { others: 1, own: 0 })
+        same(replay([["0,1", false], ["", true], [undefined, true]]), { others: 0, own: 0 })
     }
 
     function test_output_name() {
@@ -933,6 +1032,15 @@ TestCase {
         compare(read({ allDay: true, first: "2026-03-01" }), "Today")
         compare(read({ allDay: true, first: "2026-03-02" }), "Tomorrow")
         compare(read({ allDay: true, first: "2026-03-05" }), "5 mar")
+    }
+
+    function test_event_notice() {
+        const event = { title: "Dentist", place: "Clinic, 5 High Street" }
+        same(Logic.eventNotice(event, "In 10 min", false, english), { title: "Dentist", detail: "In 10 min · Clinic" })
+        same(Logic.eventNotice({ title: "", place: "" }, "Now", false, english), { title: "Untitled", detail: "Now" })
+        // With the screen shared, only when it is.
+        same(Logic.eventNotice(event, "In 10 min", true, english), { title: "Upcoming event", detail: "In 10 min" })
+        compare(Logic.eventNotice(event, "", true, spanish).title, "Evento próximo")
     }
 
     function test_workspace_windows() {

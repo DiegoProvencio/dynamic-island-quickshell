@@ -25,7 +25,8 @@ Scope {
 
     // Matugen's output in GTK's format: `colorsCss` (config), or Waybar's.
     readonly property string home: Quickshell.env("HOME") ?? ""
-    readonly property string colorsPath: ConfigLogic.expandPath(config.colorsCss, home) || home + "/.config/waybar/colors.css"
+    readonly property string colorsPath: ConfigLogic.expandPath(config.colorsCss, home)
+        || ConfigLogic.configPath(Quickshell.env("XDG_CONFIG_HOME"), home, "waybar/colors.css")
     // The same for the scripts that work out a cover's palette.
     readonly property var scriptEnvironment: ({
         ISLAND_COLORS_CSS: colorsPath,

@@ -36,11 +36,29 @@ Scope {
         }
     }
 
+    // The names on the system bus, and those that start when they are called.
+    property string busNames: ""
+    Process {
+        running: true
+        command: ["sh", "-c", "for list in ListNames ListActivatableNames; do"
+            + " busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \"$list\""
+            + " || dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \"org.freedesktop.DBus.$list\""
+            + "; done 2>/dev/null"]
+        stdout: StdioCollector { onStreamFinished: controller.busNames = text }
+    }
+
     // ── Wi-Fi ───────────────────────────────────────────────────────────────
     readonly property WifiDevice wifiDevice: Networking.devices.values.find(device =>
         device.type === DeviceType.Wifi) ?? null
     readonly property bool wifiBlocked: !Networking.wifiHardwareEnabled
     readonly property bool wifiEnabled: Networking.wifiEnabled
+    readonly property string wifiState: Logic.wifiState(Logic.onBus(busNames, ["org.freedesktop.NetworkManager"]),
+        wifiDevice !== null, wifiBlocked, wifiEnabled)
+    // There is something to turn on and off.
+    readonly property bool wifiSwitchable: wifiState === "on" || wifiState === "off"
+    // Connected by cable.
+    readonly property bool wired: Networking.devices.values.some(device =>
+        device.type !== DeviceType.Wifi && device.connected)
     readonly property string wifiName: {
         if (!wifiDevice)
             return ""
@@ -171,17 +189,27 @@ Scope {
 
     // Programs capturing the screen, as Hyprland tells when one starts or stops.
     property int screenCaptures: 0
+    // The overview takes its pictures of the windows, which Hyprland may tell
+    // of a moment later: they are not somebody looking (see Logic.sortCaptures).
+    property bool previewing: false
+    property int ownCaptures: 0
+    onPreviewingChanged: if (!previewing) previewTail.restart()
+    Timer { id: previewTail; interval: 1500 }
     // The monitor or window last captured, as Hyprland calls it.
     property string screenCaptureName: ""
     readonly property bool screenShared: config.privacy && screenCaptures > 0
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "screencast")
-                controller.screenCaptures = Logic.countCaptures(controller.screenCaptures, event.data)
+            const previews = controller.previewing || previewTail.running
+            if (event.name === "screencast") {
+                const count = Logic.sortCaptures({ others: controller.screenCaptures, own: controller.ownCaptures }, event.data, previews)
+                controller.ownCaptures = count.own
+                controller.screenCaptures = count.others
             // The same event again, with a name: "1,0,eDP-1".
-            else if (event.name === "screencastv2" && event.data.startsWith("1,"))
+            } else if (event.name === "screencastv2" && event.data.startsWith("1,") && !(previews && event.data.startsWith("1,1,"))) {
                 controller.screenCaptureName = event.data.split(",").slice(2).join(",").trim()
+            }
         }
     }
 
@@ -214,17 +242,22 @@ Scope {
         : [Math.abs(battery.changeRate) >= 0.5 ? tr("%1 W", Math.round(Math.abs(battery.changeRate))) : "",
             cell ? tr("Health %1%", Math.round(cell.healthPercentage)) : ""].filter(part => part !== "").join(" · ")
 
+    // Without power-profiles-daemon, or tuned in its place, there are no modes.
+    readonly property bool hasPowerModes: Logic.onBus(busNames, ["net.hadess.PowerProfiles", "org.freedesktop.UPower.PowerProfiles"])
     readonly property int powerProfile: PowerProfiles.profile
     readonly property bool hasPerformance: PowerProfiles.hasPerformanceProfile
     readonly property bool powerSaver: powerProfile === PowerProfile.PowerSaver
     readonly property bool performance: powerProfile === PowerProfile.Performance
     readonly property string powerMode: powerSaver ? "saver" : performance ? "performance" : "balanced"
-    function setPowerProfile(profile) { PowerProfiles.profile = profile }
+    function setPowerProfile(profile) {
+        if (hasPowerModes)
+            PowerProfiles.profile = profile
+    }
     function cyclePowerProfile() {
         const order = PowerProfiles.hasPerformanceProfile
             ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance]
             : [PowerProfile.PowerSaver, PowerProfile.Balanced]
-        PowerProfiles.profile = order[(order.indexOf(PowerProfiles.profile) + 1) % order.length]
+        setPowerProfile(order[(order.indexOf(PowerProfiles.profile) + 1) % order.length])
     }
 
     // ── Charge limit ────────────────────────────────────────────────────────

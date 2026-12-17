@@ -102,17 +102,26 @@ function formatTime(seconds) {
 
 // Workspaces to draw, given the existing ids and the focused one. 1-5 are
 // always shown, like Waybar's persistent-workspaces; special (negative) ids
-// are left out. At most 12, and the focused one is never the one cut off.
-function workspaceIdsFor(ids, focusedId) {
+// are left out. At most 12, and the focused one is never the one cut off. One
+// with a name (`named`) goes last, so that the numbers stay in their places.
+function workspaceIdsFor(ids, focusedId, named) {
     const all = [1, 2, 3, 4, 5]
     for (const id of ids)
         if (id > 0 && !all.includes(id))
             all.push(id)
     const others = all.filter(id => id !== focusedId).sort((a, b) => a - b)
-        .slice(0, focusedId > 0 ? 11 : 12)
+        .slice(0, focusedId > 0 || named === true ? 11 : 12)
+    if (named === true)
+        return others.concat([focusedId])
     if (focusedId > 0)
         others.push(focusedId)
     return others.sort((a, b) => a - b)
+}
+
+// One with a name instead of a number: its id is negative, as that of the
+// special ones.
+function isNamedWorkspace(workspace) {
+    return workspace?.id < 0 && String(workspace.name ?? "") !== "" && !/^special(:|$)/.test(workspace.name)
 }
 
 // Short display name from a window class ("org.gnome.Nautilus" → "Nautilus").
@@ -136,7 +145,7 @@ function groupWorkspaceApps(text) {
     const apps = Object.create(null)
     for (const client of clients) {
         const id = Number(client && client.workspace ? client.workspace.id : 0)
-        if (!(id > 0) || client.mapped === false || client.hidden === true)
+        if (!(id > 0 || isNamedWorkspace(client?.workspace)) || client.mapped === false || client.hidden === true)
             continue
         const name = appName(client["class"] || client.initialClass || client.title)
         if (name === "")
@@ -171,7 +180,7 @@ function workspaceWindows(clients, screens) {
     const result = {}
     // Tiled windows stay under the floating ones, and these under a full screen.
     const layer = row => row.fullscreen > 0 ? 2 : row.floating ? 1 : 0
-    const list = (Array.isArray(rows) ? rows : []).filter(row => row?.workspace?.id > 0 && row.mapped !== false && row.hidden !== true)
+    const list = (Array.isArray(rows) ? rows : []).filter(row => (row?.workspace?.id > 0 || isNamedWorkspace(row?.workspace)) && row.mapped !== false && row.hidden !== true)
         .sort((a, b) => layer(a) - layer(b) || b.focusHistoryID - a.focusHistoryID)
     for (const row of list) {
         const screen = screens.find(entry => entry.id === row.monitor)
@@ -207,11 +216,13 @@ function parseChargeLimit(text) {
 }
 
 // How a workspace is named: "numbers", "kanji", "dots" or a list of labels.
-// Past the end of a list, its number.
+// Past the end of a list, its number; without a number, the start of its `name`.
 var kanjiNumbers = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
-function workspaceLabel(id, style) {
+function workspaceLabel(id, style, name) {
     if (style === "dots")
         return "•"
+    if (id < 0)
+        return [...String(name ?? "")].slice(0, 3).join("") || "•"
     const labels = Array.isArray(style) ? style : style === "kanji" ? kanjiNumbers : []
     return labels[id - 1] || String(id)
 }
@@ -223,35 +234,67 @@ function pickFont(wanted, installed) {
     return names.find(name => installed.indexOf(name) >= 0) || names[0] || ""
 }
 
-// `hyprctl layers -j` → vertical centre of the top bar: Waybar's, or else that
-// of anything as wide and flat as a bar. Looks at this monitor first; null if
-// invalid or there is no bar.
+// `hyprctl layers -j`, or [monitors, layers] with `hyprctl monitors -j` before
+// it → vertical centre of the top bar in its monitor: Waybar's, or else that of
+// anything as wide and flat as a bar. The bar of another monitor only counts
+// while this one is not in the list; null if invalid or there is no bar.
 function barCenterFromLayers(json, ownScreen) {
-    let monitors
+    let read
     try {
-        monitors = JSON.parse(json)
+        read = JSON.parse(json)
     } catch (error) {
         return null
     }
+    const [screens, monitors] = Array.isArray(read) ? read : [[], read]
     if (!monitors)
         return null
-    const tests = [layer => layer.namespace === "waybar" && layer.y < 200 && layer.h < 200,
-        // `y` counts from the corner of the whole desktop: monitors below
-        // another one only find Waybar.
-        layer => layer.namespace !== "earbud-island" && layer.y < 60 && layer.h >= 16 && layer.h <= 100
+    // `y` counts from the corner of the whole desktop.
+    const origin = name => (Array.isArray(screens) ? screens : []).find(screen => screen.name === name)?.y ?? 0
+    const tests = [(layer, top) => layer.namespace === "waybar" && top < 200 && layer.h < 200,
+        (layer, top) => layer.namespace !== "earbud-island" && top < 60 && layer.h >= 16 && layer.h <= 100
             && layer.w >= 600]
-    const names = Object.keys(monitors).sort((a, b) => (b === ownScreen) - (a === ownScreen))
+    const names = monitors[ownScreen] ? [ownScreen] : Object.keys(monitors)
     for (const isBar of tests) {
         for (const name of names) {
             const levels = monitors[name].levels || {}
+            const start = origin(name)
             for (const level in levels) {
-                const bar = levels[level].find(layer => layer.h > 0 && isBar(layer))
+                const bar = levels[level].find(layer => layer.h > 0 && layer.y - start > -layer.h / 2
+                    && isBar(layer, layer.y - start))
                 if (bar)
-                    return bar.y + bar.h / 2
+                    return bar.y - start + bar.h / 2
             }
         }
     }
     return null
+}
+
+// A text as one word for the shell, whatever is in it.
+function shellQuote(text) {
+    return "'" + String(text).replace(/'/g, "'\\''") + "'"
+}
+// A text as a string of Lua: JSON's, but for how each writes "\u001b".
+function luaString(text) {
+    return JSON.stringify(String(text)).replace(/\\(?:u([0-9a-f]{4})|.)/gi, (found, code) => code ? "\\u{" + code + "}" : found)
+}
+
+// Whether one of `names` is on the system bus, there or to be started when it
+// is called, from the bus's own lists. With no answer nobody can tell: true.
+function onBus(answer, names) {
+    const text = String(answer ?? "")
+    return text.trim() === "" || names.some(name => text.includes('"' + name + '"'))
+}
+
+// What there is of Wi-Fi: "unmanaged" (no NetworkManager to ask), "missing" (no
+// adapter), "blocked", "off" or "on".
+function wifiState(managed, adapter, blocked, enabled) {
+    return !managed ? "unmanaged" : !adapter ? "missing" : blocked ? "blocked" : enabled ? "on" : "off"
+}
+
+// Whether the clock counts to 12: `use24h` says, or with "auto" the way the
+// system writes the time ("h:mm AP"; what is quoted in it is only text).
+function twelveHours(use24h, systemFormat) {
+    return use24h === "auto" ? /a/i.test(String(systemFormat ?? "").replace(/'[^']*'/g, "")) : use24h === false
 }
 
 function specialName(name) {
@@ -441,6 +484,15 @@ function appNames(names, tr) {
 function countCaptures(count, eventData) {
     const state = String(eventData || "").split(",")[0]
     return state === "1" ? count + 1 : state === "0" ? Math.max(0, count - 1) : count
+}
+// The same for { others, own }: Hyprland may take the overview's pictures of
+// the windows ("1,1") for one more. Those that start while it takes them
+// (`previewing`) are the island's, and so are as many stops.
+function sortCaptures(count, eventData, previewing) {
+    const [state, owner] = String(eventData || "").split(",")
+    const own = owner === "1" && (state === "1" ? previewing : count.own > 0)
+    return own ? { others: count.others, own: countCaptures(count.own, eventData) }
+        : { others: countCaptures(count.others, eventData), own: count.own }
 }
 
 // Readable name of a PipeWire output (`tr` translates). Bluetooth ones carry the device's; the
@@ -944,6 +996,15 @@ function calendarNoticeTime(event, now, tr, clock, shortDate) {
     if (minutes < 60)
         return tr("In %1 min", minutes)
     return key === today ? tr("In %1", formatDuration(minutes * 60)) : day + " " + clock(date)
+}
+
+// What the notice of an event says; `when` is calendarNoticeTime's. With the
+// screen shared others read it too: neither its title nor its place.
+function eventNotice(event, when, shared, tr) {
+    if (shared)
+        return { title: tr("Upcoming event"), detail: when }
+    const place = shortPlace(event.place)
+    return { title: event.title || tr("Untitled"), detail: when + (place !== "" ? " · " + place : "") }
 }
 
 function calendarLink(url) {

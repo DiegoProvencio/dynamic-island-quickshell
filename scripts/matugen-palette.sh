@@ -12,7 +12,7 @@ color_status=$?
 [[ "$source_color" =~ ^#[0-9a-fA-F]{6}$ ]] || { source_color="#756b88"; color_status=3; }
 
 if command -v matugen >/dev/null 2>&1; then
-    config=${ISLAND_MATUGEN_CONFIG:-${HOME:-}/.config/matugen/config.toml}
+    config=${ISLAND_MATUGEN_CONFIG:-${XDG_CONFIG_HOME:-${HOME:-}/.config}/matugen/config.toml}
     options=(--type scheme-tonal-spot --mode dark --dry-run --json hex)
     [[ -r $config ]] && options=(--config "$config" "${options[@]}")
     # --dry-run is essential here: the user's Matugen config has global

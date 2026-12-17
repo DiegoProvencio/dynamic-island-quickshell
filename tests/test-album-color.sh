@@ -4,6 +4,7 @@ set -euo pipefail
 project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 tmp_dir=$(mktemp -d)
 trap 'rm -rf "$tmp_dir"' EXIT
+unset XDG_CONFIG_HOME ISLAND_COLORS_CSS
 mkdir -p "$tmp_dir/bin" "$tmp_dir/home/.config/waybar" "$tmp_dir/runtime"
 printf '@define-color primary #123456;\n' > "$tmp_dir/home/.config/waybar/colors.css"
 

@@ -16,7 +16,7 @@
     "foldUntouchedMs": 3000,
     "idleClock": false,
     "defaultView": "auto",
-    "use24h": true,
+    "use24h": "auto",
     "firstDayOfWeek": "auto",
     "lyrics": true,
     "earbudDetails": true,

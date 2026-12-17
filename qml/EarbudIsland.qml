@@ -226,6 +226,8 @@ Scope {
         tr: root.tr
         config: root.config
         powerPageOpen: root.mode === "control" && root.controlPage === "power"
+        previewing: root.mode === "overview" && root.overviewPreviews
+        onScreenSharedChanged: root.hushEvents()
     }
 
     // What the earbuds say of themselves. Their views read it as `shell.buds`.
@@ -267,13 +269,20 @@ Scope {
         highlight: calendarMarks.calendars
         onEventNear: (event, minutes) => {
             const calendar = calendars.find(entry => entry.id === event.calendar)
-            const place = Logic.shortPlace(event.place)
-            root.showNotice("calendar", event.title || root.tr("Untitled"),
-                Logic.calendarNoticeTime(event, root.now.getTime(), root.tr, root.formatClock,
-                    date => root.formatDate(date, "d MMM")) + (place !== "" ? " · " + place : ""),
+            const said = root.eventNotice(event)
+            root.showNotice("calendar", said.title, said.detail,
                 calendar ? root.calendarTint(calendar.color) : root.themePrimary,
                 Logic.calendarLink(event.meet) !== "" ? "join" : "", event)
         }
+    }
+    function eventNotice(event) {
+        return Logic.eventNotice(event, Logic.calendarNoticeTime(event, now.getTime(), tr, formatClock,
+            date => formatDate(date, "d MMM")), systemState.screenShared, tr)
+    }
+    // Those already up, or waiting for a place, as the sharing starts.
+    function hushEvents() {
+        if (systemState.screenShared && noticeState.list.some(notice => notice.event))
+            noticeState.list = noticeState.list.map(notice => notice.event ? Object.assign({}, notice, eventNotice(notice.event)) : notice)
     }
 
     // ── Theme ───────────────────────────────────────────────────────────────
@@ -465,7 +474,8 @@ Scope {
             Hyprland.dispatch("function() " + remove + " end")
             return
         }
-        const command = JSON.stringify("qs -n -p " + Quickshell.shellDir + " ipc call island clickOutside")
+        // An order for the shell, inside a string of Lua.
+        const command = Logic.luaString("qs -n -p " + Logic.shellQuote(Quickshell.shellDir) + " ipc call island clickOutside")
         Hyprland.dispatch("function() " + remove
             + " island_fold_bind = hl.bind(\"mouse:272\", function() hl.exec_cmd(" + command + ") end,"
             + " { non_consuming = true }) end")
@@ -1357,8 +1367,9 @@ Scope {
         lyricsProcess.running = true
     }
 
+    readonly property bool twelveHours: Logic.twelveHours(config.use24h, Qt.locale().timeFormat(Locale.ShortFormat))
     function formatClock(date) {
-        return config.use24h === false
+        return twelveHours
             ? Qt.formatTime(date, "h:mm ap")
             : Qt.formatTime(date, "HH:mm")
     }

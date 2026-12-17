@@ -10,7 +10,9 @@ ControlPage {
     id: page
 
     title: page.shell.tr("Power")
-    contentHeight: modes.y + modes.height
+    contentHeight: system.hasPowerModes || limit.visible ? modes.y + modes.height : battery.height
+    emptyText: system.hasBattery || system.hasPowerModes ? "" : page.shell.tr("Power modes are not available")
+    emptyIcon: "gauge"
 
     readonly property color ink: shell.themeOnSurface
     readonly property var system: shell.system
@@ -74,6 +76,7 @@ ControlPage {
 
     PowerModes {
         id: modes
+        visible: page.system.hasPowerModes
         y: battery.visible ? battery.height + 12 : 0
         anchors.left: parent.left
         anchors.right: limit.visible ? limit.left : parent.right
@@ -94,7 +97,8 @@ ControlPage {
         visible: battery.visible && page.rule.supported
         anchors.right: parent.right
         anchors.verticalCenter: modes.verticalCenter
-        width: Math.ceil(figure.implicitWidth) + 82
+        // The whole row is its when there are no modes.
+        width: page.system.hasPowerModes ? Math.ceil(figure.implicitWidth) + 82 : parent.width
         height: modes.height
         radius: height / 2
         antialiasing: true

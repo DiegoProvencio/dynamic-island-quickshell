@@ -179,10 +179,22 @@ Item {
                     shell: center.shell
                     width: (parent.width - 10) / 2
                     icon: "wifi"
-                    title: "Wi-Fi"
-                    active: center.system.wifiEnabled && !center.system.wifiBlocked
-                    subtitle: center.system.wifiBlocked ? center.shell.tr("Blocked") : !active ? center.shell.tr("Off") : center.system.wifiName || center.shell.tr("No network")
-                    onToggled: center.system.setWifiEnabled(!active)
+                    readonly property string found: center.system.wifiState
+                    readonly property bool byCable: found === "missing" && center.system.wired
+                    title: byCable ? center.shell.tr("Network") : "Wi-Fi"
+                    active: found === "on"
+                    subtitle: byCable ? center.shell.tr("Wired")
+                        : found === "missing" ? center.shell.tr("No adapter")
+                        : found === "unmanaged" ? center.shell.tr("Unavailable")
+                        : found === "blocked" ? center.shell.tr("Blocked")
+                        : !active ? center.shell.tr("Off") : center.system.wifiName || center.shell.tr("No network")
+                    // With nothing to turn on, its page says why.
+                    onToggled: {
+                        if (center.system.wifiSwitchable)
+                            center.system.setWifiEnabled(!active)
+                        else
+                            opened()
+                    }
                     onOpened: center.shell.controlPage = "wifi"
                 }
                 ControlTile {
@@ -192,7 +204,12 @@ Item {
                     title: "Bluetooth"
                     active: center.system.bluetoothEnabled
                     subtitle: center.system.adapter === null ? center.shell.tr("Unavailable") : !active ? center.shell.tr("Off") : center.system.bluetoothName || center.shell.tr("Not connected")
-                    onToggled: center.system.setBluetoothEnabled(!active)
+                    onToggled: {
+                        if (center.system.adapter !== null)
+                            center.system.setBluetoothEnabled(!active)
+                        else
+                            opened()
+                    }
                     onOpened: center.shell.controlPage = "bluetooth"
                 }
             }
@@ -252,6 +269,7 @@ Item {
                     icon: center.system.powerSaver ? "leaf" : center.system.performance ? "bolt" : "gauge"
                     caption: center.system.powerSaver ? center.shell.tr("Power saver") : center.system.performance ? center.shell.tr("Performance") : center.shell.tr("Balanced")
                     active: true
+                    available: center.system.hasPowerModes
                     scene: center.system.powerMode
                     onClicked: center.system.cyclePowerProfile()
                 }

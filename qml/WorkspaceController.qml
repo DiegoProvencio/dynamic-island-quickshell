@@ -31,10 +31,12 @@ Scope {
     required property bool overviewOpen
 
     // ── Workspaces ─────────────────────────────────────────────────────────
-    // Regular workspaces only; special ones have negative ids.
+    // Regular workspaces only; special ones have negative ids. So do those with a
+    // name and no number, of which only the one in use is shown.
     readonly property int workspaceId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1
     readonly property var workspaceIds: Logic.workspaceIdsFor(
-        Hyprland.workspaces.values.map(workspace => workspace.id), workspaceId)
+        Hyprland.workspaces.values.map(workspace => workspace.id), workspaceId,
+        Logic.isNamedWorkspace(Hyprland.focusedWorkspace))
     // Hyprland 0.57+ with hyprland.lua takes Lua dispatchers, classic
     // configs the old syntax; Quickshell tells which one is in use.
     // Hyprland can toggle back and forth when asked for the current
@@ -104,7 +106,13 @@ Scope {
             wallpaperProbe.running = true
     }
     onWallpaperChoiceChanged: findWallpaper()
-    onScreenNameChanged: findWallpaper()
+    onScreenNameChanged: {
+        findWallpaper()
+        // Another monitor has a bar of its own, or none.
+        barMisses = 0
+        if (barMode && available)
+            barProbeDelay.restart()
+    }
     Process {
         id: wallpaperProbe
         command: [Quickshell.shellDir + "/scripts/wallpaper.sh", controller.screenName, controller.wallpaperChoice]
@@ -141,7 +149,9 @@ Scope {
         Hyprland.dispatch(Hyprland.usingLua ? "hl.dsp.focus({ workspace = " + id + " })" : "workspace " + id)
     }
 
-    function workspaceLabel(id) { return Logic.workspaceLabel(id, labels) }
+    function workspaceLabel(id) {
+        return Logic.workspaceLabel(id, labels, id < 0 ? Hyprland.workspaces.values.find(workspace => workspace.id === id)?.name : "")
+    }
 
     function toggleSpecial(name) {
         const target = Logic.specialName(name || specialWorkspace)
@@ -232,7 +242,8 @@ Scope {
     }
     Process {
         id: barProbe
-        command: ["hyprctl", "layers", "-j"]
+        // With the monitors: where a layer is counts from the whole desktop.
+        command: ["sh", "-c", "monitors=$(hyprctl monitors -j) && layers=$(hyprctl layers -j) && printf '[%s,%s]' \"$monitors\" \"$layers\""]
         stdout: StdioCollector { id: barProbeOutput }
         onExited: controller.readBarGeometry(barProbeOutput.text)
     }

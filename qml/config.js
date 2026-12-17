@@ -8,7 +8,7 @@ var defaults = {
     language: "auto",
     idleClock: false,
     defaultView: "auto",
-    use24h: true,
+    use24h: "auto",
     hoverEffects: true,
     lyrics: true,
     osd: { volume: true, brightness: true, power: true, workspace: true },
@@ -102,6 +102,7 @@ function sanitize(raw) {
     result.theme = oneOf(themes, source.theme, defaults.theme)
     result.language = oneOf(languages, source.language, defaults.language)
     result.firstDayOfWeek = oneOf(weekdays, source.firstDayOfWeek, defaults.firstDayOfWeek)
+    result.use24h = booleanOr(source.use24h, defaults.use24h)
     result.workspaceLabels = labelsOr(source.workspaceLabels, defaults.workspaceLabels)
     const osd = isObject(source.osd) ? source.osd : {}
     result.osd = {}
@@ -129,6 +130,11 @@ function layer(base, user) {
 // "~/x" and "$HOME/x" as a full path; "" stays empty.
 function expandPath(path, home) {
     return String(path || "").replace(/^(~|\$HOME)(?=\/|$)/, home)
+}
+
+// Where another program keeps `path`: under $XDG_CONFIG_HOME, or ~/.config.
+function configPath(configHome, home, path) {
+    return (configHome || home + "/.config") + "/" + path
 }
 
 // The values of the file with the runtime overrides on top.
