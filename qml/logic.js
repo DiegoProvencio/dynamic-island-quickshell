@@ -31,13 +31,14 @@ function brightnessChange(level, last, undimmed, idle) {
 // lyrics.py output: a first line with the kind, then the lyrics. Only
 // "SYNCED" (LRC) text yields lines; one line may carry several time tags.
 function parseLyricsText(text) {
-    const lines = text.split("\n")
+    const lines = text.split("\n").slice(0, 5001)
     const kind = (lines.shift() || "").trim()
     const parsed = []
     if (kind === "SYNCED") {
         const tag = /\[(\d+):(\d+(?:[.:]\d+)?)\]/g
-        for (const line of lines) {
-            const body = line.replace(/\[[^\]]*\]/g, "").trim()
+        for (const rawLine of lines.slice(0, 5000)) {
+            const line = rawLine.slice(0, 1000)
+            const body = line.replace(/\[[^\[\]]*\]/g, "").trim()
             let match
             tag.lastIndex = 0
             while ((match = tag.exec(line)) !== null)
@@ -132,7 +133,7 @@ function groupWorkspaceApps(text) {
     }
     if (!Array.isArray(clients))
         return null
-    const apps = {}
+    const apps = Object.create(null)
     for (const client of clients) {
         const id = Number(client && client.workspace ? client.workspace.id : 0)
         if (!(id > 0) || client.mapped === false || client.hidden === true)
@@ -459,7 +460,7 @@ function outputName(node, description, tr) {
 // Networks for the Wi-Fi list, from {name, connected, known, signal}: named
 // ones only, the connected first, then known, then by signal; one per name.
 function sortNetworks(networks) {
-    const best = {}
+    const best = Object.create(null)
     for (const network of networks) {
         if (!network.name)
             continue

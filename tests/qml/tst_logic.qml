@@ -110,6 +110,14 @@ TestCase {
             same(Logic.parseLyricsText(text), { lines: [], synced: false })
     }
 
+    function test_parse_lyrics_limits() {
+        const hostile = "SYNCED\n[" + "[".repeat(80000) + "\n" + "[00:01.00]" + "x".repeat(2000)
+        const result = Logic.parseLyricsText(hostile)
+        compare(result.lines.length, 1)
+        const many = "SYNCED\n" + "[00:01.00]x\n".repeat(5001)
+        compare(Logic.parseLyricsText(many).lines.length, 5000)
+    }
+
     function test_lyric_index() {
         const lines = [{ time: 5 }, { time: 10 }, { time: 10 }, { time: 20 }]
         compare(Logic.lyricIndexAt([], 3), -1)
@@ -154,6 +162,7 @@ TestCase {
     function test_group_workspace_apps() {
         const apps = Logic.groupWorkspaceApps(JSON.stringify([
             { workspace: { id: 1 }, "class": "kitty" },
+            { workspace: { id: 1 }, "class": "constructor" },
             { workspace: { id: 1 }, "class": "kitty" },
             { workspace: { id: 1 }, "class": "", initialClass: "firefox" },
             { workspace: { id: 2 }, title: "mpv" },
@@ -165,7 +174,8 @@ TestCase {
             null
         ]))
         same(apps, {
-            1: [{ name: "Kitty", count: 2, appId: "kitty" }, { name: "Firefox", count: 1, appId: "firefox" }],
+            1: [{ name: "Kitty", count: 2, appId: "kitty" }, { name: "Constructor", count: 1, appId: "constructor" },
+                { name: "Firefox", count: 1, appId: "firefox" }],
             2: [{ name: "Mpv", count: 1, appId: "" }]
         })
         for (const bad of ["", "{", "{}", "null"])
@@ -421,6 +431,8 @@ TestCase {
             net("Uni", true, true, 0.5), net("Uni", false, true, 0.8), net("Aula", false, false, 0.9)])
         same(sorted.map(network => network.name), ["Uni", "Casa", "Aula", "Bar"])
         compare(sorted[0].connected, true)
+        same(Logic.sortNetworks([net("constructor", false, false, 1), net("__proto__", true, false, 0.2)])
+            .map(network => network.name), ["__proto__", "constructor"])
     }
 
     function test_month_grid() {

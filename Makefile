@@ -11,6 +11,7 @@ lint:
 test: check
 	tests/test-earbud-island-watch.sh
 	tests/test-earbuds.sh
+	tests/test-install.sh
 	tests/test-album-color.sh
 	tests/test-lyrics.sh
 	bash tests/test-gcal.sh

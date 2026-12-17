@@ -13,6 +13,11 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# With sudo it would all go to root's home, or leave root's files in yours.
+if (( EUID == 0 )) && [[ -n ${SUDO_USER:-}${DOAS_USER:-} || $(stat -c %u -- "${HOME:-/root}" 2>/dev/null) != 0 ]]; then
+    printf 'Run this as yourself, without sudo: the island is set up for one user.\n' >&2
+    exit 1
+fi
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 link=$config/quickshell/island-shell
 settings=$config/island-shell/config.json
@@ -51,16 +56,15 @@ install_island() {
         say "Linked: $link"
     fi
 
-    if [[ -e $settings ]]; then
-        say "Your settings: $settings"
+    if [[ -e $settings || -L $settings ]]; then
+        say "Settings already exist: $settings"
     else
         # Only what people change most; the rest keeps following the defaults.
         cat > "$settings" <<'JSON'
 {
     "barMode": true,
     "barScale": 1.15,
-    "workspaceLabels": "numbers",
-    "use24h": true
+    "workspaceLabels": "numbers"
 }
 JSON
         say "Created your settings: $settings"
@@ -68,12 +72,19 @@ JSON
     say "Every option is in $root/docs/configuration.md"
 
     say ""
+    # With a shell.qml of its own there, Quickshell does not look in its folders.
+    local run="qs -c island-shell"
+    if [[ -e $config/quickshell/shell.qml ]]; then
+        say "$config/quickshell/shell.qml hides the names next to it: use the path."
+        run="qs -p $(printf %q "$link")"
+    fi
     say "Try it:"
-    say "  qs -c island-shell"
+    say "  $run"
     say ""
-    say "Start it with Hyprland, adding ONE of these lines yourself:"
-    say "  hyprland.conf   exec-once = qs -c island-shell"
-    say "  hyprland.lua    hl.on(\"hyprland.start\", function() hl.exec_cmd(\"qs -c island-shell\") end)"
+    say "Start it with the session, adding this to $config/hypr/hyprland.lua:"
+    say "  hl.on(\"hyprland.start\", function() hl.exec_cmd(\"${run//\\/\\\\}\") end)"
+    say "Hyprland 0.56 or earlier, with hyprland.conf:"
+    say "  exec-once = $run"
 }
 
 case "${1:-}" in

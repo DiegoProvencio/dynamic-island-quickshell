@@ -75,4 +75,8 @@ check("remembered", (sorted(kept), kept["case"]["level"], kept["case"]["charging
 path.write_text("[]")
 check("damaged memory", earbuds.recall(path), {})
 PY
+[[ $(stat -c '%a' "$cache/island-shell" 2>/dev/null || true) == 700 \
+    && $(stat -c '%a' "$cache/island-shell/earbuds" 2>/dev/null || true) == 700 ]] || {
+    echo 'earbuds cache directory is not private'; exit 1;
+}
 echo "Earbud protocol tests: PASS"

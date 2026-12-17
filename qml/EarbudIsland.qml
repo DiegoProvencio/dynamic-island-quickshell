@@ -1332,6 +1332,9 @@ Scope {
 
     function requestLyrics() {
         if (config.lyrics === false || trackTitle === "") {
+            if (lyricsProcess.running)
+                lyricsProcess.running = false
+            lyricsRequestKey = ""
             clearLyrics()
             lyricsPending = false
             lyricsKey = ""
@@ -1349,7 +1352,7 @@ Scope {
             return
         }
         lyricsRequestKey = key
-        lyricsProcess.command = ["python3", "-I", Quickshell.shellDir + "/scripts/lyrics.py",
+        lyricsProcess.command = ["python3", "-X", "utf8", "-I", Quickshell.shellDir + "/scripts/lyrics.py",
             trackArtist, trackTitle, "", String(Math.round(trackLength)), trackUrl]
         lyricsProcess.running = true
     }
@@ -2285,6 +2288,9 @@ Scope {
                 lyricsRestart.restart()
                 return
             }
+            // The track left meanwhile.
+            if (root.lyricsKey === "")
+                return
             root.parseLyrics(lyricsOutput.text)
         }
     }

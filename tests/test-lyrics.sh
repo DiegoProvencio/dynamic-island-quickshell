@@ -54,6 +54,11 @@ norm = {
 for args, want in norm.items():
     check(f"normalise{args}", lyrics.normalise(*args), want)
 
+check("bounded whitespace query", len(lyrics.clean_query("  a   " * 1000)), 300)
+check("long whitespace normalise", lyrics.normalise("Artist", " " * 4000), ("Artist", ""))
+check("long open bracket normalise", lyrics.normalise("Artist", "[" * 4000), ("Artist", "[" * 4000))
+check("lyrics limits", lyrics.limit_lyrics("x" * 1001 + "\n" + "y\n" * 5000).count("\n"), 4999)
+
 synced = lambda d, t="[00:01.00] x": {"duration": d, "syncedLyrics": t, "plainLyrics": "x"}
 plain = lambda d: {"duration": d, "syncedLyrics": None, "plainLyrics": "x"}
 
@@ -195,6 +200,8 @@ hit = {"duration": 200, "syncedLyrics": "[00:01.00] x"}
 
 lyrics.fetch = raising(urllib.error.URLError("offline"))
 check("network failure", run("offline"), "NONE\n")
+check("private cache directory", os.stat(directory).st_mode & 0o777, 0o700)
+check("private cache parent", os.stat(os.path.dirname(directory)).st_mode & 0o777, 0o700)
 check("network failure not cached", entries(), [])
 
 # A cached miss is trusted for MISS_TTL, then asked again.
@@ -205,6 +212,14 @@ check("fresh miss served from cache", run("old miss"), "NONE\n")
 old = time.time() - lyrics.MISS_TTL - 60
 os.utime(os.path.join(directory, entries()[0]), (old, old))
 check("expired miss asked again", run("old miss"), "SYNCED\n[00:01.00] x")
+
+# Empty and invalid UTF-8 cache entries are retried instead of treated as hits.
+for title, raw in (("empty cache", b""), ("invalid cache", b"\xff")):
+    cache_path = lyrics.cache_path("\x1f".join(("artist", title, "200")))
+    with open(cache_path, "wb") as broken:
+        broken.write(raw)
+    lyrics.fetch = lambda endpoint, params: hit
+    check(title, run(title), "SYNCED\n[00:01.00] x")
 
 # An oversized response is discarded even when it is valid JSON.
 lyrics.fetch = real_fetch

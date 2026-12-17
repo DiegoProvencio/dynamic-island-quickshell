@@ -75,6 +75,23 @@ touch "$tmp_dir/not-a-directory/blocked"
 runtime_failure=$(XDG_RUNTIME_DIR="$tmp_dir/not-a-directory/blocked" "$project_dir/scripts/earbud-island-watch.sh")
 assert_equal 'SCAN_ERROR' "$runtime_failure" 'runtime-state directory failure keeps initial scan pending'
 
+cache_home="$tmp_dir/cache home"
+mkdir -p "$cache_home"
+unset XDG_RUNTIME_DIR
+XDG_CACHE_HOME="$cache_home" "$project_dir/scripts/earbud-island-watch.sh" --prime >/dev/null
+cache_state="$cache_home/island-shell/run"
+[[ -d $cache_state && ! -L $cache_state && $(stat -c '%a' "$cache_state") == 700 ]] || {
+    echo 'FAIL: cache state directory is not private' >&2; exit 1;
+}
+other_state="$tmp_dir/other-state"
+mkdir "$other_state"
+runtime_bad="$tmp_dir/runtime-bad"
+mkdir "$runtime_bad"
+ln -s "$other_state" "$runtime_bad/earbud-island-$UID"
+linked=$(XDG_RUNTIME_DIR="$runtime_bad" "$project_dir/scripts/earbud-island-watch.sh" --prime)
+assert_equal 'SCAN_ERROR' "$linked" 'symlinked runtime state is rejected'
+export XDG_RUNTIME_DIR="$tmp_dir/runtime"
+
 info_failure=$(MOCK_FAIL_INFO="$audio_a" "$project_dir/scripts/earbud-island-watch.sh")
 assert_equal 'SCAN_ERROR' "$info_failure" 'temporary per-device lookup failure is surfaced'
 assert_equal "$before_failure" "$(cat "$current_file")" 'lookup failure preserves last good state'
