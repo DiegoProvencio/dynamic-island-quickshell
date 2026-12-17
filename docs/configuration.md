@@ -22,7 +22,7 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 | `use24h` | `true` | `true`, `false` | 24 or 12 hour clock |
 | `firstDayOfWeek` | `"auto"` | `"auto"`, `"monday"`, `"sunday"` | First column of the calendar; `auto` follows your system |
 | `lyrics` | `true` | `true`, `false` | Synced lyrics in the pill and in the player |
-| `osd` | all `true` | `volume`, `brightness`, `power`, `workspace` | Which changes are announced. `brightness` also takes `"keys"`: only the laptop's brightness keys, not what a script or an idle screen does (needs Hyprland's Lua configuration) |
+| `osd` | all `true` | `volume`, `brightness`, `power`, `workspace` | Which changes are announced. `brightness` also takes `"keys"`: only the laptop's brightness keys, not what a script or an idle screen does (needs `hyprland.lua`) |
 | `osdTimeoutMs` | `1400` | 300 to 10000 | How long they stay |
 | `batteryWarnings` | `true` | `true`, `false` | Notices at 20 % and 10 %, of the laptop and of the earbuds |
 | `earbudDetails` | `true` | `true`, `false` | Ask the earbuds for the charge of each one ([which brands](earbuds.md)) |
@@ -59,8 +59,42 @@ A value of the wrong type is ignored, a number out of range is brought into it, 
 | `coverAccent` | `true` | `true`, `false` | Take the accent from the cover that is playing (needs Matugen) |
 | `hoverEffects` | `true` | `true`, `false` | Grow a little, and say more, under the pointer |
 | `font` | `""` | a font family | Empty takes Inter, or the first good one you have |
-| `colorsCss` | `""` | a path | Where the `matugen` theme reads its colours: a CSS file with lines such as `@define-color primary #cfbdfe;`. Empty is `~/.config/waybar/colors.css` |
+| `colorsCss` | `""` | a path | Where the `matugen` theme reads its colours: a CSS file with lines such as `@define-color primary #cfbdfe;`. Empty is `~/.config/waybar/colors.css`; without Waybar, [make your own](#colours-without-waybar) |
 | `matugenConfig` | `""` | a path | Configuration given to Matugen. Empty is Matugen's own, if you have one |
+
+### Colours without Waybar
+
+Matugen can write the file for `colorsCss`. Save this as `~/.config/matugen/templates/island.css`:
+
+```css
+@define-color background {{colors.background.default.hex}};
+@define-color surface {{colors.surface.default.hex}};
+@define-color surface_container_lowest {{colors.surface_container_lowest.default.hex}};
+@define-color on_surface {{colors.on_surface.default.hex}};
+@define-color on_surface_variant {{colors.on_surface_variant.default.hex}};
+@define-color primary {{colors.primary.default.hex}};
+@define-color secondary {{colors.secondary.default.hex}};
+@define-color tertiary {{colors.tertiary.default.hex}};
+@define-color error {{colors.error.default.hex}};
+@define-color outline {{colors.outline.default.hex}};
+@define-color outline_variant {{colors.outline_variant.default.hex}};
+@define-color primary_fixed {{colors.primary_fixed.default.hex}};
+@define-color on_tertiary_fixed {{colors.on_tertiary_fixed.default.hex}};
+```
+
+Add it to `~/.config/matugen/config.toml` (if the file is new, start it with a `[config]` line):
+
+```toml
+[templates.island]
+input_path = "~/.config/matugen/templates/island.css"
+output_path = "~/.config/island-shell/colors.css"
+```
+
+Run `matugen image your-wallpaper.jpg`, and point the island at the result:
+
+```json
+{ "theme": "matugen", "colorsCss": "~/.config/island-shell/colors.css" }
+```
 
 ## For a while only
 
@@ -74,17 +108,23 @@ Nothing breaks without them; `make doctor` tells which ones you have.
 |---|---|
 | `bluetoothctl` (BlueZ) | Earbuds and headphones |
 | `cava` | The spectrum in the player |
-| ImageMagick and `curl` | Colours from the cover, also when it comes from the web |
+| ImageMagick | Colours from the cover |
 | [Matugen](https://github.com/InioX/matugen) | Richer colours, from the cover and from the wallpaper |
 | NetworkManager | Wi-Fi |
 | UPower, power-profiles-daemon | Battery and power modes |
-| `brightnessctl` | The brightness slider |
+| `brightnessctl` | The brightness slider, for screens with their own backlight (not external monitors) |
 | `secret-tool` (libsecret) | Secure Google Calendar credentials |
 | SwayNC, dunst or mako | Do not disturb |
-| `hyprsunset` | Night light |
+| `hyprsunset`, [running](hyprland.md#night-light) | Night light |
 | `systemd-inhibit` | Keeping the computer awake |
 | `busctl` | Lyrics in step with the player |
 | A player with MPRIS | Everything about music: Spotify, browsers, mpv… |
 | Inter, Noto Sans CJK | The intended font, and kanji for the workspaces |
 
-Lyrics come from [LRCLIB](https://lrclib.net), which receives the artist, the title, the album and the length of the song and nothing else; with [spotifast](https://github.com/crmne/spotifast), from its own cache first. `"lyrics": false` turns them off.
+## What goes on the network
+
+| What | How to turn it off |
+|---|---|
+| Lyrics: [LRCLIB](https://lrclib.net) gets the artist, title, album and length of whatever plays, browser videos included, and nothing else. With [spotifast](https://github.com/crmne/spotifast), its cache is read first | `"lyrics": false` |
+| Covers: fetched from the address the player gives, often on the web | There is no option |
+| [Google Calendar](google-calendar.md), only if you connect it | **Disconnect**, on its account page |

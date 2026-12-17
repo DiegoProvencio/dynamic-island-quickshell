@@ -10,7 +10,7 @@ Tu música, tus auriculares y tus ajustes rápidos en una píldora en lo alto de
 
 - **Música.** Portada, título y letra sincronizada en la píldora; controles, espectro y la letra entera al abrirla. Funciona con cualquier reproductor MPRIS.
 - **Auriculares.** Una tarjeta al conectarse, la carga de cada uno y una katana que parte la isla en dos cuando se van.
-- **Centro de control.** Wi-Fi, Bluetooth, salida de sonido, energía, volumen, brillo, luz nocturna, no molestar y un temporizador. La cuenta atrás va en una cápsula junto a la isla que se vacía con el tiempo: púlsala para pausarla, o pasa el puntero para añadir minutos o cancelarla.
+- **Centro de control.** Wi-Fi, Bluetooth, salida de sonido, energía, volumen, brillo (pantallas integradas), luz nocturna, no molestar y un temporizador. La cuenta atrás va en una cápsula junto a la isla que se vacía con el tiempo: púlsala para pausarla, o pasa el puntero para añadir minutos o cancelarla.
 - **Calendario.** El mes de un vistazo, con páginas que se pasan. Conecta [Google Calendar](docs/google-calendar.es.md) para ver tu agenda al lado y elige qué calendarios y días destacan.
 - **Indicadores.** Volumen, brillo, cargador y espacio de trabajo, sin otro programa.
 - **Espacios de trabajo.** Puede vivir en el centro de tu barra y mostrarlos, y abrirse en una vista general con cada pantalla en pequeño.
@@ -29,6 +29,7 @@ Tu música, tus auriculares y tus ajustes rápidos en una píldora en lo alto de
 ## Instalación
 
 Necesitas **Hyprland**, **Quickshell 0.3** o posterior (con Qt 6 y Qt5Compat) y **Python 3**.
+Con Hyprland 0.57 o posterior funciona todo; con 0.56 o anterior [faltan algunas cosas](docs/hyprland.md#hyprland-056-or-earlier).
 Lo demás es opcional: lo que no tengas se atenúa o no aparece, y el resto funciona.
 
 ```sh
@@ -38,39 +39,53 @@ cd island-shell
 qs -c island-shell      # pruébala
 ```
 
-Para que arranque con la sesión, añade una línea a `~/.config/hypr/hyprland.conf` ([configuración en Lua](docs/hyprland.md#start-it-with-the-session)):
+Para que arranque con la sesión, añade a `~/.config/hypr/hyprland.lua` ([Hyprland 0.56 o anterior](docs/hyprland.md#start-it-with-the-session)):
 
-```ini
-exec-once = qs -c island-shell
+```lua
+hl.on("hyprland.start", function()
+    hl.exec_cmd("qs -c island-shell")
+end)
 ```
+
+No necesitas ninguna barra. Si usas Waybar, deja vacío su `"modules-center"` para que la isla se ponga ahí ([cómo](docs/hyprland.md#next-to-your-bar)).
 
 <details>
 <summary>Arch Linux: todos los paquetes, opcionales incluidos</summary>
 
 ```sh
 sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg python \
-  bluez bluez-utils pipewire wireplumber cava imagemagick curl networkmanager upower \
-  power-profiles-daemon brightnessctl hyprsunset swaync inter-font noto-fonts-cjk
+  bluez bluez-utils pipewire wireplumber cava imagemagick matugen networkmanager upower \
+  power-profiles-daemon brightnessctl hyprsunset libsecret inter-font noto-fonts-cjk
 ```
 
-Los colores de la portada usan además [Matugen](https://github.com/InioX/matugen) (`matugen-bin` en el AUR).
+Activa los servicios `bluetooth`, `NetworkManager` y `power-profiles-daemon`. No molestar usa SwayNC, dunst o mako: añade `swaync` solo si no tienes ninguno.
 </details>
+
+**Actualizar:** `git pull` en esa carpeta; la isla se recarga sola.
+
+**Quitarla:** `scripts/gcal.py disconnect --forget` (si conectaste Google), `qs kill -c island-shell`, `./install.sh --uninstall`, y borra tu línea de Hyprland y la carpeta; los ajustes quedan en `~/.config/island-shell`.
+
+## Qué sale a la red
+
+Las letras ([LRCLIB](https://lrclib.net) se entera de lo que suena, vídeos del navegador incluidos; `"lyrics": false` lo apaga), las portadas y Google Calendar si lo conectas. [El detalle](docs/configuration.md#what-goes-on-the-network).
 
 ## Primeros pasos
 
 | Haz esto | Y la isla |
 |---|---|
 | Clic en la píldora | abre el panel de lo que está mostrando |
-| Clic derecho, o aparta el puntero | se pliega |
+| Clic derecho | abre el centro de control, o cierra el panel abierto |
+| Aparta el puntero | se pliega |
 | Rueda sobre ella | cambia el volumen |
 | Clic central | reproduce o pausa |
 | Deja el puntero encima | cuenta un poco más |
 
-Dale una tecla a tu panel favorito, en `hyprland.conf`:
+Dale una tecla a tu panel favorito, en `hyprland.lua` ([Hyprland 0.56 o anterior](docs/hyprland.md#keys)):
 
-```ini
-bind = SUPER, D, exec, qs -c island-shell ipc call island controlCenter
-bind = SUPER, C, exec, qs -c island-shell ipc call island calendar
+```lua
+local island = "qs -c island-shell ipc call island "
+hl.bind("SUPER + D", hl.dsp.exec_cmd(island .. "controlCenter"))
+hl.bind("SUPER + C", hl.dsp.exec_cmd(island .. "calendar"))
 ```
 
 Hay [muchas más órdenes](docs/ipc.md), y también [gestos del panel táctil](docs/hyprland.md#touchpad-gestures).
@@ -87,25 +102,29 @@ Pon solo lo que quieras cambiar en `~/.config/island-shell/config.json`. Se apli
 
 | Opción | Qué hace |
 |---|---|
-| `barMode` | `true`: siempre visible, en el centro de tu barra. `false`: sale cuando tiene algo que decir |
+| `barMode` | `true`: siempre visible, arriba en el centro, haya barra o no. `false`: sale cuando tiene algo que decir |
 | `idleClock` | Sin modo barra, descansa como un reloj pequeño en vez de ocultarse |
 | `shape` | `"pill"`, una píldora en la barra, o `"notch"`, una muesca pegada al borde de arriba |
 | `theme` | `"tide"`, cristal oscuro, o `"matugen"`, los colores de tu fondo de pantalla |
 | `workspaceLabels` | `"numbers"`, `"kanji"`, `"dots"` o tu propia lista |
 | `barScale` | Tamaño de la píldora, de 0.8 a 1.6 |
 | `language` | `"auto"`, `"en"` o `"es"` |
-| `monitor` | En qué pantalla vive |
+| `monitor` | Su pantalla, como `"DP-1"` de `hyprctl monitors`; vacío, elige Hyprland |
 
-[Todas las opciones](docs/configuration.md), una por línea (en inglés, como el resto de la documentación).
+[Todas las opciones](docs/configuration.md), una por línea (en inglés, como casi toda la documentación).
 
 ## Si algo va mal
 
-- `make doctor` dice qué falta y para qué sirve. No cambia nada.
+- `make doctor` (o `./tests/doctor.sh`) dice qué falta y para qué sirve. No cambia nada.
 - `qs log -c island-shell` muestra de qué se queja la isla.
 - **Tapa mi barra.** Deja vacío el centro de la barra ([cómo](docs/hyprland.md#next-to-your-bar)) o pon `"barMode": false`.
 - **Solo veo un nivel de batería.** Es lo único que dicen casi todas las marcas. [Cuáles dicen más](docs/earbuds.md).
 
 ¿Sigue sin ir? Abre una incidencia con la salida de las dos órdenes.
+
+## Para saber más
+
+[Configuración](docs/configuration.md) · [Hyprland y tu barra](docs/hyprland.md) · [Órdenes](docs/ipc.md) · [Auriculares](docs/earbuds.md) · [Cómo está hecha](docs/architecture.md) · [Contribuir](CONTRIBUTING.md)
 
 ## Gracias
 

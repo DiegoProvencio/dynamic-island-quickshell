@@ -1,8 +1,10 @@
 # Contributing
 
-Thank you for wanting to. Small pull requests are the easiest to take.
+Thank you for wanting to. Small pull requests are the easiest to take: fork, branch and open one. For something large, open an issue first.
 
 ## Get going
+
+`make test` needs Quickshell, Python 3, git and Qt 6's `qmllint` and `qmltestrunner` (`qt6-declarative` on Arch). It does not open the island and needs no hardware; GitHub runs it on every pull request.
 
 ```sh
 qs -p .          # run it from the clone; it reloads as you save
@@ -11,7 +13,7 @@ make doctor      # what your machine has and lacks
 qs log -p .      # what it complains about
 ```
 
-Stop the installed one first, or you will see two islands. [How it is built](docs/architecture.md) has the map and the traps.
+Stop the installed one first (`qs kill -c island-shell`), or you will see two islands. [How it is built](docs/architecture.md) has the map and the traps.
 
 ## Style
 
@@ -34,3 +36,5 @@ Stop the installed one first, or you will see two islands. [How it is built](doc
 ## Report a problem
 
 Say what you did, what you expected and what happened, with the output of `make doctor` and `qs log -c island-shell`. Read them first and remove what you would rather not share: names of networks and devices can be in there.
+
+A security fault is told [in private](.github/SECURITY.md), not in an issue.

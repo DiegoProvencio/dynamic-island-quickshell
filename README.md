@@ -10,7 +10,7 @@ Your music, your earbuds and your quick settings in one pill at the top of the s
 
 - **Music.** Cover, title and synced lyrics in the pill; controls, spectrum and the whole lyrics when you open it. Any MPRIS player works.
 - **Earbuds.** A card as they connect, the charge of each one, and a katana that cuts the island in two when they leave.
-- **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness, night light, do not disturb and a timer. The countdown runs in a capsule beside the island that empties as the time goes: click it to pause, or point at it to add minutes or cancel it.
+- **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness (built-in screens), night light, do not disturb and a timer. The countdown runs in a capsule beside the island that empties as the time goes: click it to pause, or point at it to add minutes or cancel it.
 - **Calendar.** A month at a glance, with pages that turn. Connect [Google Calendar](docs/google-calendar.md) to see your agenda beside it, and choose the calendars and days that stand out.
 - **On-screen display.** Volume, brightness, charger and workspace, without a second program.
 - **Workspaces.** It can live in the middle of your bar and show them, and open into an overview with each screen in small.
@@ -29,6 +29,7 @@ Your music, your earbuds and your quick settings in one pill at the top of the s
 ## Install
 
 You need **Hyprland**, **Quickshell 0.3** or later (with Qt 6 and Qt5Compat) and **Python 3**.
+Everything works from Hyprland 0.57; 0.56 and earlier [go without a few things](docs/hyprland.md#hyprland-056-or-earlier).
 Everything else is optional: what you do not have is dimmed or left out, and the rest works.
 
 ```sh
@@ -38,23 +39,35 @@ cd island-shell
 qs -c island-shell      # try it
 ```
 
-To start it with the session, add one line to `~/.config/hypr/hyprland.conf` ([Lua config](docs/hyprland.md#start-it-with-the-session)):
+To start it with the session, add to `~/.config/hypr/hyprland.lua` ([Hyprland 0.56 or earlier](docs/hyprland.md#start-it-with-the-session)):
 
-```ini
-exec-once = qs -c island-shell
+```lua
+hl.on("hyprland.start", function()
+    hl.exec_cmd("qs -c island-shell")
+end)
 ```
+
+You need no bar. If you have Waybar, leave its `"modules-center"` empty, so the island can sit there ([how](docs/hyprland.md#next-to-your-bar)).
 
 <details>
 <summary>Arch Linux: every package, optional ones included</summary>
 
 ```sh
 sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg python \
-  bluez bluez-utils pipewire wireplumber cava imagemagick curl networkmanager upower \
-  power-profiles-daemon brightnessctl hyprsunset swaync inter-font noto-fonts-cjk
+  bluez bluez-utils pipewire wireplumber cava imagemagick matugen networkmanager upower \
+  power-profiles-daemon brightnessctl hyprsunset libsecret inter-font noto-fonts-cjk
 ```
 
-Cover colours also use [Matugen](https://github.com/InioX/matugen) (`matugen-bin` in the AUR).
+Enable the `bluetooth`, `NetworkManager` and `power-profiles-daemon` services. Do not disturb uses SwayNC, dunst or mako: add `swaync` only if you have none.
 </details>
+
+**Update:** `git pull` in that folder; the island reloads by itself.
+
+**Remove:** `scripts/gcal.py disconnect --forget` (if you connected Google), `qs kill -c island-shell`, `./install.sh --uninstall`, then delete your Hyprland line and the folder; settings stay in `~/.config/island-shell`.
+
+## What goes on the network
+
+Lyrics ([LRCLIB](https://lrclib.net) learns what you play, browser videos included; `"lyrics": false` stops it), covers, and Google Calendar if you connect it. [Details](docs/configuration.md#what-goes-on-the-network).
 
 ## First steps
 
@@ -67,11 +80,12 @@ Cover colours also use [Matugen](https://github.com/InioX/matugen) (`matugen-bin
 | Middle click it | plays or pauses |
 | Rest the pointer on it | says a little more |
 
-Give your favourite panel a key, in `hyprland.conf`:
+Give your favourite panel a key, in `hyprland.lua` ([Hyprland 0.56 or earlier](docs/hyprland.md#keys)):
 
-```ini
-bind = SUPER, D, exec, qs -c island-shell ipc call island controlCenter
-bind = SUPER, C, exec, qs -c island-shell ipc call island calendar
+```lua
+local island = "qs -c island-shell ipc call island "
+hl.bind("SUPER + D", hl.dsp.exec_cmd(island .. "controlCenter"))
+hl.bind("SUPER + C", hl.dsp.exec_cmd(island .. "calendar"))
 ```
 
 There are [many more commands](docs/ipc.md), and [touchpad gestures](docs/hyprland.md#touchpad-gestures) too.
@@ -88,20 +102,20 @@ Put only what you want to change in `~/.config/island-shell/config.json`. It app
 
 | Option | What it does |
 |---|---|
-| `barMode` | `true`: always there, in the middle of your bar. `false`: it comes out when there is something to say |
+| `barMode` | `true`: always there, top centre, with or without a bar. `false`: it comes out when there is something to say |
 | `idleClock` | Without bar mode, rest as a small clock instead of hiding |
 | `shape` | `"pill"`, floating in the bar, or `"notch"`, hanging from the top edge |
 | `theme` | `"tide"`, dark glass, or `"matugen"`, your wallpaper's colours |
 | `workspaceLabels` | `"numbers"`, `"kanji"`, `"dots"` or your own list |
 | `barScale` | Size of the pill, 0.8 to 1.6 |
 | `language` | `"auto"`, `"en"` or `"es"` |
-| `monitor` | Which screen it lives on |
+| `monitor` | Its screen, such as `"DP-1"` from `hyprctl monitors`; empty, Hyprland chooses |
 
 [Every option](docs/configuration.md) has its own line.
 
 ## If something is wrong
 
-- `make doctor` says what is missing and what it is for. It changes nothing.
+- `make doctor` (or `./tests/doctor.sh`) says what is missing and what it is for. It changes nothing.
 - `qs log -c island-shell` shows what the island complains about.
 - **It covers my bar.** Leave the middle of the bar empty ([how](docs/hyprland.md#next-to-your-bar)), or set `"barMode": false`.
 - **Only one battery level for my earbuds.** That is all most brands tell. [Which ones tell more](docs/earbuds.md).
