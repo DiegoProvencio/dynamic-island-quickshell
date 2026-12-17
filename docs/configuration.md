@@ -108,7 +108,7 @@ Nothing breaks without them; `make doctor` tells which ones you have.
 |---|---|
 | `bluetoothctl` (BlueZ) | Earbuds and headphones |
 | `cava` | The spectrum in the player |
-| ImageMagick | Colours from the cover |
+| ImageMagick and `curl` | Colours from the cover, also when it comes from the web |
 | [Matugen](https://github.com/InioX/matugen) | Richer colours, from the cover and from the wallpaper |
 | NetworkManager | Wi-Fi |
 | UPower, power-profiles-daemon | Battery and power modes |
