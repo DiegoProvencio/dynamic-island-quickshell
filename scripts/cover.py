@@ -43,7 +43,7 @@ TMP_TTL = 60
 PORTS = {"http": 80, "https": 443}
 HEADERS = {
     "User-Agent": "island-shell/1.0",
-    "Accept": "image/png, image/jpeg, image/webp, image/gif, image/bmp",
+    "Accept": "image/png, image/jpeg, image/*;q=0.5",
 }
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
 

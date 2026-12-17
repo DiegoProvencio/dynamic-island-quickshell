@@ -53,7 +53,7 @@ You need no bar. If you have Waybar, leave its `"modules-center"` empty, so the 
 <summary>Arch Linux: every package, optional ones included</summary>
 
 ```sh
-sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg python \
+sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg qt6-imageformats python \
   bluez bluez-utils pipewire wireplumber cava imagemagick matugen networkmanager upower \
   power-profiles-daemon brightnessctl hyprsunset libsecret inter-font noto-fonts-cjk
 ```

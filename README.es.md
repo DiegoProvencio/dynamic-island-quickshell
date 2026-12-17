@@ -53,7 +53,7 @@ No necesitas ninguna barra. Si usas Waybar, deja vacío su `"modules-center"` pa
 <summary>Arch Linux: todos los paquetes, opcionales incluidos</summary>
 
 ```sh
-sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg python \
+sudo pacman -S --needed quickshell hyprland qt6-5compat qt6-svg qt6-imageformats python \
   bluez bluez-utils pipewire wireplumber cava imagemagick matugen networkmanager upower \
   power-profiles-daemon brightnessctl hyprsunset libsecret inter-font noto-fonts-cjk
 ```
