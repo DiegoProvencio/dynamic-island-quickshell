@@ -1,10 +1,12 @@
 # Dynamic Island for Hyprland
 
+<!-- VIDEO: drag the demo video here in GitHub's web editor. A video file kept in the repository does not play inside a README. -->
+
 Your music, your earbuds and your quick settings in one pill at the top of the screen, which grows when you need it, with its notices as cards in the top right corner. Built with [Quickshell](https://quickshell.org).
 
 **English** · [Español](README.es.md)
 
-![The island turning from a pill into the player, the control centre and the calendar](docs/images/hero.webp)
+![The pill, showing a line of lyrics, opens into the player, and the song changes along with its cover and colours](docs/images/hero.webp)
 
 ## What it does
 
@@ -12,18 +14,22 @@ Your music, your earbuds and your quick settings in one pill at the top of the s
 - **Earbuds.** A card as they connect, the charge of each one, and a katana that cuts the island in two when they leave.
 - **Control centre.** Wi-Fi, Bluetooth, sound output, power, volume, brightness (built-in screens), night light, do not disturb and a timer. The countdown runs in a capsule beside the island that empties as the time goes: click it to pause, or point at it to add minutes or cancel it.
 - **Calendar.** A month at a glance, with pages that turn. Connect [Google Calendar](docs/google-calendar.md) to see your agenda beside it, and choose the calendars and days that stand out.
-- **On-screen display.** Volume, brightness, charger and workspace, without a second program.
-- **Workspaces.** It can live in the middle of your bar and show them, and open into an overview with each screen in small.
+- **Power modes.** Choose one in the control centre. When a click on the round button changes the mode, a short animated scene crosses it: wind, calm water or fire.
+- **On-screen display.** Volume, brightness, charger and workspace, without a second program. Plug in the charger and the pill says "Charging", with a light that runs along it once.
+- **Scroll for volume.** Turn the wheel over the pill or the player.
+- **Gestures.** Three fingers on the touchpad change the view, open and fold the island and, with Super, change the track ([below](#gestures)).
+- **Workspaces.** It can live in the middle of your bar and show them, and open into an overview with each screen in small. While a special workspace is open, a light glows around the island.
+- **Two shapes.** A floating pill, or a black notch that hangs from the top edge of the screen.
 - **Privacy.** An orange dot while something listens to the microphone, a violet one while something records the screen. Click them to see which apps listen, and to mute the microphone.
 - **Next event.** With Google Calendar connected, a notice when the event's own notification is due, with a button to join its video call.
 - **Manners.** It leaves while a window fills the screen, and rests at 0 % CPU when nothing happens.
 
 <p align="center">
-  <img src="docs/images/player.webp" width="32%" alt="The player">
-  <img src="docs/images/control.webp" width="32%" alt="The control centre">
-  <img src="docs/images/calendar.webp" width="32%" alt="The calendar">
-  <img src="docs/images/earbuds.webp" width="97%" alt="The earbuds: both worn, one in its case, both in it">
-  <img src="docs/images/pills.webp" width="97%" alt="The pill: workspaces, clock, earbuds, music, lyrics and timer">
+  <img src="docs/images/player.webp" width="32%" alt="The player, with the cover, the spectrum, the controls and a line of the lyrics">
+  <img src="docs/images/control.webp" width="32%" alt="The control centre, with the fire of the Performance power mode in its button">
+  <img src="docs/images/calendar.webp" width="32%" alt="The calendar, with the month and the agenda beside it">
+  <img src="docs/images/earbuds.webp" width="97%" alt="The earbuds in three states: both in your ears, one in the case, both in the case">
+  <img src="docs/images/pills.webp" width="97%" alt="Four pills: the workspaces, a timer beside the clock, the charger, and the privacy dots">
 </p>
 
 ## Install
@@ -88,9 +94,20 @@ hl.bind("SUPER + D", hl.dsp.exec_cmd(island .. "controlCenter"))
 hl.bind("SUPER + C", hl.dsp.exec_cmd(island .. "calendar"))
 ```
 
-There are [many more commands](docs/ipc.md), and [touchpad gestures](docs/hyprland.md#touchpad-gestures) too.
+There are [many more commands](docs/ipc.md).
 
 Connect a personal Google Calendar client with the [calendar setup guide](docs/google-calendar.md).
+
+## Gestures
+
+| Three fingers | And it |
+|---|---|
+| Sideways | shows another view of the pill |
+| `SUPER` + sideways | changes the track, while the island shows the music |
+| Down | comes out; a long swipe opens its panel |
+| Up | folds; a long swipe sends it away |
+
+They are not on until you add them: copy [`docs/gestures.lua`](docs/gestures.lua) next to your `hyprland.lua` and add `require("gestures")` (Hyprland 0.55 or later). With `hyprland.conf` there are [fewer, without `SUPER`](docs/hyprland.md#touchpad-gestures).
 
 ## Make it yours
 
