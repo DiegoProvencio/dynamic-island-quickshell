@@ -6,8 +6,6 @@ Tu música, tus auriculares y tus ajustes rápidos en una píldora en lo alto de
 
 [English](README.md) · **Español**
 
-![La píldora, con un verso de la letra, se abre en el reproductor y la canción cambia, con su portada y sus colores](docs/images/hero.webp)
-
 ## Qué hace
 
 - **Música.** Portada, título y letra sincronizada en la píldora; controles, espectro y la letra entera al abrirla. Funciona con cualquier reproductor MPRIS.
