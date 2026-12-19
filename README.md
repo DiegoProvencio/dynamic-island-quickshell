@@ -6,8 +6,6 @@ Your music, your earbuds and your quick settings in one pill at the top of the s
 
 **English** · [Español](README.es.md)
 
-![The pill, showing a line of lyrics, opens into the player, and the song changes along with its cover and colours](docs/images/hero.webp)
-
 ## What it does
 
 - **Music.** Cover, title and synced lyrics in the pill; controls, spectrum and the whole lyrics when you open it. Any MPRIS player works.
