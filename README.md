@@ -1,6 +1,6 @@
 # Dynamic Island for Hyprland
 
-<!-- VIDEO: drag the demo video here in GitHub's web editor. A video file kept in the repository does not play inside a README. -->
+https://github.com/user-attachments/assets/243aa975-4a54-45d3-9d7e-df39328b95f8
 
 Your music, your earbuds and your quick settings in one pill at the top of the screen, which grows when you need it, with its notices as cards in the top right corner. Built with [Quickshell](https://quickshell.org).
 
