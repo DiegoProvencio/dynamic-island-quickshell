@@ -18,12 +18,13 @@ ShaderEffect {
     property color fill: "black"
     // At the bottom, when it is not the same all over.
     property color base: fill
-    property color stroke: "transparent"
-    property real line: 1.5
+    // What its outside is lit with, and how far that gets. 0: nothing.
+    property color light: "transparent"
+    property real reach: 0
 
-    readonly property real overhang: 12
-    // Room for the smooth edge of the curves and of the bottom.
-    readonly property real room: 2
+    readonly property real overhang: Math.max(12, reach)
+    // Room for the smooth edge of the curves and of the bottom, and the light.
+    readonly property real room: Math.max(2, reach)
     property size body: Qt.size(parent.width, parent.height)
     property size area: Qt.size(width, height)
 

@@ -49,7 +49,7 @@ Item {
     Image {
         id: image
         anchors.fill: parent
-        source: cover.shell.albumArtUrl
+        source: cover.shell.albumArt
         sourceSize: Qt.size(256, 256)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

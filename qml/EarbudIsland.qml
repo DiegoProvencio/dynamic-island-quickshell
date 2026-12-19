@@ -19,13 +19,17 @@ Scope {
     property string deviceAddress: ""
     property string trackTitle: ""
     property string trackArtist: ""
+    // The address of the cover, which tells it from others. What is shown is
+    // `albumArt` (CoverController).
     property string albumArtUrl: ""
+    property bool albumArtFromBrowser: false
     property string coverColorUrl: ""
     // Matugen palettes already computed, by cover URL (recent tracks and the
     // predicted next one), so a swipe to them needs no palette run.
     property var paletteCache: ({})
     property var paletteCacheOrder: []
     property string paletteProcessUrl: ""
+    property bool paletteProcessFromBrowser: false
     // Covers of the previous track and of the one spotifast will play next,
     // kept decoded for an instant swipe.
     property string lastArtUrl: ""
@@ -77,10 +81,10 @@ Scope {
         : config.firstDayOfWeek === "monday" ? 1 : Qt.locale().firstDayOfWeek % 7
 
     // ── Controllers ─────────────────────────────────────────────────────────
-    // The non-visual logic lives in eight controllers, each owning one area
+    // The non-visual logic lives in nine controllers, each owning one area
     // (the header of each file says what): colours, workspaces, what the OSD
     // reacts to, the countdown, the media player, the system's switches, the
-    // earbuds' own report and Google Calendar.
+    // earbuds' own report, the covers and Google Calendar.
     // This file keeps the state machine (which
     // view shows), the card's geometry and animations, the IPC and the window.
     // After each controller, its state and actions are forwarded under their
@@ -218,6 +222,15 @@ Scope {
     function toggleShuffle() { media.toggleShuffle() }
     function cycleLoop() { media.cycleLoop() }
 
+    CoverController {
+        id: covers
+        url: root.albumArtUrl
+        fromBrowser: root.albumArtFromBrowser
+        previousUrl: root.previousArtUrl
+        nextUrl: root.nextArtUrl
+    }
+    readonly property string albumArt: covers.art
+
     // Wi-Fi, Bluetooth, sound, battery and quick toggles. The control centre
     // and the player read it directly, as `shell.system`.
     readonly property SystemController system: systemState
@@ -226,6 +239,8 @@ Scope {
         tr: root.tr
         config: root.config
         powerPageOpen: root.mode === "control" && root.controlPage === "power"
+        previewing: root.mode === "overview" && root.overviewPreviews
+        onScreenSharedChanged: root.hushEvents()
     }
 
     // What the earbuds say of themselves. Their views read it as `shell.buds`.
@@ -267,13 +282,20 @@ Scope {
         highlight: calendarMarks.calendars
         onEventNear: (event, minutes) => {
             const calendar = calendars.find(entry => entry.id === event.calendar)
-            const place = Logic.shortPlace(event.place)
-            root.showNotice("calendar", event.title || root.tr("Untitled"),
-                Logic.calendarNoticeTime(event, root.now.getTime(), root.tr, root.formatClock,
-                    date => root.formatDate(date, "d MMM")) + (place !== "" ? " · " + place : ""),
+            const said = root.eventNotice(event)
+            root.showNotice("calendar", said.title, said.detail,
                 calendar ? root.calendarTint(calendar.color) : root.themePrimary,
                 Logic.calendarLink(event.meet) !== "" ? "join" : "", event)
         }
+    }
+    function eventNotice(event) {
+        return Logic.eventNotice(event, Logic.calendarNoticeTime(event, now.getTime(), tr, formatClock,
+            date => formatDate(date, "d MMM")), systemState.screenShared, tr)
+    }
+    // Those already up, or waiting for a place, as the sharing starts.
+    function hushEvents() {
+        if (systemState.screenShared && noticeState.list.some(notice => notice.event))
+            noticeState.list = noticeState.list.map(notice => notice.event ? Object.assign({}, notice, eventNotice(notice.event)) : notice)
     }
 
     // ── Theme ───────────────────────────────────────────────────────────────
@@ -357,11 +379,13 @@ Scope {
     }
     // The collapsed view under any OSD: one picked with a
     // three-finger swipe while it is available, else the automatic one.
-    readonly property string baseView: viewChoice !== "" && compactViews.includes(viewChoice)
-        ? viewChoice : autoView
-    readonly property string autoView: musicEngaged ? "music"
-        : (manualRequested || pinnedOpen) && hasDevice ? "device"
-        : barMode && hasWorkspaces ? "workspaces" : "clock"
+    readonly property string baseView: Logic.collapsedView(compactViews, viewChoice, config.defaultView, autoView)
+    // Music waits until it is known which view to come back to, so it is never
+    // shown on the way to another one.
+    readonly property bool musicHeld: !viewLoaded || (viewChoice === "default" && !settings.fileRead)
+        || (viewWait.running && Logic.awaitingView(compactViews, viewChoice))
+    readonly property string autoView: Logic.automaticView(compactViews, config.defaultView,
+        musicHeld, manualRequested || pinnedOpen)
 
     // ── Collapsed views ─────────────────────────────────────────────────────
     // A three-finger horizontal swipe steps through the views available right
@@ -369,7 +393,26 @@ Scope {
     // earbuds' battery can stay on screen while music plays. "" follows the
     // automatic choice above; a picked view lasts until it is unavailable.
     // Changing track takes Super + three fingers, on the music view only.
-    property string viewChoice: ""
+    // "default" until one is picked: it follows `defaultView` (config.json).
+    property alias viewChoice: viewMemory.choice
+    property bool viewLoaded: false
+    // A reload brings back the view that was on screen, or the automatic choice.
+    PersistentProperties {
+        id: viewMemory
+        reloadableId: "islandView"
+        property string choice: "default"
+        onLoaded: {
+            viewWait.start()
+            root.viewLoaded = true
+        }
+    }
+    // After a reload the player, the earbuds and the workspaces take a moment:
+    // the view waits for them this long before it is forgotten.
+    Timer {
+        id: viewWait
+        interval: 5000
+        onTriggered: root.dropMissingView()
+    }
     readonly property var compactViews: {
         const views = []
         if (musicEngaged)
@@ -381,14 +424,18 @@ Scope {
             views.push("workspaces")
         return views
     }
-    onCompactViewsChanged: if (viewChoice !== "" && !compactViews.includes(viewChoice)) viewChoice = ""
+    onCompactViewsChanged: if (!viewWait.running) dropMissingView()
+    function dropMissingView() {
+        if (Logic.awaitingView(compactViews, viewChoice))
+            viewChoice = "default"
+    }
     function stepView(step) {
         const next = Logic.neighbourView(compactViews, baseView, step)
         if (next === "")
             return
         viewTravel = step > 0 ? 1 : -1
         viewTravelTimer.restart()
-        viewChoice = next === autoView ? "" : next
+        viewChoice = Logic.viewPicked(next, config.defaultView, autoView)
     }
     // Side the next view comes from after a swipe (1: right), 0 otherwise.
     property int viewTravel: 0
@@ -440,7 +487,8 @@ Scope {
             Hyprland.dispatch("function() " + remove + " end")
             return
         }
-        const command = JSON.stringify("qs -n -p " + Quickshell.shellDir + " ipc call island clickOutside")
+        // An order for the shell, inside a string of Lua.
+        const command = Logic.luaString("qs -n -p " + Logic.shellQuote(Quickshell.shellDir) + " ipc call island clickOutside")
         Hyprland.dispatch("function() " + remove
             + " island_fold_bind = hl.bind(\"mouse:272\", function() hl.exec_cmd(" + command + ") end,"
             + " { non_consuming = true }) end")
@@ -1236,6 +1284,7 @@ Scope {
         trackArtist = track.artist
         trackLength = track.length
         trackUrl = track.url
+        albumArtFromBrowser = track.fromBrowser   // before the address, which starts it all
         albumArtUrl = track.artUrl
         media.samplePosition()
         // The content enters now if the cover's palette is known, or with it.
@@ -1307,6 +1356,9 @@ Scope {
 
     function requestLyrics() {
         if (config.lyrics === false || trackTitle === "") {
+            if (lyricsProcess.running)
+                lyricsProcess.running = false
+            lyricsRequestKey = ""
             clearLyrics()
             lyricsPending = false
             lyricsKey = ""
@@ -1324,13 +1376,14 @@ Scope {
             return
         }
         lyricsRequestKey = key
-        lyricsProcess.command = ["python3", "-I", Quickshell.shellDir + "/scripts/lyrics.py",
+        lyricsProcess.command = ["python3", "-X", "utf8", "-I", Quickshell.shellDir + "/scripts/lyrics.py",
             trackArtist, trackTitle, "", String(Math.round(trackLength)), trackUrl]
         lyricsProcess.running = true
     }
 
+    readonly property bool twelveHours: Logic.twelveHours(config.use24h, Qt.locale().timeFormat(Locale.ShortFormat))
     function formatClock(date) {
-        return config.use24h === false
+        return twelveHours
             ? Qt.formatTime(date, "h:mm ap")
             : Qt.formatTime(date, "HH:mm")
     }
@@ -1461,6 +1514,7 @@ Scope {
         trackPaletteGeneration += 1
         coverColorUrl = albumArtUrl
         paletteProcessUrl = albumArtUrl
+        paletteProcessFromBrowser = albumArtFromBrowser
         trackPaletteProcess.running = true
     }
 
@@ -1882,7 +1936,8 @@ Scope {
     Process {
         id: trackPaletteProcess
         environment: theme.scriptEnvironment
-        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", root.paletteProcessUrl]
+        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh",
+            ...(root.paletteProcessFromBrowser ? ["--public"] : []), root.paletteProcessUrl]
         stdout: StdioCollector { id: trackPaletteOutput }
         onExited: exitCode => {
             const url = root.paletteProcessUrl
@@ -1903,7 +1958,7 @@ Scope {
         id: nextPaletteProcess
         environment: theme.scriptEnvironment
         property string url: ""
-        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", url]
+        command: [Quickshell.shellDir + "/scripts/matugen-palette.sh", "--public", url]
         stdout: StdioCollector { id: nextPaletteOutput }
         onExited: exitCode => {
             if (exitCode === 0)
@@ -2027,13 +2082,15 @@ Scope {
     }
     Timer {
         interval: 1000
-        running: media.raw === "playing" && root.shown
+        // Nothing else shows the position: it is read again as one of them comes.
+        running: media.raw === "playing" && root.lyricsOnScreen
         repeat: true
         onTriggered: media.samplePosition()
     }
     Timer {
         id: batteryTimer
-        interval: 30000
+        // Each one is a process, and the charge goes down slowly.
+        interval: 60000
         running: root.deviceAddress.length > 0 && root.pushedBattery < 0
         repeat: true
         onTriggered: {
@@ -2258,8 +2315,23 @@ Scope {
                 lyricsRestart.restart()
                 return
             }
+            // The track left meanwhile.
+            if (root.lyricsKey === "")
+                return
             root.parseLyrics(lyricsOutput.text)
         }
+    }
+
+    // For what moves slowly in the control centre (the battery's water, the button
+    // of the power mode): one clock, so that two of them do not draw the island
+    // twice. They ask for it with SlowClock.
+    signal slowFrame(real seconds)
+    property int slowFollowers: 0
+    Timer {
+        interval: 28
+        repeat: true
+        running: root.slowFollowers > 0
+        onTriggered: root.slowFrame(interval / 1000)
     }
 
     PanelWindow {
@@ -2376,6 +2448,13 @@ Scope {
 
             SoftShadow { anchors.fill: parent; radius: card.radius }
         }
+        SpecialLight {
+            host: card
+            notch: root.notch
+            detach: root.detach
+            tint: root.specialAccent
+            lit: root.specialOpen && !root.expanded && !root.disconnecting
+        }
 
         Rectangle {
             id: card
@@ -2456,9 +2535,6 @@ Scope {
                 drop: card.y
                 fill: root.notchColor
                 base: root.interpolateColor(card.smoke, root.notchColor, root.attached)
-                // The line of an open special workspace.
-                stroke: root.specialOpen && !root.expanded ? root.specialAccent : "transparent"
-                Behavior on stroke { ColorAnimation { duration: 320 } }
             }
             // Theme-tinted surface used while no media is available.
             TrackBackdrop {
@@ -2627,7 +2703,7 @@ Scope {
                             model: 3
                             Image {
                                 required property int index
-                                source: [root.albumArtUrl, root.previousArtUrl, root.nextArtUrl][index]
+                                source: [root.albumArt, covers.fileFor(root.previousArtUrl), covers.fileFor(root.nextArtUrl)][index]
                                 sourceSize: Qt.size(256, 256)
                                 asynchronous: true
                                 visible: false
@@ -2677,26 +2753,24 @@ Scope {
             }
 
             // The edge, drawn above everything so it stays crisp: lit glass, or
-            // a plain line when its colour has something to say. The notch has
+            // a plain line on the wallpaper's surface. The notch has
             // neither until it comes off: it is one with the edge of the screen.
             GlassRim {
                 anchors.fill: parent
                 radius: card.radius
-                visible: root.tideTheme && !cardOutline.visible && root.attached < 1
+                visible: root.tideTheme && root.attached < 1
                 opacity: 1 - root.attached
             }
             Rectangle {
                 id: cardOutline
-                visible: root.attached < 1 && (!root.tideTheme || !root.notch && root.specialOpen && !root.expanded)
+                visible: root.attached < 1 && !root.tideTheme
                 opacity: 1 - root.attached
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"
                 antialiasing: true
-                border.width: root.specialOpen && !root.expanded ? 1.5 : 1
-                border.color: root.specialOpen && !root.expanded ? root.specialAccent
-                    : root.tideTheme ? Qt.rgba(1, 1, 1, 0.15)
-                    : root.mediaAvailable
+                border.width: 1
+                border.color: root.mediaAvailable
                     ? Qt.rgba(root.trackPrimary.r, root.trackPrimary.g, root.trackPrimary.b, 0.22)
                     : Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.09)
                 Behavior on border.color { ColorAnimation { duration: 320 } }

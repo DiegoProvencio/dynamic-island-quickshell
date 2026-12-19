@@ -21,6 +21,7 @@ import time
 import json
 import os
 import re
+import signal
 import sys
 import urllib.error
 import urllib.parse
@@ -35,6 +36,8 @@ MISS_TTL = 3 * 24 * 3600
 TMP_TTL = 10 * 60
 # About 10 MB: years of songs, but not for ever.
 MAX_ENTRIES = 2000
+MAX_LYRICS_LINES = 5000
+MAX_LYRICS_LINE = 1000
 
 SPOTIFY_TRACK = re.compile(
     r"^(?:spotify:track:|https?://open\.spotify\.com/(?:intl-[a-z-]+/)?track/)"
@@ -135,6 +138,9 @@ def cache_path(key: str) -> str:
     directory = os.path.join(base, "island-shell", "lyrics")
     try:
         os.makedirs(directory, exist_ok=True)
+        for private_dir in (os.path.dirname(directory), directory):
+            if os.stat(private_dir).st_uid == os.getuid():
+                os.chmod(private_dir, 0o700)
     except OSError:
         pass  # No cache: reading and writing the entry fail and are ignored.
     return os.path.join(directory, hashlib.sha1(key.encode("utf-8")).hexdigest() + ".txt")
@@ -201,7 +207,7 @@ NOISE_WORDS = (
     "visualiser", "hd", "hq", "4k", "remaster", "remastered", "mono", "stereo",
     "explicit", "clean", "live", "mv", "m/v",
 )
-NOISE_GROUP = re.compile(r"\s*[(\[]([^)\]]*)[)\]]")
+NOISE_GROUP = re.compile(r"\s*[(\[]([^()[\]]*)[)\]]")
 FEATURING = re.compile(r"\s*[(\[]?\s*\b(?:feat|ft|featuring)\b\.?\s[^)\]]*[)\]]?\s*$", re.I)
 DASH_SUFFIX = re.compile(r"\s+[-\u2013\u2014]\s+(?:[^-\u2013\u2014]*\b(?:remaster(?:ed)?|mono|stereo|"
                          r"official|lyrics?|audio|video|visuali[sz]er)\b[^-\u2013\u2014]*)$", re.I)
@@ -309,10 +315,11 @@ def lookup(artist: str, title: str, album: str, duration: float) -> tuple[str, s
 
 
 def main() -> int:
+    signal.alarm(60)
     if len(sys.argv) < 3:
         print("NONE")
         return 0
-    artist, title = sys.argv[1].strip(), sys.argv[2].strip()
+    artist, title = clean_query(sys.argv[1]), clean_query(sys.argv[2])
     album = sys.argv[3].strip() if len(sys.argv) > 3 else ""
     try:
         duration = float(sys.argv[4]) if len(sys.argv) > 4 else 0.0
@@ -334,14 +341,23 @@ def main() -> int:
     return 0
 
 
+def clean_query(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip()[:300]
+
+
+def limit_lyrics(text: str) -> str:
+    lines = text.splitlines()[:MAX_LYRICS_LINES]
+    return "\n".join(line[:MAX_LYRICS_LINE] for line in lines)
+
+
 def lrclib(artist: str, title: str, album: str, duration: float) -> str:
     path = cache_path("\x1f".join((artist.lower(), title.lower(), str(round(duration)))))
     try:
         with open(path, encoding="utf-8") as cached:
             content = cached.read()
-        if not content.startswith("NONE") or time.time() - os.path.getmtime(path) < MISS_TTL:
+        if content and (not content.startswith("NONE") or time.time() - os.path.getmtime(path) < MISS_TTL):
             return content
-    except OSError:
+    except (OSError, UnicodeError):
         pass
 
     try:
@@ -349,7 +365,7 @@ def lrclib(artist: str, title: str, album: str, duration: float) -> str:
     except (OSError, ValueError, urllib.error.URLError, http.client.HTTPException):
         return "NONE\n"  # Network failure: do not cache, try again next time.
 
-    content = kind + "\n" + text
+    content = kind + "\n" + limit_lyrics(text)
     # Write then rename, so a lookup killed mid-write (the island stops
     # stale lookups when the track changes) never leaves a truncated entry.
     tidy_cache(os.path.dirname(path))

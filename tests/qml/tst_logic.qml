@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../../qml"
 import "../../qml/logic.js" as Logic
 import "../../qml/i18n.js" as I18n
 
@@ -64,6 +65,26 @@ TestCase {
         compare(Logic.workspaceLabel(3, "dots"), "•")
         compare(Logic.workspaceLabel(1, ["web"]), "web")
         compare(Logic.workspaceLabel(2, ["web"]), "2")
+        // Without a number, its name: never "-1337".
+        compare(Logic.workspaceLabel(-1337, "numbers", "music"), "mus")
+        compare(Logic.workspaceLabel(-1337, ["web"], "🎵 x"), "🎵 x")
+        compare(Logic.workspaceLabel(-1337, "dots", "music"), "•")
+        compare(Logic.workspaceLabel(-1337, "kanji", undefined), "•")
+    }
+
+    function test_named_workspace() {
+        compare(Logic.isNamedWorkspace({ id: -1337, name: "music" }), true)
+        for (const other of [null, undefined, { id: 3, name: "3" }, { id: -98, name: "special:magic" }, { id: -99, name: "special" }, { id: -98 }])
+            compare(Logic.isNamedWorkspace(other), false)
+        // The one in use is in the row, after the numbers.
+        same(Logic.workspaceIdsFor([1, -1337, 7], -1337, true), [1, 2, 3, 4, 5, 7, -1337])
+        same(Logic.workspaceIdsFor([1, -1337, 7], 7, false), [1, 2, 3, 4, 5, 7])
+        const many = Logic.workspaceIdsFor([6, 7, 8, 9, 10, 11, 12, 13], -1337, true)
+        compare(many.length, 12)
+        compare(many[11], -1337)
+        const client = { workspace: { id: -1337, name: "music" }, "class": "kitty", address: "0xa", monitor: 0, at: [0, 0], size: [9, 9] }
+        compare(Logic.groupWorkspaceApps(JSON.stringify([client]))[-1337][0].name, "Kitty")
+        compare(Logic.workspaceWindows(JSON.stringify([client]), [{ id: 0, x: 0, y: 0, width: 9, height: 9, scale: 1, transform: 0 }])[-1337].length, 1)
     }
 
     function test_pick_font() {
@@ -110,6 +131,14 @@ TestCase {
             same(Logic.parseLyricsText(text), { lines: [], synced: false })
     }
 
+    function test_parse_lyrics_limits() {
+        const hostile = "SYNCED\n[" + "[".repeat(80000) + "\n" + "[00:01.00]" + "x".repeat(2000)
+        const result = Logic.parseLyricsText(hostile)
+        compare(result.lines.length, 1)
+        const many = "SYNCED\n" + "[00:01.00]x\n".repeat(5001)
+        compare(Logic.parseLyricsText(many).lines.length, 5000)
+    }
+
     function test_lyric_index() {
         const lines = [{ time: 5 }, { time: 10 }, { time: 10 }, { time: 20 }]
         compare(Logic.lyricIndexAt([], 3), -1)
@@ -154,6 +183,7 @@ TestCase {
     function test_group_workspace_apps() {
         const apps = Logic.groupWorkspaceApps(JSON.stringify([
             { workspace: { id: 1 }, "class": "kitty" },
+            { workspace: { id: 1 }, "class": "constructor" },
             { workspace: { id: 1 }, "class": "kitty" },
             { workspace: { id: 1 }, "class": "", initialClass: "firefox" },
             { workspace: { id: 2 }, title: "mpv" },
@@ -165,7 +195,8 @@ TestCase {
             null
         ]))
         same(apps, {
-            1: [{ name: "Kitty", count: 2, appId: "kitty" }, { name: "Firefox", count: 1, appId: "firefox" }],
+            1: [{ name: "Kitty", count: 2, appId: "kitty" }, { name: "Constructor", count: 1, appId: "constructor" },
+                { name: "Firefox", count: 1, appId: "firefox" }],
             2: [{ name: "Mpv", count: 1, appId: "" }]
         })
         for (const bad of ["", "{", "{}", "null"])
@@ -187,6 +218,72 @@ TestCase {
         for (const bad of ["", "{", "{}", "null", '{"a":{}}',
                 '{"a":{"levels":{"2":[{"namespace":"waybar","y":0,"h":0}]}}}'])
             compare(Logic.barCenterFromLayers(bad, "a"), null)
+        for (const bad of ["[]", "[null]", "[[],null]", "[null,{}]"])
+            compare(Logic.barCenterFromLayers(bad, "a"), null)
+    }
+
+    function test_bar_of_a_monitor() {
+        const bar = (y, more) => ({ levels: { "2": [Object.assign({ namespace: "waybar", y: y, w: 1920, h: 30 }, more)] } })
+        const read = (monitors, layers, own) => Logic.barCenterFromLayers(JSON.stringify([monitors, layers]), own)
+        // One above the other, also with the island's above the corner.
+        const stacked = [{ name: "top", y: -1080 }, { name: "low", y: 0 }]
+        const bars = { top: bar(-1080), low: bar(6) }
+        compare(read(stacked, bars, "top"), 15)
+        compare(read(stacked, bars, "low"), 21)
+        compare(read([{ name: "top", y: 0 }, { name: "low", y: 1440 }], { top: bar(0), low: bar(1446, { namespace: "ags" }) }, "low"), 21)
+        // A bar at the bottom is not the one at the top, wherever its monitor is.
+        compare(read(stacked, { top: bar(-30), low: bar(1050) }, "top"), null)
+        compare(read(stacked, { top: bar(-30), low: bar(1050) }, "low"), null)
+        // That of another monitor only counts while this one is not there.
+        compare(read(stacked, { top: bar(-1080), low: { levels: {} } }, "low"), null)
+        compare(read(stacked, { top: bar(-1076) }, "low"), 19)
+        // Where this one is cannot be told: no bar rather than one out of sight.
+        compare(read([], { top: bar(-1080) }, "top"), null)
+    }
+
+    // In "sh" a word between quotes is itself, and '\'' a quote between two.
+    function test_shell_quote() {
+        compare(Logic.shellQuote("/home/me/island-shell"), "'/home/me/island-shell'")
+        compare(Logic.shellQuote("/a b/$(id)`id`"), "'/a b/$(id)`id`'")
+        compare(Logic.shellQuote("it's"), "'it'\\''s'")
+    }
+
+    function test_lua_string() {
+        compare(Logic.luaString("qs -p '/a b/$(id)'"), "\"qs -p '/a b/$(id)'\"")
+        compare(Logic.luaString("a\"b\\c\nd"), '"a\\"b\\\\c\\nd"')
+        compare(Logic.luaString("\u001b"), '"\\u{001b}"')
+        // A backslash of the path before a "u" is not an escape.
+        compare(Logic.luaString("\\u0041"), '"\\\\u0041"')
+        compare(Logic.luaString(Logic.shellQuote("it's")), "\"'it'\\\\''s'\"")
+    }
+
+    function test_on_bus() {
+        const names = ["net.hadess.PowerProfiles", "org.freedesktop.UPower.PowerProfiles"]
+        compare(Logic.onBus('as 2 "org.freedesktop.DBus" "net.hadess.PowerProfiles"\nas 0\n', names), true)
+        compare(Logic.onBus('as 1 "org.freedesktop.DBus"\nas 1 "org.freedesktop.UPower.PowerProfiles"\n', names), true)
+        compare(Logic.onBus('   array [\n      string "net.hadess.PowerProfiles"\n   ]\n', names), true)
+        compare(Logic.onBus('as 2 "org.freedesktop.UPower" "net.hadess.PowerProfilesX"\nas 0\n', names), false)
+        // The bus was not asked: as if it were there.
+        for (const none of ["", "\n", undefined])
+            compare(Logic.onBus(none, names), true)
+    }
+
+    function test_wifi_state() {
+        compare(Logic.wifiState(true, true, false, true), "on")
+        compare(Logic.wifiState(true, true, false, false), "off")
+        compare(Logic.wifiState(true, true, true, true), "blocked")
+        compare(Logic.wifiState(true, false, false, true), "missing")
+        // Quickshell says "blocked" when there is no one to ask.
+        compare(Logic.wifiState(false, false, true, false), "unmanaged")
+    }
+
+    function test_twelve_hours() {
+        for (const format of ["h:mm AP", "h:mm ap", "h:mm Ap", "APh:mm", "h:mm a"])
+            compare(Logic.twelveHours("auto", format), true, format)
+        for (const format of ["HH:mm", "H:mm", "HH 'h' mm", "HH:mm 'Uhr a'", "", undefined])
+            compare(Logic.twelveHours("auto", format), false, format)
+        compare(Logic.twelveHours(true, "h:mm AP"), false)
+        compare(Logic.twelveHours(false, "HH:mm"), true)
     }
 
     function test_special_name() {
@@ -245,6 +342,48 @@ TestCase {
     }
 
     readonly property var limits: ({ glitch: 300, pause: 5000, gone: 1200 })
+
+    function test_fresh_start_view() {
+        const views = ["music", "clock", "workspaces"]
+        const shown = defaultView => Logic.collapsedView(views, "default", defaultView,
+            Logic.automaticView(views, defaultView, false, false))
+        compare(shown("auto"), "music")
+        compare(shown("clock"), "clock")
+        compare(shown("workspaces"), "workspaces")
+        compare(Logic.automaticView(["clock", "workspaces"], "clock", false, false), "clock")
+        compare(Logic.automaticView(["clock"], "workspaces", false, false), "clock")
+    }
+
+    function test_reload_waits_for_the_view() {
+        const early = ["clock", "workspaces"]
+        verify(Logic.awaitingView(early, "device"))
+        // Music that is already there is not shown on the way.
+        compare(Logic.automaticView(["music", "clock"], "auto", true, false), "clock")
+        compare(Logic.collapsedView(early, "device", "auto", "workspaces"), "workspaces")
+        compare(Logic.collapsedView(["clock", "device"], "device", "auto", "clock"), "device")
+        verify(!Logic.awaitingView(early, ""))
+        verify(!Logic.awaitingView(early, "default"))
+    }
+
+    function test_reload_on_automatic() {
+        const views = ["music", "clock"]
+        compare(Logic.collapsedView(views, "", "clock",
+            Logic.automaticView(views, "clock", false, false)), "music")
+    }
+
+    function test_view_picked() {
+        // Back on the clock by hand: the next song does not take it away.
+        compare(Logic.viewPicked("clock", "clock", "clock"), "default")
+        compare(Logic.viewPicked("music", "clock", "music"), "")
+        compare(Logic.viewPicked("workspaces", "clock", "clock"), "workspaces")
+        compare(Logic.viewPicked("clock", "auto", "music"), "clock")
+    }
+
+    function test_unknown_default_view() {
+        const views = ["music", "clock", "workspaces"]
+        compare(Logic.collapsedView(views, "default", "weather", "music"), "music")
+        compare(Logic.automaticView(["clock", "workspaces"], "weather", false, false), "workspaces")
+    }
 
     function test_pick_player() {
         const a = { id: "a", playing: false, paused: true }
@@ -364,6 +503,19 @@ TestCase {
         compare(Logic.countCaptures(1, undefined), 1)
     }
 
+    function test_sort_captures() {
+        const replay = events => events.reduce((count, [data, previewing]) => Logic.sortCaptures(count, data, previewing), { others: 0, own: 0 })
+        // The overview's own start and stop, the stop once it has closed.
+        same(replay([["1,1", true]]), { others: 0, own: 1 })
+        same(replay([["1,1", true], ["0,1", false]]), { others: 0, own: 0 })
+        // Somebody else's goes on through it, and ends by itself.
+        same(replay([["1,1", false], ["1,1", true], ["0,1", false]]), { others: 1, own: 0 })
+        same(replay([["1,1", false], ["1,1", true], ["0,1", false], ["0,1", false]]), { others: 0, own: 0 })
+        // A whole monitor is never the overview's.
+        same(replay([["1,0", true]]), { others: 1, own: 0 })
+        same(replay([["0,1", false], ["", true], [undefined, true]]), { others: 0, own: 0 })
+    }
+
     function test_output_name() {
         compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "Raptor Lake-P/U/H cAVS HDMI / DisplayPort 3 Output", spanish), "Pantalla 3")
         compare(Logic.outputName("alsa_output.pci-0000_00_1f.3.HiFi__HDMI3__sink", "HDMI Output", english), "Display")
@@ -379,6 +531,8 @@ TestCase {
             net("Uni", true, true, 0.5), net("Uni", false, true, 0.8), net("Aula", false, false, 0.9)])
         same(sorted.map(network => network.name), ["Uni", "Casa", "Aula", "Bar"])
         compare(sorted[0].connected, true)
+        same(Logic.sortNetworks([net("constructor", false, false, 1), net("__proto__", true, false, 0.2)])
+            .map(network => network.name), ["__proto__", "constructor"])
     }
 
     function test_month_grid() {
@@ -881,6 +1035,15 @@ TestCase {
         compare(read({ allDay: true, first: "2026-03-05" }), "5 mar")
     }
 
+    function test_event_notice() {
+        const event = { title: "Dentist", place: "Clinic, 5 High Street" }
+        same(Logic.eventNotice(event, "In 10 min", false, english), { title: "Dentist", detail: "In 10 min · Clinic" })
+        same(Logic.eventNotice({ title: "", place: "" }, "Now", false, english), { title: "Untitled", detail: "Now" })
+        // With the screen shared, only when it is.
+        same(Logic.eventNotice(event, "In 10 min", true, english), { title: "Upcoming event", detail: "In 10 min" })
+        compare(Logic.eventNotice(event, "", true, spanish).title, "Evento próximo")
+    }
+
     function test_workspace_windows() {
         const screens = [{ id: 0, x: 0, y: 0, width: 1920, height: 1080, scale: 1, transform: 0 },
             { id: 1, x: 1920, y: 0, width: 2160, height: 3840, scale: 2, transform: 1 }]
@@ -920,6 +1083,155 @@ TestCase {
         const calendar = calendarOf(events)
         compare(Object.keys(calendar.index).length, 365)
         compare(calendar.index["2026-01-01"].length, 11)
+    }
+
+    function test_is_browser_data() {
+        return [
+            { tag: "firefox", bus: "firefox.instance_1_42", entry: "", browser: true },
+            { tag: "firefox esr", bus: "firefox-esr.instance1", entry: "firefox-esr", browser: true },
+            { tag: "zen", bus: "unknown", entry: "app.zen_browser.zen", browser: true },
+            { tag: "chromium", bus: "chromium.instance123", entry: "", browser: true },
+            { tag: "chrome", bus: "x", entry: "google-chrome", browser: true },
+            { tag: "brave", bus: "brave.instance7", entry: "brave-browser", browser: true },
+            { tag: "edge", bus: "edge.instance7", entry: "", browser: true },
+            { tag: "msedge", bus: "x", entry: "msedge", browser: true },
+            { tag: "opera", bus: "opera.instance1", entry: "", browser: true },
+            { tag: "vivaldi", bus: "vivaldi-stable", entry: "", browser: true },
+            { tag: "librewolf", bus: "librewolf", entry: "", browser: true },
+            { tag: "floorp", bus: "floorp", entry: "", browser: true },
+            { tag: "waterfox", bus: "waterfox", entry: "", browser: true },
+            { tag: "thorium", bus: "thorium", entry: "", browser: true },
+            { tag: "helium", bus: "helium", entry: "", browser: true },
+            { tag: "plasma", bus: "plasma-browser-integration", entry: "", browser: true },
+            { tag: "capitals", bus: "Firefox", entry: "", browser: true },
+            { tag: "spotify", bus: "spotify", entry: "spotify", browser: false },
+            { tag: "mpv", bus: "mpv", entry: "mpv", browser: false },
+            { tag: "feishin", bus: "Feishin", entry: "org.jeffvli.feishin", browser: false },
+            { tag: "part of a word", bus: "zenith", entry: "knowledge.editor", browser: false },
+            { tag: "unknown", bus: undefined, entry: undefined, browser: false }
+        ]
+    }
+    function test_is_browser(data) {
+        compare(Logic.isBrowser(data.bus && "org.mpris.MediaPlayer2." + data.bus, data.entry), data.browser)
+    }
+
+    // CoverController, with the stand-ins in mocks/: nothing is run.
+    Component {
+        id: coverController
+        CoverController {
+            url: ""
+            fromBrowser: false
+            previousUrl: ""
+            nextUrl: ""
+        }
+    }
+    function coverScript(covers) { return covers.children[1] }
+    // The arguments of the script running, "" for none.
+    function bringing(covers) {
+        const script = coverScript(covers)
+        return script.running ? script.command.slice(3).join(" ") : ""
+    }
+    function bring(covers, path) {
+        coverScript(covers).end(path)
+        wait(0)
+    }
+    function showCover(covers, url) {
+        covers.url = url
+        wait(0)
+    }
+
+    function test_cover_addresses() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "file:///tmp/a.png")
+        compare(covers.art, "file:///tmp/a.png")
+        showCover(covers, "/tmp/a b#.png")
+        compare(covers.art, "file:///tmp/a%20b%23.png")
+        for (const url of ["data:image/png;base64,AAAA", "ftp://a/b.png", "image://icon/x", "qrc:/x.png", "a.png", ""]) {
+            showCover(covers, url)
+            compare(covers.art, "", url)
+        }
+        compare(coverScript(covers).starts, 0)
+    }
+
+    function test_cover_from_the_web() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "https://a/1")
+        compare(coverScript(covers).command.slice(0, 3).join(" "), "python3 -I /shell/scripts/cover.py")
+        compare(bringing(covers), "https://a/1")
+        compare(covers.art, "")
+        bring(covers, "/run/1")
+        compare(covers.art, "file:///run/1")
+        // The last one stays until the next one comes, or turns out not to.
+        covers.fromBrowser = true
+        showCover(covers, "https://a/2")
+        compare(bringing(covers), "--public https://a/2")
+        compare(covers.art, "file:///run/1")
+        bring(covers, "")
+        compare(covers.art, "")
+        // It is not asked for again, and a known one needs no script.
+        compare(bringing(covers), "")
+        showCover(covers, "https://a/1")
+        compare(covers.art, "file:///run/1")
+        compare(coverScript(covers).starts, 2)
+    }
+
+    function test_cover_that_takes_long() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "file:///tmp/a.png")
+        showCover(covers, "https://a/1")
+        compare(covers.art, "file:///tmp/a.png")
+        tryCompare(covers, "art", "", 3000)
+        bring(covers, "/run/1")
+        compare(covers.art, "file:///run/1")
+    }
+
+    function test_cover_queue() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "https://a/1")
+        covers.nextUrl = "https://a/2"
+        wait(0)
+        compare(bringing(covers), "https://a/1")
+        // A track skipped at once: its cover gives way, and comes later.
+        covers.previousUrl = "https://a/1"
+        covers.nextUrl = ""
+        showCover(covers, "https://a/3")
+        compare(bringing(covers), "https://a/3")
+        bring(covers, "/run/3")
+        compare(covers.art, "file:///run/3")
+        compare(bringing(covers), "https://a/1")
+        bring(covers, "/run/1")
+        compare(covers.art, "file:///run/3")
+        compare(covers.fileFor("https://a/1"), "file:///run/1")
+        // The second one was the next track's, which is no longer the next.
+        compare(bringing(covers), "")
+        covers.nextUrl = "https://a/4"
+        wait(0)
+        compare(bringing(covers), "--public https://a/4")
+        bring(covers, "/run/4")
+        showCover(covers, "https://a/4")
+        compare(covers.art, "file:///run/4")
+    }
+
+    function test_cover_back_and_forth() {
+        const covers = createTemporaryObject(coverController, this)
+        showCover(covers, "https://a/1")
+        covers.url = "https://a/2"
+        covers.url = "https://a/1"
+        wait(0)
+        compare(bringing(covers), "https://a/1")
+        bring(covers, "/run/1")
+        compare(covers.art, "file:///run/1")
+    }
+
+    function test_cover_memory() {
+        const covers = createTemporaryObject(coverController, this)
+        for (let count = 0; count < 30; count++) {
+            showCover(covers, "https://a/" + count)
+            bring(covers, "/run/" + count)
+        }
+        compare(Object.keys(covers.files).length, covers.remembered)
+        compare(covers.fileFor("https://a/9"), "")
+        compare(covers.fileFor("https://a/29"), "file:///run/29")
     }
 
     function test_scanDelay() {

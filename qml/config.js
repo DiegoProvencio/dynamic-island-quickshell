@@ -7,7 +7,8 @@
 var defaults = {
     language: "auto",
     idleClock: false,
-    use24h: true,
+    defaultView: "auto",
+    use24h: "auto",
     hoverEffects: true,
     lyrics: true,
     osd: { volume: true, brightness: true, power: true, workspace: true },
@@ -50,6 +51,7 @@ var ranges = {
 }
 
 var shapes = ["pill", "notch"]
+var defaultViews = ["auto", "clock", "workspaces"]
 var themes = ["tide", "matugen"]
 var languages = ["auto", "en", "es"]
 var labelStyles = ["numbers", "kanji", "dots"]
@@ -95,10 +97,12 @@ function sanitize(raw) {
     }
     result.eventNotices = oneOf(["reminders", "all", "never"], source.eventNotices,
         source.eventNotice === 0 ? "never" : defaults.eventNotices)
+    result.defaultView = oneOf(defaultViews, source.defaultView, defaults.defaultView)
     result.shape = oneOf(shapes, source.shape, defaults.shape)
     result.theme = oneOf(themes, source.theme, defaults.theme)
     result.language = oneOf(languages, source.language, defaults.language)
     result.firstDayOfWeek = oneOf(weekdays, source.firstDayOfWeek, defaults.firstDayOfWeek)
+    result.use24h = booleanOr(source.use24h, defaults.use24h)
     result.workspaceLabels = labelsOr(source.workspaceLabels, defaults.workspaceLabels)
     const osd = isObject(source.osd) ? source.osd : {}
     result.osd = {}
@@ -126,6 +130,11 @@ function layer(base, user) {
 // "~/x" and "$HOME/x" as a full path; "" stays empty.
 function expandPath(path, home) {
     return String(path || "").replace(/^(~|\$HOME)(?=\/|$)/, home)
+}
+
+// Where another program keeps `path`: under $XDG_CONFIG_HOME, or ~/.config.
+function configPath(configHome, home, path) {
+    return (configHome || home + "/.config") + "/" + path
 }
 
 // The values of the file with the runtime overrides on top.

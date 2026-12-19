@@ -3,8 +3,15 @@
 set -u -o pipefail
 umask 077
 
-state_dir="${XDG_RUNTIME_DIR:-/tmp}/earbud-island-${UID}"
+if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
+    state_dir="$XDG_RUNTIME_DIR/earbud-island-${UID}"
+else
+    cache_home=${XDG_CACHE_HOME:-$HOME/.cache}
+    state_dir="$cache_home/island-shell/run"
+fi
 mkdir -p -- "$state_dir" 2>/dev/null || { printf 'SCAN_ERROR\n'; exit 0; }
+[[ ! -L $state_dir && -O $state_dir ]] || { printf 'SCAN_ERROR\n'; exit 0; }
+chmod 700 -- "$state_dir" 2>/dev/null || { printf 'SCAN_ERROR\n'; exit 0; }
 current="$state_dir/connected"
 next=$(mktemp "$state_dir/connected.XXXXXX" 2>/dev/null) || { printf 'SCAN_ERROR\n'; exit 0; }
 trap 'rm -f -- "$next"' EXIT

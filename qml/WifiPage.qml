@@ -11,11 +11,14 @@ ControlPage {
     id: page
 
     title: "Wi-Fi"
-    switchable: !shell.system.wifiBlocked
+    readonly property string found: shell.system.wifiState
+    switchable: shell.system.wifiSwitchable
     checked: shell.system.wifiEnabled
     onToggled: shell.system.setWifiEnabled(!checked)
-    emptyText: shell.system.wifiBlocked ? page.shell.tr("Wi-Fi is blocked")
-        : !shell.system.wifiEnabled ? page.shell.tr("Wi-Fi is off")
+    emptyText: found === "unmanaged" ? page.shell.tr("Wi-Fi needs NetworkManager")
+        : found === "missing" ? (shell.system.wired ? page.shell.tr("Connected by cable, with no Wi-Fi adapter") : page.shell.tr("No Wi-Fi adapter found"))
+        : found === "blocked" ? page.shell.tr("Wi-Fi is blocked")
+        : found === "off" ? page.shell.tr("Wi-Fi is off")
         : shell.system.wifiNetworks.length === 0 ? page.shell.tr("Looking for networks…") : ""
     emptyIcon: "wifi"
 

@@ -20,7 +20,7 @@ TestCase {
             osdTimeoutMs: "2000", glassOpacity: NaN, barScale: Infinity, osd: false
         })
         compare(values.idleClock, false)
-        compare(values.use24h, true)
+        compare(values.use24h, "auto")
         compare(values.blur, true)
         compare(values.osdTimeoutMs, 1400)
         compare(values.glassOpacity, 0.85)
@@ -53,6 +53,26 @@ TestCase {
         compare(ConfigLogic.sanitize({ eventNotices: "all" }).eventNotices, "all")
         compare(ConfigLogic.sanitize({ eventNotices: "bad" }).eventNotices, "reminders")
         compare(ConfigLogic.sanitize({ eventNotice: 0 }).eventNotices, "never")
+    }
+
+    function test_use_24h() {
+        for (const value of ["auto", true, false])
+            compare(ConfigLogic.sanitize({ use24h: value }).use24h, value)
+        for (const value of [undefined, "true", "24", 1])
+            compare(ConfigLogic.sanitize({ use24h: value }).use24h, "auto")
+        compare(ConfigLogic.merge(ConfigLogic.sanitize({ use24h: false }), {}).use24h, false)
+    }
+
+    function test_config_path() {
+        compare(ConfigLogic.configPath("/x/conf", "/home/x", "waybar/colors.css"), "/x/conf/waybar/colors.css")
+        for (const unset of [undefined, null, ""])
+            compare(ConfigLogic.configPath(unset, "/home/x", "waybar/colors.css"), "/home/x/.config/waybar/colors.css")
+    }
+
+    function test_default_view() {
+        compare(ConfigLogic.sanitize({}).defaultView, "auto")
+        compare(ConfigLogic.sanitize({ defaultView: "clock" }).defaultView, "clock")
+        compare(ConfigLogic.sanitize({ defaultView: "music" }).defaultView, "auto")
     }
 
     function test_night_temperature_is_an_integer() {

@@ -1,41 +1,30 @@
-# Conectar Google Calendar
+# Google Calendar
 
 [English](google-calendar.md)
 
-Se hace una sola vez, en unos cinco minutos. La isla solo **lee** tu calendario: no puede cambiar ni borrar nada.
+Es opcional y de solo lectura: la isla pide tus eventos y los nombres de tus calendarios, y no puede cambiarlos. Sin él, el calendario es el mes sin más.
 
-Avisa de un evento, con una tarjeta arriba a la derecha, a la hora de sus notificaciones en Google Calendar; si no tiene ninguna, o solo correos, no avisa. Se cambia con `eventNotices` en la [configuración](configuration.md). La isla sincroniza cada pocas horas y al abrir el calendario, así que un evento recién creado puede que aún no lo conozca.
+Un evento se avisa, en una tarjeta arriba a la derecha, a la hora de sus notificaciones en Google Calendar; si no tiene ninguna, o solo correos, no. Se cambia con `eventNotices` en la [configuración](configuration.md). La isla sincroniza cada pocas horas y al abrir el calendario, así que un evento recién creado puede que aún no lo conozca.
 
 En la página de la cuenta, pulsa un calendario para destacar sus días y eventos. Un clic derecho en cualquier día del mes le da el color de uno de tus calendarios; cada clic pasa al siguiente y, tras el último, se queda sin ninguno. Las dos cosas se guardan en `~/.local/state/island-shell/marks.json`.
 
-**Por qué hay pasos previos:** Google exige que cada programa tenga un permiso propio, una especie de carné. Como la isla no es de ninguna empresa, el carné lo creas tú, gratis y a tu nombre.
+Google no tiene una clave que se pueda compartir para esto, así que creas la tuya, una sola vez, en unos cinco minutos:
 
-## 1. Crea el carné
+1. Instala `secret-tool` (paquete `libsecret`; `libsecret-tools` en Debian y Ubuntu) y ten un llavero en marcha: GNOME Keyring u otro con Secret Service.
+2. Abre la [página del modo personal](https://console.cloud.google.com/auth/overview/personal) de Google con la cuenta cuyo calendario quieres ver. Deja el proyecto que propone (`personal-mode-app`), elige **Desktop app**, acepta las condiciones y pulsa **Continue**; después, **Download JSON**. No pases ese archivo a nadie. Solo tú puedes iniciar sesión con él y no necesita verificación. (Un proyecto externo en pruebas también sirve, pero Google cierra su sesión cada siete días.)
+3. Activa la [API de Google Calendar](https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com) en ese mismo proyecto.
+4. Desde la carpeta de la isla, entrega el archivo que descargaste:
 
-1. Abre <https://console.cloud.google.com/auth/overview/personal> con la cuenta de Google que tiene tu calendario.
-2. Deja el proyecto que te propone (`personal-mode-app`).
-3. En el tipo de aplicación elige **Desktop app** (aplicación de escritorio).
-4. Marca la casilla de las condiciones y pulsa **Continue** (Continuar).
-5. En la ventana que sale, pulsa **Download JSON**. Se descarga un archivo: ese es el carné. No se lo pases a nadie.
+   ```sh
+   scripts/gcal.py setup ~/Descargas/client_secret_….json
+   ```
 
-## 2. Activa el calendario
+   Se guarda en tu llavero; puedes borrar el archivo.
+5. Abre el calendario de la isla y pulsa **Iniciar sesión**. Se abre el navegador para que Google te pida permiso.
 
-Abre <https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com>, comprueba arriba que está el mismo proyecto y actívalo.
+| Qué | Dónde |
+|---|---|
+| El cliente y la sesión | Tu llavero |
+| Una copia de los eventos, para verlos sin conexión | `~/.cache/island-shell/calendar/events.json`, que solo puedes leer tú |
 
-## 3. Dale el carné a la isla
-
-En una terminal, desde la carpeta de la isla, con el nombre del archivo que descargaste:
-
-```sh
-scripts/gcal.py setup ~/Descargas/client_secret_….json
-```
-
-Queda guardado en el llavero de tu sistema (hace falta `secret-tool`, del paquete `libsecret`). Ya puedes borrar el archivo.
-
-## 4. Inicia sesión
-
-Abre el calendario de la isla y pulsa **Iniciar sesión**. Se abre el navegador: elige la misma cuenta y acepta. Al volver, tus eventos estarán en la isla.
-
-## Para dejarlo
-
-En el calendario, el icono de calendario de arriba a la derecha → **Desconectar**. Se borran la sesión y la copia de los eventos, que vive en `~/.cache/island-shell/calendar/events.json` y solo puedes leer tú.
+Consulta a Google al abrir el calendario, si lo que tiene es de hace más de cinco minutos, y si no, cada seis horas. **Desconectar**, en la página de la cuenta, revoca el permiso y borra la sesión y la copia. `scripts/gcal.py disconnect --forget` borra también el cliente.

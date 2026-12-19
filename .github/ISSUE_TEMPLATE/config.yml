@@ -1,0 +1,4 @@
+contact_links:
+  - name: A security fault
+    url: https://github.com/DiegoProvencio/dynamic-island-quickshell/security/advisories/new
+    about: Tell it in private, never in a public issue

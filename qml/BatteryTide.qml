@@ -23,13 +23,22 @@ Item {
     readonly property real cap: 5
 
     // Something has changed: the water is stirred, and settles.
-    function stir() { stirring.restart() }
+    function stir() {
+        stirring.restart()
+        watched.restart()
+    }
     onFlowingChanged: stir()
     onPaceChanged: stir()
 
     property real risen: 0
     property real stirred: 0
-    property real speed: pace
+    // Without charge coming in, it lies still after a while: a page left open
+    // draws nothing.
+    property real speed: flowing || watched.running ? pace : 0
+    Timer {
+        id: watched
+        interval: Tokens.time.parked
+    }
     Behavior on speed { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
     SequentialAnimation {
         running: true
@@ -96,11 +105,10 @@ Item {
         running: tide.visible && tide.rough
         onTriggered: tide.run(frameTime)
     }
-    Timer {
-        interval: 28
-        repeat: true
-        running: tide.visible && !tide.rough && tide.speed > 0.01
-        onTriggered: tide.run(interval / 1000)
+    SlowClock {
+        shell: tide.shell
+        wanted: tide.visible && !tide.rough && tide.speed > 0.01
+        onTicked: seconds => tide.run(seconds)
     }
 
     // The mark of the limit, as that of the high tide: above and below, clear

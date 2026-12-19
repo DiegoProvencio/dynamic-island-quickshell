@@ -166,6 +166,9 @@ def remember(path, state):
     kept = {key: state[key] for key in ("case", "strength") if key in state}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
+        for private_dir in (path.parent.parent, path.parent):
+            if private_dir.stat().st_uid == os.getuid():
+                private_dir.chmod(0o700)
         partial = path.with_suffix(".tmp")
         partial.write_text(json.dumps(kept))
         partial.replace(path)

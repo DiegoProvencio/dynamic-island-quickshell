@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
+# The average colour of a cover. Usage: album-color.sh [--public] URL
+# --public is for an address that a browser announced; see cover.py.
 set -u -o pipefail
 
+from_public=()
+[[ "${1:-}" == --public ]] && { from_public=(--public); shift; }
 art_url="${1:-}"
-colors_css="${ISLAND_COLORS_CSS:-${HOME:-}/.config/waybar/colors.css}"
+colors_css="${ISLAND_COLORS_CSS:-${XDG_CONFIG_HOME:-${HOME:-}/.config}/waybar/colors.css}"
 fallback=$(sed -nE 's/^[[:space:]]*@define-color primary (#[[:xdigit:]]{6});.*/\1/p' "$colors_css" 2>/dev/null | head -n 1)
 [[ "$fallback" =~ ^#[0-9a-fA-F]{6}$ ]] || fallback="#756b88"
 # Exit status when the theme colour is printed instead of the cover's: 0 by
@@ -73,39 +77,12 @@ PY
         rgb=$(sample_file "$art_url") || rgb=""
         ;;
     https://*|http://*)
-        if command -v curl >/dev/null 2>&1; then
-            safe_url=$(python3 -I - "$art_url" <<'PY'
-import sys
-from urllib.parse import urlsplit
-
-url = urlsplit(sys.argv[1])
-if url.scheme not in ("http", "https") or not url.hostname or url.username or url.password:
-    raise SystemExit(1)
-print(sys.argv[1])
-PY
-            ) || { printf '%s\n' "$fallback"; exit "$fallback_status"; }
-            # Downloads go to a private temp file in the (RAM-backed) runtime
-            # dir. Leftovers from a run killed with SIGKILL are swept here.
-            cover_dir="${XDG_RUNTIME_DIR:-/tmp}"
-            find "$cover_dir" -maxdepth 1 -name 'cover-remote.*' -user "$(id -u)" -mmin +2 -delete 2>/dev/null
-            cover_file=$(mktemp "$cover_dir/cover-remote.XXXXXX") || cover_file=""
-            rgb=""
-            if [[ -n "$cover_file" ]]; then
-                trap 'rm -f -- "$cover_file"' EXIT
-                # curl runs in the background so `wait` can be interrupted: a
-                # foreground child would delay the TERM trap until curl ends.
-                curl -q -fsSL --max-time 8 --max-filesize 12582912 \
-                    --proto '=http,https' --proto-redir '=http,https' -o "$cover_file" -- "$safe_url" &
-                curl_pid=$!
-                trap 'kill "$curl_pid" 2>/dev/null; rm -f -- "$cover_file"; exit 143' TERM INT HUP
-                if wait "$curl_pid"; then
-                    rgb=$(sample_file "$cover_file") || rgb=""
-                fi
-                trap - TERM INT HUP
-            fi
-        else
-            rgb=""
-        fi
+        # The island asks for the same cover at the same time to show it:
+        # cover.py brings it once for both, and leaves nothing half done if
+        # this is killed meanwhile.
+        art_path=$(python3 -I "$script_dir/cover.py" ${from_public[@]+"${from_public[@]}"} "$art_url") \
+            || { printf '%s\n' "$fallback"; exit "$fallback_status"; }
+        rgb=$(sample_file "$art_path") || rgb=""
         ;;
     *) rgb="" ;;
 esac

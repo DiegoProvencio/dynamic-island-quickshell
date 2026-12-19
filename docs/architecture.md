@@ -7,12 +7,13 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | Where | What |
 |---|---|
 | `qml/EarbudIsland.qml` | What shows, the card and its motion, gestures, commands, the window |
-| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, notices, earbuds, Google Calendar and what the user highlights in it (`MarksController`) |
+| `qml/*Controller.qml` | State without pixels: theme, workspaces, media, system, OSD, timer, notices, earbuds, covers, Google Calendar and what the user highlights in it (`MarksController`) |
 | `qml/Compact*View.qml` | The pill's views, on top of `ModeView` |
 | `PlayerView`, `LyricsView`, `DeviceDetailsView`, `ControlCenter`, `CalendarView`, `WorkspaceOverview` | The panels, inside `PanelView`: they exist only while they are seen |
 | `WifiPage`, `BluetoothPage`, `AudioPage`, `PowerPage`, `PrivacyPage` | Pages of the control centre, on top of `ControlPage` |
 | `PageSlide` | How those pages, and the ones of the agenda, come in and leave |
-| `BatteryTide`, `PowerModes` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes |
+| `BatteryTide`, `PowerModes`, `ModeBurst` | In the power page: the battery with its charge as water (`tide.frag`), and the power modes, whose icons (`ModeIcon`) move by gestures. A mode that has just been chosen crosses its pill once (`ModeBurst`) with leaves, rings or sparks; as the page opens nothing moves |
+| `ModeDisc`, `ModeScene` | What fills the round button of the power mode: a plain colour and, only when a click there changes the mode, its scene for a moment: wind, calm water or fire (`wind.frag`, `calm.frag`, `fire.frag`), which leaves in a thin mist (`mist.frag`) |
 | `AgendaPane`, `AgendaList`, `AgendaAccount`, `EventDetail` | Google Calendar agenda, account and event detail, in the calendar panel |
 | `WorkspaceScreen`, `WorkspacePreview` | A workspace in small, in the overview: the wallpaper (`scripts/wallpaper.sh` finds it) and on it its windows, one capture each as it opens. Following them live kept the island drawing. `TravellingTile` carries the very same item while the tiles fly. A click on a window goes to it |
 | `TimerWindow`, `TimerPill`, `TimerRow` | The countdown, in a capsule beside the island and in the control centre; both empty with `TimerDrain` |
@@ -20,10 +21,10 @@ One window, one card, many views. Two things live apart from it, each in a windo
 | `NotchSurface`, `BubbleSurface` | What the notch, and what floats apart from the island, are made of |
 | `Traveller`, `Travelling*`, `SpringMorph`, `Rise` | Motion: what two views share, the card, the rows of a panel |
 | `RollingText`, `SwapText`, `FadingText`, `FillDisc` | Small changes: figures that roll, a text that gives way to another, a button that fills with its colour |
-| `DisconnectEffect`, `Glint`, `GlassRim` | Light, with the shaders in `assets/shaders` |
+| `DisconnectEffect`, `Glint`, `GlassRim`, `SpecialLight` | Light, with the shaders in `assets/shaders` |
 | `qml/tokens.js` | Sizes, radii, times and springs. Add a value there before using a new one |
 | `qml/logic.js`, `qml/config.js`, `qml/i18n.js` | Pure functions, options and languages: no state, all tested |
-| `scripts/` | What QML cannot do: Bluetooth, the earbuds' protocol, lyrics, cover colours |
+| `scripts/` | What QML cannot do: Bluetooth, the earbuds' protocol, lyrics, covers and their colours |
 | `assets/sounds` | The sound of a finished timer and the script that makes it (`make sounds`) |
 | `tests/` | No hardware, no network, no sound |
 
@@ -51,8 +52,10 @@ The first that applies wins:
 - What must survive a reload goes in `PersistentProperties` as plain values or JSON text: an array belongs to the engine that goes.
 - The JavaScript engine is Qt's, not a browser's: `flatMap`, for one, is missing.
 - Inside `onSomethingChanged`, bindings that depend on `something` may still hold the old value.
-- Nothing animates for ever. At rest the island draws zero frames; keep it so.
+- Nothing animates for ever. At rest the island draws zero frames; keep it so. What moves slowly in the control centre follows one clock, with `SlowClock`: two timers would draw everything twice.
+- A highlight never goes inside the edge of the pill: a line there eats the margins of what it holds. Light it from outside, as `SpecialLight`.
 - Text that comes from outside is always `Text.PlainText`.
+- An address that comes from outside never goes to an `Image`: a web page chooses its cover. `scripts/cover.py` brings it, with limits on where from, how long, how much and what, and `CoverController` gives the views its copy (`shell.albumArt`). `albumArtUrl` only tells one cover from another.
 - The window is 640 × 440 on purpose: every frame repaints all of it.
 
 ## Shaders

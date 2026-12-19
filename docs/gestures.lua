@@ -1,4 +1,4 @@
--- Touchpad gestures for the island (Hyprland with its Lua configuration).
+-- Touchpad gestures for the island (hyprland.lua, Hyprland 0.55 or later).
 -- Copy this file next to your hyprland.lua and add: require("gestures")
 --
 --   three fingers sideways           another view of the pill

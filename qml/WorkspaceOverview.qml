@@ -175,7 +175,7 @@ Item {
                     Behavior on border.color { ColorAnimation { duration: Tokens.time.quick } }
                 }
                 Text {
-                    x: overview.look.x - width / 2
+                    x: Math.max(10, overview.look.x - width / 2)
                     y: overview.look.y - height / 2
                     textFormat: Text.PlainText
                     text: overview.shell.workspaceLabel(tile.workspace)

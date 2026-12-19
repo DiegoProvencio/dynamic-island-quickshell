@@ -17,7 +17,9 @@ jobs:
     steps:
       - name: Install what the tests need
         run: pacman -Syu --noconfirm --needed git make python quickshell qt6-declarative qt6-5compat
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Test

@@ -15,7 +15,7 @@ ControlPage {
     switchable: shell.system.adapter !== null
     checked: shell.system.bluetoothEnabled
     onToggled: shell.system.setBluetoothEnabled(!checked)
-    emptyText: shell.system.adapter === null ? page.shell.tr("This computer has no Bluetooth")
+    emptyText: shell.system.adapter === null ? page.shell.tr("No Bluetooth adapter found")
         : !shell.system.bluetoothEnabled ? page.shell.tr("Bluetooth is off")
         : shell.system.bluetoothDevices.length === 0 ? page.shell.tr("No paired devices") : ""
     emptyIcon: "bluetooth"

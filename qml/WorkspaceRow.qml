@@ -16,9 +16,10 @@ Item {
     readonly property real unit: shell.wb
     readonly property var ids: shell.workspaceIds
     // A special workspace (Super+A) gets no slot of its own: the highlight
-    // stays on the workspace underneath, turns tertiary (pink) with a
-    // breathing halo, and the other labels dim, so it reads as "something is
-    // open on top of this workspace". Clicking it closes the special one.
+    // stays on the workspace underneath, turns tertiary (pink) and the other
+    // labels dim, so it reads as "something is open on top of this workspace";
+    // the island is lit in that colour (SpecialLight). Clicking it closes the
+    // special one.
     readonly property bool special: shell.specialOpen
     readonly property int slotCount: ids.length
     readonly property int currentIndex: ids.indexOf(shell.workspaceId)
@@ -75,30 +76,6 @@ Item {
         antialiasing: true
         color: row.special ? row.shell.specialAccent : row.shell.waybarActive
         Behavior on color { ColorAnimation { duration: 250 } }
-    }
-
-    // Halo around the highlight while a special workspace is open.
-    Rectangle {
-        id: specialHalo
-        x: highlight.x - 3 * row.unit
-        y: -3 * row.unit
-        width: highlight.width + 6 * row.unit
-        height: row.height + 6 * row.unit
-        radius: 12 * row.unit
-        antialiasing: true
-        color: "transparent"
-        border.width: 1.5
-        border.color: row.shell.specialAccent
-        visible: highlight.visible && (row.special || opacity > 0)
-        opacity: row.special ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        // Breathes once when the special workspace opens, then rests: it can stay
-        // open for hours, and breathing redraws the island at the screen's rate.
-        SequentialAnimation on border.color {
-            running: row.special && specialHalo.visible
-            ColorAnimation { to: Qt.rgba(row.shell.specialAccent.r, row.shell.specialAccent.g, row.shell.specialAccent.b, 0.35); duration: 900; easing.type: Easing.InOutSine }
-            ColorAnimation { to: row.shell.specialAccent; duration: 900; easing.type: Easing.InOutSine }
-        }
     }
 
     // The model is a count, not the ids array: the array is rebuilt on every
