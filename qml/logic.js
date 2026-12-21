@@ -6,6 +6,12 @@
 // `index` brought into 0 … count - 1, going round both ways.
 function wrap(index, count) { return ((index % count) + count) % count }
 
+// Spotify track ids used by spotifast's on-disk lyrics cache.
+function spotifyTrackId(url) {
+    const match = String(url || "").trim().match(/^(?:spotify:track:|https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/)([A-Za-z0-9]{22})(?:[?#].*)?$/)
+    return match ? match[1] : ""
+}
+
 // How many steps `index` is from the front of a dial of `count` at `turn`, the
 // short way round.
 function dialOffset(index, turn, count) {

@@ -593,6 +593,22 @@ Scope {
     property var lyricLines: []
     property bool lyricsSynced: false
     property int lyricIndex: -1
+    // The user's choice, a short swipe up on the compact music pill: the lyric
+    // line, or the cover, title and artist as without lyrics. It lasts across
+    // tracks, reloads (here) and restarts (lyric-line.json).
+    property alias lyricLineEnabled: lyricLineMemory.enabled
+    property bool lyricLineFolderReady: false
+    property bool lyricLineUnsaved: false
+    function saveLyricLine() {
+        lyricLineUnsaved = !lyricLineFolderReady
+        if (lyricLineFolderReady)
+            lyricLineFile.setText(JSON.stringify({ enabled: lyricLineEnabled }) + "\n")
+    }
+    PersistentProperties {
+        id: lyricLineMemory
+        reloadableId: "islandLyricLine"
+        property bool enabled: true
+    }
     property string lyricsKey: ""
     // xesam:url of the track (spotify:track:… for Spotify clients), so the
     // lyrics come from Spotify itself when spotifast has them cached.
@@ -602,7 +618,7 @@ Scope {
     // Compact music pill, fitted to what it shows: the lyric line alone, or
     // the cover plus the title when there is no line to show. Paused, the line
     // makes room for the cover, which carries the pause sign.
-    readonly property bool showingLyricLine: showLyrics && currentLyric !== ""
+    readonly property bool showingLyricLine: showLyrics && lyricLineEnabled && currentLyric !== ""
     readonly property string musicPillText: showingLyricLine ? currentLyric : (trackTitle || tr("Now playing"))
     readonly property bool musicPillCover: !showingLyricLine || !displayPlaying
     readonly property real musicCoverSize: Math.round(Tokens.pill.cover * qtScale) / qtScale
@@ -1440,6 +1456,11 @@ Scope {
             notices.dismiss(notices.shown[0].id)
             return
         }
+        if (shown && !expanded && mode === "music" && showLyrics) {
+            lyricLineEnabled = !lyricLineEnabled
+            saveLyricLine()
+            return
+        }
         pinnedOpen = false
         manualRequested = false
         connectionNotice = false
@@ -1973,6 +1994,50 @@ Scope {
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/spotifast/session.json"
         printErrors: false
         onLoaded: root.readSpotifastSession(text())
+    }
+
+    // spotifast only caches a track's lyrics while its lyrics view is open,
+    // often long after the lookup gave up on them: while a Spotify track has
+    // no synced lyrics, its cache file is watched and a change looks again.
+    FileView {
+        id: spotifastLyrics
+        path: root.config.lyrics !== false && !root.lyricsPending && !root.lyricsSynced
+            ? (Logic.spotifyTrackId(root.trackUrl) !== ""
+                ? (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache")
+                    + "/spotifast/lyrics/spotify-v2-" + Logic.spotifyTrackId(root.trackUrl) + ".json"
+                : "") : ""
+        watchChanges: true
+        preload: false
+        printErrors: false
+        onFileChanged: {
+            root.lyricsKey = ""
+            root.requestLyrics()
+        }
+    }
+
+    readonly property string lyricLineFolder: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/island-shell"
+    FileView {
+        id: lyricLineFile
+        path: root.lyricLineFolder + "/lyric-line.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const saved = JSON.parse(text())
+                if (typeof saved.enabled === "boolean")
+                    lyricLineMemory.enabled = saved.enabled
+            } catch (error) {
+                lyricLineMemory.enabled = true
+            }
+        }
+    }
+    Process {
+        running: true
+        command: ["sh", "-c", "umask 077; mkdir -p -- \"$1\" && chmod 700 -- \"$1\"", "sh", root.lyricLineFolder]
+        onExited: exitCode => {
+            root.lyricLineFolderReady = exitCode === 0
+            if (root.lyricLineUnsaved)
+                root.saveLyricLine()
+        }
     }
 
     Timer {

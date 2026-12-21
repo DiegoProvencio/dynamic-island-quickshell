@@ -17,7 +17,7 @@ If you run it from the clone instead of installing it, use `qs -p /path/to/islan
 | `lyrics` | … the whole lyrics |
 | `expand` | Bring the island out; if it is out, open its panel |
 | `expandFully` | Straight to the panel |
-| `collapse` | Fold it |
+| `collapse` | Fold it; on the compact music pill with synced lyrics, toggle the lyric line |
 | `show`, `hide` | Bring out the pill for a moment, or send it away |
 
 | Music and volume | |

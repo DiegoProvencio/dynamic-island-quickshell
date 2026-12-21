@@ -42,7 +42,7 @@ MAX_LYRICS_LINE = 1000
 SPOTIFY_TRACK = re.compile(
     r"^(?:spotify:track:|https?://open\.spotify\.com/(?:intl-[a-z-]+/)?track/)"
     r"([A-Za-z0-9]{22})(?:[?#].*)?$")
-# spotifast fetches a track's lyrics as it starts playing; give it this long.
+# spotifast fetches lyrics while its lyrics view is open; give it this long.
 SPOTIFAST_WAIT = 4.0
 # spotifast drops Spotify's blank lines, so long instrumental breaks would
 # keep the last sung line on screen. Clear a line after this many seconds
