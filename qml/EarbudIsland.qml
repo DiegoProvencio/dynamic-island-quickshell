@@ -593,9 +593,10 @@ Scope {
     property var lyricLines: []
     property bool lyricsSynced: false
     property int lyricIndex: -1
-    // The user's choice, a short swipe up on the compact music pill: the lyric
-    // line, or the cover, title and artist as without lyrics. It lasts across
-    // tracks, reloads (here) and restarts (lyric-line.json).
+    // The user's choice, a swipe up on the compact music pill in the notch
+    // (where nothing else hides it): the lyric line, or the cover, title and
+    // artist as without lyrics. It lasts across tracks, reloads (here) and
+    // restarts (lyric-line.json); the pill shape always shows the line.
     property alias lyricLineEnabled: lyricLineMemory.enabled
     property bool lyricLineFolderReady: false
     property bool lyricLineUnsaved: false
@@ -618,7 +619,7 @@ Scope {
     // Compact music pill, fitted to what it shows: the lyric line alone, or
     // the cover plus the title when there is no line to show. Paused, the line
     // makes room for the cover, which carries the pause sign.
-    readonly property bool showingLyricLine: showLyrics && lyricLineEnabled && currentLyric !== ""
+    readonly property bool showingLyricLine: showLyrics && (!notch || lyricLineEnabled) && currentLyric !== ""
     readonly property string musicPillText: showingLyricLine ? currentLyric : (trackTitle || tr("Now playing"))
     readonly property bool musicPillCover: !showingLyricLine || !displayPlaying
     readonly property real musicCoverSize: Math.round(Tokens.pill.cover * qtScale) / qtScale
@@ -1458,13 +1459,8 @@ Scope {
             notices.dismiss(notices.shown[0].id)
             return
         }
-        // Not in a gap between lines with the line on: nothing would change on
-        // screen, and the next line would silently stay away.
-        if (shown && !expanded && mode === "music" && showLyrics && (currentLyric !== "" || !lyricLineEnabled)) {
-            lyricLineEnabled = !lyricLineEnabled
-            saveLyricLine()
+        if (toggleLyricLine())
             return
-        }
         pinnedOpen = false
         manualRequested = false
         connectionNotice = false
@@ -1472,7 +1468,23 @@ Scope {
         releaseIsland()
     }
 
+    function canToggleLyricLine() {
+        // Avoid toggling between lines, where the choice would be invisible.
+        return notch && shown && !expanded && mode === "music" && showLyrics && (currentLyric !== "" || !lyricLineEnabled)
+    }
+
+    function toggleLyricLine() {
+        if (!canToggleLyricLine())
+            return false
+        lyricLineEnabled = !lyricLineEnabled
+        saveLyricLine()
+        return true
+    }
+
     function hideIsland() {
+        // A long swipe up: in the notch it hides nothing, so it toggles too.
+        if (notices.shown.length === 0 && toggleLyricLine())
+            return
         pinnedOpen = false
         expanded = false
         manualRequested = false
