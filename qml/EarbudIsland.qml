@@ -1387,7 +1387,9 @@ Scope {
         lyricsPending = true
         clearLyrics()
         if (lyricsProcess.running) {
-            // Stop the stale lookup; its onExited asks again for this track.
+            // Stop the stale lookup; its onExited asks again for this track,
+            // even when it was this same track (a lookup made to look again).
+            lyricsRequestKey = ""
             lyricsProcess.running = false
             return
         }
@@ -1456,7 +1458,9 @@ Scope {
             notices.dismiss(notices.shown[0].id)
             return
         }
-        if (shown && !expanded && mode === "music" && showLyrics) {
+        // Not in a gap between lines with the line on: nothing would change on
+        // screen, and the next line would silently stay away.
+        if (shown && !expanded && mode === "music" && showLyrics && (currentLyric !== "" || !lyricLineEnabled)) {
             lyricLineEnabled = !lyricLineEnabled
             saveLyricLine()
             return
@@ -1999,9 +2003,10 @@ Scope {
     // spotifast only caches a track's lyrics while its lyrics view is open,
     // often long after the lookup gave up on them: while a Spotify track has
     // no synced lyrics, its cache file is watched and a change looks again.
+    // Also during a lookup, which may have stopped waiting for the file.
     FileView {
         id: spotifastLyrics
-        path: root.config.lyrics !== false && !root.lyricsPending && !root.lyricsSynced
+        path: root.config.lyrics !== false && !root.lyricsSynced
             ? (Logic.spotifyTrackId(root.trackUrl) !== ""
                 ? (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache")
                     + "/spotifast/lyrics/spotify-v2-" + Logic.spotifyTrackId(root.trackUrl) + ".json"
@@ -2010,6 +2015,11 @@ Scope {
         preload: false
         printErrors: false
         onFileChanged: {
+            // A running lookup is let finish, then made to look again.
+            if (lyricsProcess.running) {
+                root.lyricsRequestKey = ""
+                return
+            }
             root.lyricsKey = ""
             root.requestLyrics()
         }
