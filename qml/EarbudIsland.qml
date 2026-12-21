@@ -1482,8 +1482,9 @@ Scope {
     }
 
     function hideIsland() {
-        // A long swipe up: in the notch it hides nothing, so it toggles too.
-        if (notices.shown.length === 0 && toggleLyricLine())
+        // A long swipe up: in bar mode, out of a full-screen app, it would
+        // only fold back to this same pill, so in the notch it toggles too.
+        if (barMode && !fullscreenApp && notices.shown.length === 0 && toggleLyricLine())
             return
         pinnedOpen = false
         expanded = false
