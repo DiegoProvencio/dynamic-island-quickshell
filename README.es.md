@@ -1,6 +1,6 @@
 # Isla dinámica para Hyprland
 
-https://github.com/user-attachments/assets/243aa975-4a54-45d3-9d7e-df39328b95f8
+https://github.com/user-attachments/assets/83ed90ea-a419-4014-9e2e-4389db97b5a2
 
 Tu música, tus auriculares y tus ajustes rápidos en una píldora en lo alto de la pantalla, que crece cuando la necesitas, con sus avisos en tarjetas arriba a la derecha. Hecha con [Quickshell](https://quickshell.org).
 
