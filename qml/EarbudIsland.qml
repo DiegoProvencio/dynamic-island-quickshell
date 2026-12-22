@@ -313,6 +313,9 @@ Scope {
     property real detach: 1
     readonly property real detachTarget: !notch || expanded && mode === panel ? 1 : 0
     readonly property real attached: 1 - Math.max(0, Math.min(1, detach))
+    // The wallpaper theme's own layers cover the body but not the curves that
+    // join it to the edge: they are gone before those show.
+    readonly property real panelTint: Math.max(0, Math.min(1, (detach - 0.65) / 0.35))
     readonly property color notchColor: tideTheme ? "black" : themeSurfaceLow
     // Of the curves that join it to the edge, for a card of this radius.
     function earFor(radius) { return notch ? radius * 0.7 : 0 }
@@ -593,6 +596,23 @@ Scope {
     property var lyricLines: []
     property bool lyricsSynced: false
     property int lyricIndex: -1
+    // The user's choice, a swipe up on the compact music pill in the notch
+    // (where nothing else hides it): the lyric line, or the cover, title and
+    // artist as without lyrics. It lasts across tracks, reloads (here) and
+    // restarts (lyric-line.json); the pill shape always shows the line.
+    property alias lyricLineEnabled: lyricLineMemory.enabled
+    property bool lyricLineFolderReady: false
+    property bool lyricLineUnsaved: false
+    function saveLyricLine() {
+        lyricLineUnsaved = !lyricLineFolderReady
+        if (lyricLineFolderReady)
+            lyricLineFile.setText(JSON.stringify({ enabled: lyricLineEnabled }) + "\n")
+    }
+    PersistentProperties {
+        id: lyricLineMemory
+        reloadableId: "islandLyricLine"
+        property bool enabled: true
+    }
     property string lyricsKey: ""
     // xesam:url of the track (spotify:track:… for Spotify clients), so the
     // lyrics come from Spotify itself when spotifast has them cached.
@@ -602,7 +622,7 @@ Scope {
     // Compact music pill, fitted to what it shows: the lyric line alone, or
     // the cover plus the title when there is no line to show. Paused, the line
     // makes room for the cover, which carries the pause sign.
-    readonly property bool showingLyricLine: showLyrics && currentLyric !== ""
+    readonly property bool showingLyricLine: showLyrics && (!notch || lyricLineEnabled) && currentLyric !== ""
     readonly property string musicPillText: showingLyricLine ? currentLyric : (trackTitle || tr("Now playing"))
     readonly property bool musicPillCover: !showingLyricLine || !displayPlaying
     readonly property real musicCoverSize: Math.round(Tokens.pill.cover * qtScale) / qtScale
@@ -1371,7 +1391,9 @@ Scope {
         lyricsPending = true
         clearLyrics()
         if (lyricsProcess.running) {
-            // Stop the stale lookup; its onExited asks again for this track.
+            // Stop the stale lookup; its onExited asks again for this track,
+            // even when it was this same track (a lookup made to look again).
+            lyricsRequestKey = ""
             lyricsProcess.running = false
             return
         }
@@ -1440,6 +1462,8 @@ Scope {
             notices.dismiss(notices.shown[0].id)
             return
         }
+        if (toggleLyricLine())
+            return
         pinnedOpen = false
         manualRequested = false
         connectionNotice = false
@@ -1447,7 +1471,24 @@ Scope {
         releaseIsland()
     }
 
+    function canToggleLyricLine() {
+        // Avoid toggling between lines, where the choice would be invisible.
+        return notch && shown && !expanded && mode === "music" && showLyrics && (currentLyric !== "" || !lyricLineEnabled)
+    }
+
+    function toggleLyricLine() {
+        if (!canToggleLyricLine())
+            return false
+        lyricLineEnabled = !lyricLineEnabled
+        saveLyricLine()
+        return true
+    }
+
     function hideIsland() {
+        // A long swipe up: in bar mode, out of a full-screen app, it would
+        // only fold back to this same pill, so in the notch it toggles too.
+        if (barMode && !fullscreenApp && notices.shown.length === 0 && toggleLyricLine())
+            return
         pinnedOpen = false
         expanded = false
         manualRequested = false
@@ -1973,6 +2014,56 @@ Scope {
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/spotifast/session.json"
         printErrors: false
         onLoaded: root.readSpotifastSession(text())
+    }
+
+    // spotifast only caches a track's lyrics while its lyrics view is open,
+    // often long after the lookup gave up on them: while a Spotify track has
+    // no synced lyrics, its cache file is watched and a change looks again.
+    // Also during a lookup, which may have stopped waiting for the file.
+    FileView {
+        id: spotifastLyrics
+        path: root.config.lyrics !== false && !root.lyricsSynced
+            ? (Logic.spotifyTrackId(root.trackUrl) !== ""
+                ? (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache")
+                    + "/spotifast/lyrics/spotify-v2-" + Logic.spotifyTrackId(root.trackUrl) + ".json"
+                : "") : ""
+        watchChanges: true
+        preload: false
+        printErrors: false
+        onFileChanged: {
+            // A running lookup is let finish, then made to look again.
+            if (lyricsProcess.running) {
+                root.lyricsRequestKey = ""
+                return
+            }
+            root.lyricsKey = ""
+            root.requestLyrics()
+        }
+    }
+
+    readonly property string lyricLineFolder: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/island-shell"
+    FileView {
+        id: lyricLineFile
+        path: root.lyricLineFolder + "/lyric-line.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const saved = JSON.parse(text())
+                if (typeof saved.enabled === "boolean")
+                    lyricLineMemory.enabled = saved.enabled
+            } catch (error) {
+                lyricLineMemory.enabled = true
+            }
+        }
+    }
+    Process {
+        running: true
+        command: ["sh", "-c", "umask 077; mkdir -p -- \"$1\" && chmod 700 -- \"$1\"", "sh", root.lyricLineFolder]
+        onExited: exitCode => {
+            root.lyricLineFolderReady = exitCode === 0
+            if (root.lyricLineUnsaved)
+                root.saveLyricLine()
+        }
     }
 
     Timer {
@@ -2540,22 +2631,24 @@ Scope {
             TrackBackdrop {
                 anchors.fill: parent
                 radius: parent.radius
-                opacity: root.mediaAvailable || root.tideTheme ? 0 : 0.55 * (1 - root.attached)
+                // Fades on its own as the media comes and goes, never behind the fold.
+                property real presence: root.mediaAvailable || root.tideTheme ? 0 : 0.55
+                opacity: presence * root.panelTint
                 visible: opacity > 0
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
                 primary: root.themePrimary
                 secondary: root.themeSecondary
                 tertiary: root.themeTertiary
-                Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+                Behavior on presence { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
             }
 
             TrackBackdrop {
                 id: coverBackdrop
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root.mediaAvailable && !root.tideTheme && root.attached < 1
-                opacity: (1 - root.trackGradientProgress) * (1 - root.attached)
+                visible: root.mediaAvailable && !root.tideTheme && root.panelTint > 0
+                opacity: (1 - root.trackGradientProgress) * root.panelTint
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
                 primary: root.trackPrimary
@@ -2567,8 +2660,8 @@ Scope {
                 id: nextCoverBackdrop
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root.mediaAvailable && !root.tideTheme && root.attached < 1
-                opacity: root.trackGradientProgress * (1 - root.attached)
+                visible: root.mediaAvailable && !root.tideTheme && root.panelTint > 0
+                opacity: root.trackGradientProgress * root.panelTint
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
                 primary: root.nextTrackPrimary
@@ -2594,8 +2687,8 @@ Scope {
                 anchors.fill: parent
                 radius: parent.radius
                 antialiasing: true
-                visible: !root.tideTheme && root.attached < 1
-                opacity: 1 - root.attached
+                visible: !root.tideTheme && root.panelTint > 0
+                opacity: root.panelTint
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.07) }
                     GradientStop { position: 0.42; color: "transparent" }
@@ -2763,8 +2856,8 @@ Scope {
             }
             Rectangle {
                 id: cardOutline
-                visible: root.attached < 1 && !root.tideTheme
-                opacity: 1 - root.attached
+                visible: root.panelTint > 0 && !root.tideTheme
+                opacity: root.panelTint
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"

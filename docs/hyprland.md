@@ -98,7 +98,7 @@ The island announces volume and brightness whoever changes them (except a screen
 | Sideways | Another view of the pill: music, clock, earbuds, workspaces; the timer has its own pill |
 | `SUPER` + sideways | Another track, while the island shows the music |
 | Down | Brings the island out; a long one opens its panel |
-| Up | Folds it; a long one sends it away |
+| Up | Folds it; a long one sends it away. In the notch, on the music pill with synced lyrics, any swipe up switches between the lyric line and the title |
 
 With Lua, copy [`gestures.lua`](gestures.lua) next to your `hyprland.lua` and add `require("gestures")`. The pill follows your fingers as you change track.
 

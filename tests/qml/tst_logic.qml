@@ -126,6 +126,15 @@ TestCase {
         ])
     }
 
+    function test_spotify_track_id() {
+        const id = "0123456789ABCDEFGHIJKL"
+        compare(Logic.spotifyTrackId("spotify:track:" + id), id)
+        compare(Logic.spotifyTrackId("https://open.spotify.com/track/" + id + "?si=x"), id)
+        compare(Logic.spotifyTrackId("https://open.spotify.com/intl-es/track/" + id), id)
+        compare(Logic.spotifyTrackId("spotify:album:" + id), "")
+        compare(Logic.spotifyTrackId("spotify:track:short"), "")
+    }
+
     function test_parse_lyrics_without_synced() {
         for (const text of ["", "PLAIN\n[00:01.00]x", "[00:01.00]x", "NONE\n", "SYNCED\n\nno tags\n"])
             same(Logic.parseLyricsText(text), { lines: [], synced: false })
