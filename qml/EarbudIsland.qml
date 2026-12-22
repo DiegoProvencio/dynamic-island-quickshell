@@ -313,6 +313,9 @@ Scope {
     property real detach: 1
     readonly property real detachTarget: !notch || expanded && mode === panel ? 1 : 0
     readonly property real attached: 1 - Math.max(0, Math.min(1, detach))
+    // The wallpaper theme's own layers cover the body but not the curves that
+    // join it to the edge: they are gone before those show.
+    readonly property real panelTint: Math.max(0, Math.min(1, (detach - 0.65) / 0.35))
     readonly property color notchColor: tideTheme ? "black" : themeSurfaceLow
     // Of the curves that join it to the edge, for a card of this radius.
     function earFor(radius) { return notch ? radius * 0.7 : 0 }
@@ -2628,22 +2631,24 @@ Scope {
             TrackBackdrop {
                 anchors.fill: parent
                 radius: parent.radius
-                opacity: root.mediaAvailable || root.tideTheme ? 0 : 0.55 * (1 - root.attached)
+                // Fades on its own as the media comes and goes, never behind the fold.
+                property real presence: root.mediaAvailable || root.tideTheme ? 0 : 0.55
+                opacity: presence * root.panelTint
                 visible: opacity > 0
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
                 primary: root.themePrimary
                 secondary: root.themeSecondary
                 tertiary: root.themeTertiary
-                Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+                Behavior on presence { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
             }
 
             TrackBackdrop {
                 id: coverBackdrop
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root.mediaAvailable && !root.tideTheme && root.attached < 1
-                opacity: (1 - root.trackGradientProgress) * (1 - root.attached)
+                visible: root.mediaAvailable && !root.tideTheme && root.panelTint > 0
+                opacity: (1 - root.trackGradientProgress) * root.panelTint
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
                 primary: root.trackPrimary
@@ -2655,8 +2660,8 @@ Scope {
                 id: nextCoverBackdrop
                 anchors.fill: parent
                 radius: parent.radius
-                visible: root.mediaAvailable && !root.tideTheme && root.attached < 1
-                opacity: root.trackGradientProgress * (1 - root.attached)
+                visible: root.mediaAvailable && !root.tideTheme && root.panelTint > 0
+                opacity: root.trackGradientProgress * root.panelTint
                 surface: root.themeSurface
                 surfaceLow: root.themeSurfaceLow
                 primary: root.nextTrackPrimary
@@ -2682,8 +2687,8 @@ Scope {
                 anchors.fill: parent
                 radius: parent.radius
                 antialiasing: true
-                visible: !root.tideTheme && root.attached < 1
-                opacity: 1 - root.attached
+                visible: !root.tideTheme && root.panelTint > 0
+                opacity: root.panelTint
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: Qt.rgba(root.themeOnSurface.r, root.themeOnSurface.g, root.themeOnSurface.b, 0.07) }
                     GradientStop { position: 0.42; color: "transparent" }
@@ -2851,8 +2856,8 @@ Scope {
             }
             Rectangle {
                 id: cardOutline
-                visible: root.attached < 1 && !root.tideTheme
-                opacity: 1 - root.attached
+                visible: root.panelTint > 0 && !root.tideTheme
+                opacity: root.panelTint
                 anchors.fill: parent
                 radius: parent.radius
                 color: "transparent"
